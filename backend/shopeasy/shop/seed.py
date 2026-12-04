@@ -329,9 +329,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--db", default="data/shop.db")
     parser.add_argument("--reset", action="store_true", help="delete an existing database first")
+    parser.add_argument("--if-missing", action="store_true", help="do nothing if the database exists")
     parser.add_argument("--today", type=date.fromisoformat, default=DEFAULT_TODAY)
     args = parser.parse_args()
     db = Path(args.db)
+    if db.exists() and args.if_missing:
+        print(f"{db} exists; keeping it.")
+        return
     if db.exists():
         if not args.reset:
             raise SystemExit(
