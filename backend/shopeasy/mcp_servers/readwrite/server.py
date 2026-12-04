@@ -113,6 +113,17 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
         """System only: add a message to a customer's inbox."""
         return call(shop.add_notification, customer_id, title, body)
 
+    @mcp.tool()
+    async def record_call(
+        started_at: str,
+        ended_at: str | None = None,
+        customer_id: str | None = None,
+        language: str | None = None,
+        outcome: str | None = None,
+    ) -> dict:
+        """System only: create or update the record of the token's call."""
+        return call(shop.record_call, started_at, ended_at, customer_id, language, outcome)
+
     return mcp
 
 

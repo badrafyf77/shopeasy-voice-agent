@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import sqlite3
 from contextlib import contextmanager
@@ -544,6 +545,47 @@ class Shop:
             "result": json.loads(p["result"]) if p["result"] else None,
         }
 
+    # --- system-only (the backend's code layer, never an LLM) -------------------------------------
+
+    @staticmethod
+    def _system(caller: Caller) -> None:
+        if "system" not in caller.scopes:
+            raise ShopError("forbidden", "Only the ShopEasy system can do this.")
+
+    def find_customer_by_phone(self, caller: Caller, phone: str) -> dict:
+        """Identity lookup for `verify_customer`. `phone` must already be normalized (0XXXXXXXXX)."""
+        self._system(caller)
+        if not re.fullmatch(r"0[5-7]\d{8}", phone):
+            raise ShopError("invalid_phone", "Expected a normalized Moroccan number like 0612345678.")
+        row = self.conn.execute("SELECT id, first_name FROM customers WHERE phone = ?", (phone,)).fetchone()
+        with self._transaction():
+            self._audit(caller, "lookup_customer", row["id"] if row else None, {"found": row is not None})
+        return (
+            {"found": False}
+            if row is None
+            else {"found": True, "customer_id": row["id"], "first_name": row["first_name"]}
+        )
+
+    def record_call(
+        self,
+        caller: Caller,
+        started_at: str,
+        ended_at: str | None,
+        customer_id: str | None,
+        language: str | None,
+        outcome: str | None,
+    ) -> dict:
+        """Upsert the record of the caller's call (call id from the token)."""
+        self._system(caller)
+        with self._transaction():
+            self.conn.execute(
+                "INSERT INTO calls (id, started_at, ended_at, customer_id, language, outcome) VALUES (?,?,?,?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET ended_at = excluded.ended_at, customer_id = excluded.customer_id, "
+                "language = excluded.language, outcome = excluded.outcome",
+                (caller.call_id, started_at, ended_at, customer_id, language, outcome),
+            )
+        return {"call_id": caller.call_id}
+
     # --- tickets and notifications ----------------------------------------------------------------
 
     def create_ticket(self, caller: Caller, reason_code: str, summary: str) -> dict:
@@ -563,8 +605,7 @@ class Shop:
         return {"ticket_id": tid, "callback": CALLBACK_PROMISE}
 
     def add_notification(self, caller: Caller, customer_id: str, title: str, body: str) -> dict:
-        if "system" not in caller.scopes:
-            raise ShopError("forbidden", "Only the ShopEasy system can send notifications.")
+        self._system(caller)
         if not self.conn.execute("SELECT 1 FROM customers WHERE id = ?", (customer_id,)).fetchone():
             raise ShopError("customer_not_found", f"No customer {customer_id}.")
         with self._transaction():
