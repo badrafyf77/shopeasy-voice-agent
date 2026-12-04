@@ -1,0 +1,32 @@
+# secrets (incl. .env.local)
+.env
+.env.*
+!.env.example
+
+# python / tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# book text (copyrighted, local only)
+docs/book/chapters/
+docs/book/raw/
+docs/book/*.epub
+
+# local data
+data/audio/
+data/*.db
+data/*.db-*
+mlruns/
+mlflow-data/
+.dspy_cache/
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/
