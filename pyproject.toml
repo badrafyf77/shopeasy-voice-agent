@@ -46,3 +46,4 @@ extend-exclude = ["docs/book"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # the formatter wraps code; long strings (FAQ text, SQL) stay readable

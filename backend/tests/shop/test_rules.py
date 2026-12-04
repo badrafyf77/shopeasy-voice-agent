@@ -3,7 +3,6 @@
 from datetime import date, timedelta
 
 import pytest
-
 from shopeasy.shop import rules
 
 TODAY = date(2026, 12, 1)
