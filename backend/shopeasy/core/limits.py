@@ -1,0 +1,101 @@
+"""Limits engine: every number comes from config/limits.yaml (ARCHITECTURE §4)."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from shopeasy.core.state import CallState
+
+
+@dataclass(frozen=True)
+class Limits:
+    specialist_react_turns: int
+    parallel_specialists: int
+    brain_llm_calls_per_call: int
+    ask_shop_progress_update_s: float
+    ask_shop_timeout_s: float
+    call_warning_min: float
+    call_end_min: float
+    injection_attempts_end_call: int
+    identity_failures_handoff: int
+    unresolved_attempts_offer_human: int
+
+    @classmethod
+    def from_config(cls, c: dict[str, Any]) -> Limits:
+        return cls(
+            specialist_react_turns=c["brain"]["specialist_react_turns"],
+            parallel_specialists=c["brain"]["parallel_specialists"],
+            brain_llm_calls_per_call=c["brain"]["llm_calls_per_call"],
+            ask_shop_progress_update_s=c["ask_shop"]["progress_update_s"],
+            ask_shop_timeout_s=c["ask_shop"]["timeout_s"],
+            call_warning_min=c["call"]["warning_min"],
+            call_end_min=c["call"]["end_min"],
+            injection_attempts_end_call=c["counters"]["injection_attempts_end_call"],
+            identity_failures_handoff=c["counters"]["identity_failures_handoff"],
+            unresolved_attempts_offer_human=c["counters"]["unresolved_attempts_offer_human"],
+        )
+
+
+class CallTimer:
+    """`check()` → ok · warn (once, at 13 min) · end (at 15 min)."""
+
+    def __init__(self, limits: Limits, now: Callable[[], float] = time.monotonic):
+        self._limits, self._now, self._start, self._warned = limits, now, now(), False
+
+    def elapsed_min(self) -> float:
+        return (self._now() - self._start) / 60
+
+    def check(self) -> Literal["ok", "warn", "end"]:
+        elapsed = self.elapsed_min()
+        if elapsed >= self._limits.call_end_min:
+            return "end"
+        if elapsed >= self._limits.call_warning_min and not self._warned:
+            self._warned = True
+            return "warn"
+        return "ok"
+
+
+def on_injection_attempt(state: CallState, limits: Limits) -> Literal["refuse", "end_call"]:
+    state.counters.injection_attempts += 1
+    return "end_call" if state.counters.injection_attempts >= limits.injection_attempts_end_call else "refuse"
+
+
+def on_unresolved(state: CallState, limits: Limits) -> Literal["retry", "offer_human"]:
+    state.counters.unresolved_attempts += 1
+    return (
+        "offer_human"
+        if state.counters.unresolved_attempts >= limits.unresolved_attempts_offer_human
+        else "retry"
+    )
+
+
+def charge_brain_calls(state: CallState, limits: Limits, n: int = 1) -> bool:
+    """Count n brain LLM calls; False once the per-call budget is exceeded."""
+    state.counters.brain_llm_calls += n
+    return state.counters.brain_llm_calls <= limits.brain_llm_calls_per_call
+
+
+def brain_budget_left(state: CallState, limits: Limits) -> int:
+    return max(0, limits.brain_llm_calls_per_call - state.counters.brain_llm_calls)
+
+
+async def with_progress_and_timeout(task: asyncio.Task, limits: Limits) -> AsyncIterator[dict]:
+    """What `ask_shop` streams to Live (ARCHITECTURE §3): the result if it is quick, otherwise one
+    "still_working" update after `progress_update_s`, then the result, or "timeout" (task cancelled)."""
+    try:
+        yield {
+            "status": "done",
+            "result": await asyncio.wait_for(asyncio.shield(task), limits.ask_shop_progress_update_s),
+        }
+        return
+    except TimeoutError:
+        yield {"status": "still_working"}
+    remaining = limits.ask_shop_timeout_s - limits.ask_shop_progress_update_s
+    try:
+        yield {"status": "done", "result": await asyncio.wait_for(task, remaining)}
+    except TimeoutError:
+        yield {"status": "timeout"}
