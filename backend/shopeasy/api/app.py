@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import contextlib
 import logging
 import os
@@ -18,7 +17,9 @@ from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.adk.runners import Runner
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
+from pydantic import ValidationError
 
+from shopeasy.api.messages import AudioMessage, ControlMessage, TextMessage, browser_message
 from shopeasy.config import settings
 from shopeasy.live.agent import create_live_agent
 from shopeasy.live.events import event_to_browser_messages
@@ -152,43 +153,28 @@ def _origin_allowed(origin: str | None) -> bool:
     return "*" in allowed or origin.rstrip("/") in allowed
 
 
-def _forward_browser_payload(payload: dict[str, Any], live_request_queue: LiveRequestQueue) -> bool:
-    """Forward one browser message to ADK.
+def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue) -> bool:
+    """Validate one browser message and forward it to ADK. Invalid messages are dropped.
 
     Returns True when the browser requested the session to close.
     """
-    msg_type = payload.get("type")
-    if msg_type == "text":
-        live_request_queue.send_content(
-            types.Content(role="user", parts=[types.Part(text=payload.get("text", ""))])
-        )
-    elif msg_type == "audio":
-        live_request_queue.send_realtime(
-            types.Blob(
-                data=_decode_base64_data(payload["data"]),
-                mime_type=payload.get("mime_type", "audio/pcm;rate=16000"),
-            )
-        )
-    elif msg_type == "image":
-        live_request_queue.send_realtime(
-            types.Blob(
-                data=_decode_base64_data(payload["data"]),
-                mime_type=payload.get("mime_type", "image/jpeg"),
-            )
-        )
-    elif msg_type == "activity_start":
-        live_request_queue.send_activity_start()
-    elif msg_type == "activity_end":
-        live_request_queue.send_activity_end()
-    elif msg_type == "close":
-        return True
+    try:
+        msg = browser_message.validate_python(payload)
+    except ValidationError as e:
+        logger.warning("Dropped invalid browser message: %s", e.errors(include_input=False)[:3])
+        return False
+    match msg:
+        case TextMessage():
+            live_request_queue.send_content(types.Content(role="user", parts=[types.Part(text=msg.text)]))
+        case AudioMessage():  # also ImageMessage (subclass)
+            live_request_queue.send_realtime(types.Blob(data=msg.bytes, mime_type=msg.mime_type))
+        case ControlMessage(type="activity_start"):
+            live_request_queue.send_activity_start()
+        case ControlMessage(type="activity_end"):
+            live_request_queue.send_activity_end()
+        case ControlMessage(type="close"):
+            return True
     return False
-
-
-def _decode_base64_data(data: str) -> bytes:
-    if "," in data and data.startswith("data:"):
-        data = data.split(",", 1)[1]
-    return base64.b64decode(data)
 
 
 async def _get_or_create_session(user_id: str, session_id: str) -> None:

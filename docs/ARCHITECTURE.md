@@ -21,7 +21,7 @@ ShopEasy is a fake **general marketplace in Morocco** (cash on delivery + card).
 - **Returns**: 7 days after delivery (14 for fashion and shoes). Not returnable: opened beauty/hygiene, underwear, digital codes. Must be unused with original packaging. **Defective items are always returnable within 30 days.** Courier pickup at the customer's address: free if defective, 20 DH otherwise. The fee is deducted from the refund. Refund after inspection.
 - **Refunds**: card → back to the card. Cash on delivery → store credit (instant) or bank transfer to an IBAN (RIB), 5–7 days after inspection; the customer chooses. **Every refund needs human approval.** Sara never promises an outcome, only "submitted for approval".
 - **Delivery**: free everywhere in Morocco (2–4 business days in the big cities, 3–6 elsewhere). The shop's business date is frozen at the seed date (2026-12-01) so demo scenarios and evals never drift.
-- **Identity**: none for FAQ/catalog. Phone number + name confirmation to read orders. **Order number as a second factor** for write actions (cancel, return, refund). 3 failed attempts → handoff ticket.
+- **Identity**: none for FAQ/catalog. To read orders: the caller gives a phone number, Sara reads back the first name found, the caller confirms. Write actions (cancel, return, refund) need the verified caller's explicit yes; no second factor in v1 (decision 0003). 3 failed attempts → handoff ticket.
 
 ### When Sara hands off (reason codes)
 1. Customer asks for a human · 2. identity failed 3 times · 3. legitimate matter outside v1 · 4. policy exception request · 5. payment dispute (double charge, charged with no order, missing refund) · 6. escalation (legal threat, strong anger, unresolved after 2 attempts) · 7. safety or fraud · 8. technical failure after a retry · 9. call time limit reached with the issue unresolved.
@@ -79,7 +79,7 @@ manager decides → fake refund execution → customer inbox notification. Statu
 ```
 
 ### Key design choices
-- **Gemini Live can only say what it was given.** Live never sees raw data, only `ShopAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes, with code-issued `proposal_id`s and the second factor.
+- **Gemini Live can only say what it was given.** Live never sees raw data, only `ShopAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes, with code-issued `proposal_id`s and a one-off write token for that order (decision 0003).
 - **One door (`ask_shop`)**: Live only decides *delegate or not*; the brain's supervisor decides *which* specialists. Fewer Live tools = easier evals and lower latency.
 - **Supervisor = real tool calling with no synthesis step**: one LLM call emits 1–3 specialist tool calls (parallel for multi-part requests), and code merges their answers. Agentic, with router-level latency Guardrail outputs (`hand_off`, `report_injection`) are tools too, because DSPy drops text fields when a model replies with tool calls only (decision 0002).
 - **LangGraph is the skeleton, DSPy is every LLM step**: LangGraph handles state, parallel fan-out, `interrupt()` approvals, checkpointing and event streaming. DSPy provides typed Signatures, native tool calling in `ReAct` (DSPy 3.5, `ChatAdapter(use_native_function_calling=True)`), and GEPA optimization (the graph lives inside a `dspy.Module`). Confirmed by the Phase 0 spike (decision 0001): the graph is built per call, never stored on the module.
@@ -110,7 +110,7 @@ Caveats to test: results arrive as user-role text, a result can overlap the fill
 | Layer | Control |
 |---|---|
 | Minimization | Live receives only masked, minimal `ShopAnswer`s |
-| Identity | State machine in code; data tools refuse until verified; order number for write actions |
+| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003) |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
 | Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |

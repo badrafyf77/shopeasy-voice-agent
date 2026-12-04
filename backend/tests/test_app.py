@@ -58,6 +58,37 @@ class BackendPayloadTests(unittest.TestCase):
         self.assertTrue(_forward_browser_payload({"type": "close"}, queue))
 
 
+class BrowserMessageValidationTests(unittest.TestCase):
+    def test_invalid_messages_are_dropped(self):
+        queue = FakeLiveRequestQueue()
+        bad = [
+            "not a dict",
+            {"type": "unknown"},
+            {"type": "text", "text": ""},
+            {"type": "text", "text": "x" * 2001},
+            {"type": "text", "text": "hi", "role": "system"},  # extra fields refused
+            {"type": "audio", "data": "%%%not-base64%%%"},
+            {"type": "audio", "data": "AAAA", "mime_type": "audio/mp3"},
+            {"type": "audio", "data": "A" * 64_004},
+            {"type": "image", "data": "AAAA", "mime_type": "image/gif"},
+        ]
+        for payload in bad:
+            with self.subTest(payload=str(payload)[:40]):
+                self.assertFalse(_forward_browser_payload(payload, queue))
+        self.assertEqual((queue.realtime, queue.content, queue.activity), ([], [], []))
+
+    def test_valid_text_audio_and_activity_are_forwarded(self):
+        queue = FakeLiveRequestQueue()
+        _forward_browser_payload({"type": "text", "text": "salam"}, queue)
+        _forward_browser_payload({"type": "audio", "data": base64.b64encode(b"pcm").decode()}, queue)
+        _forward_browser_payload({"type": "activity_start"}, queue)
+        self.assertEqual(queue.content[0].parts[0].text, "salam")
+        self.assertEqual(
+            (queue.realtime[0].data, queue.realtime[0].mime_type), (b"pcm", "audio/pcm;rate=16000")
+        )
+        self.assertEqual(queue.activity, ["start"])
+
+
 class BackendServiceBoundaryTests(unittest.TestCase):
     def test_backend_no_longer_serves_static_ui(self):
         self.assertNotIn("/", {route.path for route in backend.app.routes})

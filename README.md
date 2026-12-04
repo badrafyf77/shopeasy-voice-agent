@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 1 (shop data + MCP servers)**. Sara is still a placeholder agent with no tools.
+> Status: **Phase 2 (code layer)**. Sara is still a placeholder agent with no tools; the code behind her tools exists (`backend/shopeasy/core/`).
 
 ## Layout
 
@@ -18,10 +18,10 @@ Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`doc
 | `backend/shopeasy/api/` | FastAPI backend (`/health`, `/live` WebSocket); `static_ui.py` serves the temporary test UI |
 | `backend/shopeasy/live/` | Gemini Live agent (Sara) and the Live-event → browser-message mapping |
 | `backend/shopeasy/brain/` | LangGraph + DSPy `ShopBrain` (Phase 3) |
-| `backend/shopeasy/core/` | code layer: call state, identity, limits, output gate (Phase 2) |
+| `backend/shopeasy/core/` | code layer: call state, identity, limits, output gate, transcript monitor, Live tool handlers, MCP gateway, tokens |
 | `backend/shopeasy/shop/` | fake shop data, business rules, search (Phase 1) |
 | `backend/shopeasy/mcp_servers/{readonly,readwrite}/` | MCP servers (Phase 1) |
-| `backend/shopeasy/observability/` | logs, MLflow spans, events (Phase 2) |
+| `backend/shopeasy/observability/` | event bus, per-call JSONL + security log (PII masked), MLflow spans |
 | `backend/static/` | temporary browser test UI (until Phase 7) |
 | `backend/tests/` | pytest suite; `spikes/` holds the Phase 0 framework checks |
 | `evals/{datasets,harness,metrics,reports}/` | evaluation system (Phases 4, 5, 8) |
