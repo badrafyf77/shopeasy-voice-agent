@@ -37,11 +37,20 @@ class Settings:
     frontend_port: int
     live_ws_url: str
     allowed_origins: tuple[str, ...]
+    db_path: Path
+    search_cache_dir: Path
+    mcp_readonly_url: str
+    mcp_readwrite_url: str
+    mcp_allowed_hosts: tuple[str, ...]
     limits: dict[str, Any] = field(repr=False)
 
 
 def load_limits(path: Path = DEFAULT_LIMITS_PATH) -> dict[str, Any]:
     return yaml.safe_load(Path(path).read_text())
+
+
+def _csv(value: str) -> tuple[str, ...]:
+    return tuple(v.strip() for v in value.split(",") if v.strip())
 
 
 def load_settings() -> Settings:
@@ -67,11 +76,12 @@ def load_settings() -> Settings:
         frontend_host=env("SHOPEASY_FRONTEND_HOST", "127.0.0.1"),
         frontend_port=int(env("SHOPEASY_FRONTEND_PORT", "8080")),
         live_ws_url=env("SHOPEASY_LIVE_WS_URL", f"ws://127.0.0.1:{backend_port}/live"),
-        allowed_origins=tuple(
-            o.strip()
-            for o in env("SHOPEASY_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080").split(",")
-            if o.strip()
-        ),
+        allowed_origins=_csv(env("SHOPEASY_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080")),
+        db_path=Path(env("SHOPEASY_DB_PATH", str(REPO_ROOT / "data" / "shop.db"))),
+        search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),
+        mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),
+        mcp_readwrite_url=env("SHOPEASY_MCP_READWRITE_URL", "http://127.0.0.1:8002/mcp"),
+        mcp_allowed_hosts=_csv(env("SHOPEASY_MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*")),
         limits=load_limits(Path(env("SHOPEASY_LIMITS_PATH", str(DEFAULT_LIMITS_PATH)))),
     )
 

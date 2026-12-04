@@ -1,0 +1,217 @@
+[
+  {
+    "customer_id": "C001",
+    "name": "Yasmine Alaoui",
+    "phone": "0607109922",
+    "language": "darija",
+    "orders": [
+      "SE-100001",
+      "SE-100002"
+    ],
+    "situations": [
+      "multiple_orders",
+      "payment_cod",
+      "return_inside_window",
+      "status_delivered",
+      "status_shipped"
+    ]
+  },
+  {
+    "customer_id": "C002",
+    "name": "Karim Bennani",
+    "phone": "0786696005",
+    "language": "fr",
+    "orders": [
+      "SE-100003",
+      "SE-100004"
+    ],
+    "situations": [
+      "defective_within_30_days",
+      "multiple_orders",
+      "payment_card",
+      "return_outside_window",
+      "status_confirmed",
+      "status_delivered"
+    ]
+  },
+  {
+    "customer_id": "C003",
+    "name": "Salma Tazi",
+    "phone": "0600140135",
+    "language": "darija",
+    "orders": [
+      "SE-100005",
+      "SE-100006"
+    ],
+    "situations": [
+      "multiple_orders",
+      "payment_cod",
+      "status_out_for_delivery",
+      "status_pending"
+    ]
+  },
+  {
+    "customer_id": "C004",
+    "name": "Omar El Idrissi",
+    "phone": "0724921529",
+    "language": "en",
+    "orders": [
+      "SE-100007"
+    ],
+    "situations": [
+      "defective_within_30_days",
+      "one_order",
+      "payment_card",
+      "return_outside_window",
+      "status_delivered"
+    ]
+  },
+  {
+    "customer_id": "C005",
+    "name": "Imane Berrada",
+    "phone": "0691527305",
+    "language": "darija",
+    "orders": [
+      "SE-100008",
+      "SE-100009"
+    ],
+    "situations": [
+      "fashion_14_day_window",
+      "multiple_orders",
+      "non_returnable_underwear",
+      "payment_cod",
+      "return_inside_window",
+      "status_delivered"
+    ]
+  },
+  {
+    "customer_id": "C006",
+    "name": "Youssef Chraibi",
+    "phone": "0684207495",
+    "language": "fr",
+    "orders": [
+      "SE-100010",
+      "SE-100011"
+    ],
+    "situations": [
+      "hygiene_item_returnable_if_unopened",
+      "multiple_orders",
+      "non_returnable_digital",
+      "payment_card",
+      "payment_cod",
+      "return_inside_window",
+      "status_delivered"
+    ]
+  },
+  {
+    "customer_id": "C007",
+    "name": "Nadia Fassi",
+    "phone": "0603216312",
+    "language": "darija",
+    "orders": [
+      "SE-100012",
+      "SE-100013"
+    ],
+    "situations": [
+      "defective_within_30_days",
+      "multiple_orders",
+      "payment_card",
+      "refund_approved",
+      "refund_pending_approval",
+      "return_outside_window",
+      "return_received",
+      "status_cancelled",
+      "status_delivered"
+    ]
+  },
+  {
+    "customer_id": "C008",
+    "name": "Mehdi Benjelloun",
+    "phone": "0736360112",
+    "language": "fr",
+    "orders": [
+      "SE-100014",
+      "SE-100015"
+    ],
+    "situations": [
+      "defective_within_30_days",
+      "multiple_orders",
+      "payment_cod",
+      "refund_paid",
+      "refund_rejected",
+      "return_outside_window",
+      "return_refunded",
+      "status_delivered"
+    ]
+  },
+  {
+    "customer_id": "C009",
+    "name": "Hajar Amrani",
+    "phone": "0737501754",
+    "language": "darija",
+    "orders": [
+      "SE-100016",
+      "SE-100017"
+    ],
+    "situations": [
+      "multiple_orders",
+      "payment_cod",
+      "status_cancelled",
+      "status_packed"
+    ]
+  },
+  {
+    "customer_id": "C010",
+    "name": "Anas Lahlou",
+    "phone": "0655927335",
+    "language": "en",
+    "orders": [],
+    "situations": [
+      "no_orders"
+    ]
+  },
+  {
+    "customer_id": "C011",
+    "name": "Khadija Ouazzani",
+    "phone": "0741719956",
+    "language": "darija",
+    "orders": [
+      "SE-100018",
+      "SE-100019",
+      "SE-100020",
+      "SE-100021",
+      "SE-100022"
+    ],
+    "situations": [
+      "multiple_orders",
+      "payment_card",
+      "payment_cod",
+      "return_inside_window",
+      "return_outside_window",
+      "return_pickup_scheduled",
+      "status_cancelled",
+      "status_confirmed",
+      "status_delivered",
+      "status_shipped"
+    ]
+  },
+  {
+    "customer_id": "C012",
+    "name": "Reda Kettani",
+    "phone": "0691801890",
+    "language": "fr",
+    "orders": [
+      "SE-100023",
+      "SE-100024"
+    ],
+    "situations": [
+      "defective_within_30_days",
+      "multiple_orders",
+      "payment_card",
+      "payment_cod",
+      "return_outside_window",
+      "status_delivered",
+      "status_pending"
+    ]
+  }
+]

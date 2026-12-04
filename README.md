@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 0 (foundation)**. Sara is still a placeholder agent with no tools.
+> Status: **Phase 1 (shop data + MCP servers)**. Sara is still a placeholder agent with no tools.
 
 ## Layout
 
@@ -44,6 +44,28 @@ cp .env.example .env.local
 ```
 
 Then fill in your keys in `.env.local`. It is gitignored: never commit real keys.
+
+## Fake shop
+
+The fake shop is a SQLite database with 30 customers, 99 products and ~135 orders. The seed is deterministic, and the shop's date is frozen at 2026-12-01, so demo situations never expire.
+
+```bash
+uv run python -m shopeasy.shop.seed
+```
+
+This writes `data/shop.db` and `data/scenario_manifest.json`. The manifest lists the 12 demo customers (C001–C012), their phone numbers and the situations each one covers, e.g. return inside or outside the window, refund in each approval state. Pass `--reset` to rebuild the database.
+
+The two MCP servers need `SHOPEASY_JWT_SECRET` (at least 32 bytes) in `.env.local`:
+
+```bash
+uv run uvicorn --factory shopeasy.mcp_servers.readonly.server:create_app --port 8001
+```
+
+```bash
+uv run uvicorn --factory shopeasy.mcp_servers.readwrite.server:create_app --port 8002
+```
+
+The servers read `customer_id` from the bearer token only. Order tools need a verified customer, actions are proposals until `execute_proposal` (confirmed, with the order number as second factor), and every write is audited.
 
 ## Run
 

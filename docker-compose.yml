@@ -1,5 +1,5 @@
 # Local only (v1). Ports are bound to 127.0.0.1.
-# `internal` has no internet access: the MCP servers join only this one (Phase 1).
+# `internal` has no internet access; mcp-readwrite joins only this network.
 services:
   backend:
     build: { context: ., dockerfile: docker/backend.Dockerfile }
@@ -7,10 +7,59 @@ services:
     env_file: [{ path: .env.local, required: false }]
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
+      SHOPEASY_MCP_READONLY_URL: http://mcp-readonly:8001/mcp
+      SHOPEASY_MCP_READWRITE_URL: http://mcp-readwrite:8002/mcp
     ports: ["127.0.0.1:8000:8000"]
     networks: [default, internal]
     depends_on:
       mlflow: { condition: service_healthy }
+      mcp-readonly: { condition: service_healthy }
+      mcp-readwrite: { condition: service_healthy }
+
+  # Seeds the shop database once (kept across restarts; `docker compose down -v` resets it).
+  shop-init:
+    image: shopeasy-backend:dev
+    pull_policy: never
+    command: ["python", "-m", "shopeasy.shop.seed", "--db", "/data/shop.db", "--if-missing"]
+    volumes: [shop-data:/data]
+    network_mode: none
+
+  mcp-readonly:
+    image: shopeasy-backend:dev
+    pull_policy: never
+    command: ["uvicorn", "--factory", "shopeasy.mcp_servers.readonly.server:create_app", "--host", "0.0.0.0", "--port", "8001"]
+    env_file: [{ path: .env.local, required: false }]
+    environment: &mcp-env
+      SHOPEASY_DB_PATH: /data/shop.db
+      SHOPEASY_SEARCH_CACHE_DIR: /data/search-cache
+      SHOPEASY_MCP_ALLOWED_HOSTS: "mcp-readonly:*,mcp-readwrite:*"
+    # Corpus vectors are reused from ./data/search-cache (built once; rebuilt only if the corpus changes).
+    # SHOPEASY_EMBEDDING_MODEL=fake in .env.local gives free offline search.
+    volumes: [shop-data:/data, ./data/search-cache:/data/search-cache]
+    networks: [internal, default]  # default = internet for query embeddings
+    depends_on:
+      shop-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  mcp-readwrite:
+    image: shopeasy-backend:dev
+    pull_policy: never
+    command: ["uvicorn", "--factory", "shopeasy.mcp_servers.readwrite.server:create_app", "--host", "0.0.0.0", "--port", "8002"]
+    env_file: [{ path: .env.local, required: false }]
+    environment: *mcp-env
+    volumes: [shop-data:/data]
+    networks: [internal]  # no published port, no internet: only the backend can reach it
+    depends_on:
+      shop-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
   # Temporary static test UI (replaced by the Next.js frontend in Phase 7).
   static-ui:
@@ -43,3 +92,4 @@ networks:
 
 volumes:
   mlflow-data:
+  shop-data:
