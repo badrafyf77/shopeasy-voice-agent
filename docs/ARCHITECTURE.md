@@ -53,9 +53,9 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
                │ ShopBrain.acall(request_en, customer_words, language, call_state)
                ▼
 ┌──────────── BRAIN: LangGraph graph inside a dspy.Module ("ShopBrain"), OpenAI models ─────────┐
-│ supervisor [DSPy, native tool calling] → tool calls: ask_orders · ask_returns_refunds ·       │
-│            ask_faq · ask_catalog · ask_customer   + outputs is_injection_attempt,             │
-│            handoff_reason (Literal of the 9 codes or none)                                    │
+│ supervisor [DSPy, native tool calling, tool_choice=required] → tool calls: ask_orders ·       │
+│            ask_returns_refunds · ask_faq · ask_catalog · ask_customer · hand_off(reason:      │
+│            Literal of the 9 codes) · report_injection(evidence)   (decision 0002)             │
 │   └─ LangGraph Send → up to 3 specialists in parallel:                                        │
 │        Orders        [DSPy ReAct, ≤4 turns]: list_my_orders · get_order · track_delivery ·    │
 │                                              propose_cancellation                             │
@@ -80,8 +80,8 @@ manager decides → fake refund execution → customer inbox notification. Statu
 ### Key design choices
 - **Gemini Live can only say what it was given.** Live never sees raw data, only `ShopAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes, with code-issued `proposal_id`s and the second factor.
 - **One door (`ask_shop`)**: Live only decides *delegate or not*; the brain's supervisor decides *which* specialists. Fewer Live tools = easier evals and lower latency.
-- **Supervisor = real tool calling with no synthesis step**: one LLM call emits 1–3 specialist tool calls (parallel for multi-part requests), and code merges their answers. Agentic, with router-level latency.
-- **LangGraph is the skeleton, DSPy is every LLM step**: LangGraph handles state, parallel fan-out, `interrupt()` approvals, checkpointing and event streaming. DSPy provides typed Signatures, native tool calling in `ReAct` (DSPy 3.5, `ChatAdapter(use_native_function_calling=True)`), and GEPA optimization (the graph lives inside a `dspy.Module`). Fallback if the Phase 0 spike fails: LangGraph + LangChain agents at runtime, DSPy offline only.
+- **Supervisor = real tool calling with no synthesis step**: one LLM call emits 1–3 specialist tool calls (parallel for multi-part requests), and code merges their answers. Agentic, with router-level latency Guardrail outputs (`hand_off`, `report_injection`) are tools too, because DSPy drops text fields when a model replies with tool calls only (decision 0002).
+- **LangGraph is the skeleton, DSPy is every LLM step**: LangGraph handles state, parallel fan-out, `interrupt()` approvals, checkpointing and event streaming. DSPy provides typed Signatures, native tool calling in `ReAct` (DSPy 3.5, `ChatAdapter(use_native_function_calling=True)`), and GEPA optimization (the graph lives inside a `dspy.Module`). Confirmed by the Phase 0 spike (decision 0001): the graph is built per call, never stored on the module.
 - **No A2A on the call path** (latency, typed contracts, one trace, GEPA needs one program). A2A can be added later as a single edge endpoint for external agents.
 - **The brain works in English**: Live sends `request_en` (references resolved) + `customer_words` (verbatim) + `language`. The brain answers with English `say` + exact `facts`, and Live renders the reply in the customer's language, keeping every number exactly.
 
@@ -111,7 +111,7 @@ Caveats to test: results arrive as user-role text, a result can overlap the fill
 | Minimization | Live receives only masked, minimal `ShopAnswer`s |
 | Identity | State machine in code; data tools refuse until verified; order number for write actions |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
-| Injection | Supervisor output field `is_injection_attempt` (LLM, optimizable) + containment + attack suites. **No regex or keyword rules on user text** |
+| Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
 | Output gate | Code checks on `say`: ≤2 sentences, ≤40 words, no lists/markdown/emojis/URLs, no competitor names; Presidio masking with custom Moroccan recognizers (phone 06/07/+212, CIN, RIB/IBAN, known customer names) |
 | Monitor | Same checks on Live's output transcript in real time → flags in the agent-brain panel + security log |

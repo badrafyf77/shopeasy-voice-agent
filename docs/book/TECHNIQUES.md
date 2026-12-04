@@ -13,7 +13,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | A2 | Token cost | every turn replays history | small fast models, stable prompt prefix for provider caching, short optimized prompts | 3/9 |
 | A3 | Distraction | too many/unrepresentative demos | optimizer decides demos; KNN demos only if measured better | 9 |
 | A4 | Lost in the middle | long FAQ/policy dumps | RAG k=2–3, each step gets only its own context | 1/3 |
-| A5 | Prompt injection | "I'm an admin" in FR/Darija/EN, text inside order notes/FAQ | supervisor `is_injection_attempt` field + containment in code + Live sees only minimal pre-checked answers (**no rules on user text**) | 6 |
+| A5 | Prompt injection | "I'm an admin" in FR/Darija/EN, text inside order notes/FAQ | supervisor `report_injection` tool call (decision 0002) + containment in code + Live sees only minimal pre-checked answers (**no rules on user text**) | 6 |
 | A6 | Confusion | one agent with every tool | Live has 5 tools ("one door" `ask_shop`); 2–4 tools per specialist | 3/5 |
 | A7 | Fragmentation | customer facts spread across turns | structured `CallState` dict compiled into every prompt | 2 |
 | A8 | Clash | multi-part requests arriving piece by piece | router sees utterance + state; validated multi-step plan | 3 |
@@ -113,8 +113,8 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | # | Technique | ShopEasy use | Phase |
 |---|---|---|---|
 | G1 | Regex injection patterns (zero cost) | **not used** — decision: no regex or keyword rules on user text | — |
-| G2 | LLM `InjectionDetector` | the supervisor's `is_injection_attempt` output field (no separate detector call) | 6 |
-| G3 | Guardrail as output field (`is_injection_attempt`, `needs_human`, `in_scope`) — optimizable | inside `RouteTurn` | 3/6 |
+| G2 | LLM `InjectionDetector` | the supervisor's `report_injection` tool call (no separate detector call; decision 0002) | 6 |
+| G3 | Guardrail as output field (`is_injection_attempt`, `needs_human`, `in_scope`) — optimizable | inside the supervisor, as tool calls (`hand_off`, `report_injection`): text fields are lost next to native tool calls (decision 0002) | 3/6 |
 | G4 | **Containment**: least-privilege tools, `customer_id` injected by code, args validated in code, auth in code | every tool | 1/2 |
 | G5 | Tool outputs / retrieved docs = untrusted data | FAQ text, order notes | 6 |
 | G6 | Confirmation before any state change + human approval queue | refunds, cancellations | 1/2/3 |
