@@ -1,0 +1,48 @@
+[project]
+name = "shopeasy"
+version = "0.0.1"
+description = "ShopEasy voice customer-support agent (Gemini Live + DSPy/LangGraph brain + MCP)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "dspy==3.5.0",
+    "gepa==0.1.4",
+    "langgraph~=1.2.25",
+    "langgraph-checkpoint-sqlite>=3.1.3",
+    "mlflow==3.18.0",
+    "google-adk>=2.16.0",
+    "google-genai>=3.7.0",
+    "mcp>=2.3.0",
+    "fastapi[standard]>=0.165.1",
+    "uvicorn[standard]>=0.55.0",
+    "pyjwt>=2.15.1",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.10,<0.11"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "backend"
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["docs/book"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
