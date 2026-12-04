@@ -33,10 +33,10 @@ services:
       SHOPEASY_DB_PATH: /data/shop.db
       SHOPEASY_SEARCH_CACHE_DIR: /data/search-cache
       SHOPEASY_MCP_ALLOWED_HOSTS: "mcp-readonly:*,mcp-readwrite:*"
-      # Free fake embedder until task 1.10 (paid corpus embedding, ~$0.001) is approved.
-      SHOPEASY_EMBEDDING_MODEL: fake
-    volumes: [shop-data:/data]
-    networks: [internal, default]  # default = internet for query embeddings with a real model
+    # Corpus vectors are reused from ./data/search-cache (built once; rebuilt only if the corpus changes).
+    # SHOPEASY_EMBEDDING_MODEL=fake in .env.local gives free offline search.
+    volumes: [shop-data:/data, ./data/search-cache:/data/search-cache]
+    networks: [internal, default]  # default = internet for query embeddings
     depends_on:
       shop-init: { condition: service_completed_successfully }
     healthcheck:

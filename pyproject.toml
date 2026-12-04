@@ -5,7 +5,7 @@ description = "ShopEasy voice customer-support agent (Gemini Live + DSPy/LangGra
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "dspy==3.5.0",
+    "dspy[openai]==3.5.0",
     "gepa==0.1.4",
     "langgraph~=1.2.25",
     "langgraph-checkpoint-sqlite>=3.1.3",

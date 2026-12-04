@@ -56,7 +56,7 @@ Result: tasks 0.1–0.9 done on `phase-0-foundation`; spikes decided in decision
 ---
 
 ## Phase 1 — Shop data, business rules, MCP servers ◐
-Result: 1.1–1.9 done on `phase-1-shop-mcp` (L0: rules, seed, tokens, search, service, both servers over HTTP; compose verified). 1.10 waits for your approval and an `OPENAI_API_KEY`; until then search uses the free fake embedder.
+Result: 1.1–1.9 done on `phase-1-shop-mcp` (L0: rules, seed, tokens, search, service, both servers over HTTP; compose verified). 1.10 done (approved): corpus embedded once with `text-embedding-3-small` into `data/search-cache`, reused by compose; `SHOPEASY_EMBEDDING_MODEL=fake` keeps search free offline.
 **Goal:** the fake shop and its secured tools, with no LLM involved.
 **Branch:** `phase-1-shop-mcp`.
 
