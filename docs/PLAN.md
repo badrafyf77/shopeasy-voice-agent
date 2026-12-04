@@ -17,7 +17,7 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 
 | # | Phase | Result | Paid (rough) | Your time |
 |---|---|---|---|---|
-| 0 | Foundation | clean repo, Python 3.12 + uv, Docker, CI, framework spikes | none | review PR |
+| 0 ◐ | Foundation | clean repo, Python 3.12 + uv, Docker, CI, framework spikes | none | review PR |
 | 1 | Shop data + MCP | fake shop, business rules, 2 secured MCP servers | ~$0.001 (embeddings) | review PR |
 | 2 | Code layer | call state, identity, limits, output gate, logs | none | review PR |
 | 3 | Brain (text) | LangGraph + DSPy supervisor and 4 specialists, refund workflow | ~$0.05 smoke | review PR |
@@ -33,7 +33,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 
 ---
 
-## Phase 0 — Foundation
+## Phase 0 — Foundation ◐
+Result: tasks 0.1–0.9 done on `phase-0-foundation`; spikes decided in decisions 0001 (keep design A) and 0002 (guardrail outputs become supervisor tools). Package majors moved since the starter: google-adk 2.16 and mcp 2.3 (the starter's ADK APIs still work; the MCP servers are new code in Phase 1).
 **Goal:** a clean, reproducible base, with the riskiest framework assumptions tested for free.
 **Branch:** `main` for 0.1, then `phase-0-foundation`.
 
