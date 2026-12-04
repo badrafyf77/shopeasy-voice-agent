@@ -18,8 +18,9 @@ ShopEasy is a fake **general marketplace in Morocco** (cash on delivery + card).
 
 ### Business rules (single source of truth in code + policy data)
 - **Cancellation**: only before shipping (pending, confirmed, packed). Cash on delivery → cancelled right after the customer's explicit "yes". Card → cancelled + refund proposal sent to approval. Shipped → refuse at delivery or start a return.
-- **Returns**: 7 days after delivery (14 for fashion and shoes). Not returnable: opened beauty/hygiene, underwear, digital codes. Must be unused with original packaging. **Defective items are always returnable within 30 days.** Courier pickup at the customer's address: free if defective, 20 DH otherwise.
+- **Returns**: 7 days after delivery (14 for fashion and shoes). Not returnable: opened beauty/hygiene, underwear, digital codes. Must be unused with original packaging. **Defective items are always returnable within 30 days.** Courier pickup at the customer's address: free if defective, 20 DH otherwise. The fee is deducted from the refund. Refund after inspection.
 - **Refunds**: card → back to the card. Cash on delivery → store credit (instant) or bank transfer to an IBAN (RIB), 5–7 days after inspection; the customer chooses. **Every refund needs human approval.** Sara never promises an outcome, only "submitted for approval".
+- **Delivery**: free everywhere in Morocco (2–4 business days in the big cities, 3–6 elsewhere). The shop's business date is frozen at the seed date (2026-12-01) so demo scenarios and evals never drift.
 - **Identity**: none for FAQ/catalog. Phone number + name confirmation to read orders. **Order number as a second factor** for write actions (cancel, return, refund). 3 failed attempts → handoff ticket.
 
 ### When Sara hands off (reason codes)
