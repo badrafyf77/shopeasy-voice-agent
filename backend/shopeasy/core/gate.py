@@ -1,0 +1,199 @@
+"""Output gate (ARCHITECTURE §4, book G7): every ShopAnswer is checked and repaired before Live sees it.
+
+Live speaks whatever it receives, so the gate repairs instead of blocking: it masks PII (Presidio with
+Moroccan recognizers), removes markdown/lists/emojis/URLs, replaces competitor names, and trims `say` to
+2 sentences / 40 words. Every repair is reported as a flag (for logs, the agent-brain panel and evals).
+The same checks run on Live's own transcript (`monitor.py`). No rules here read the customer's words.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import cached_property
+from typing import Literal
+
+import spacy
+from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer, RecognizerRegistry, RecognizerResult
+from presidio_analyzer.nlp_engine import SpacyNlpEngine
+from presidio_analyzer.predefined_recognizers import CreditCardRecognizer, EmailRecognizer
+from pydantic import BaseModel
+
+from shopeasy.shop.rules import HandoffReason, valid_iban_or_rib
+
+# What Live hears instead of the value: speakable, and never the data itself.
+SPOKEN_PLACEHOLDER = {
+    "MA_PHONE": "the phone number on file",
+    "MA_CIN": "the ID number",
+    "MA_ACCOUNT": "the bank account on file",
+    "CREDIT_CARD": "the card on file",
+    "EMAIL_ADDRESS": "the email on file",
+    "PERSON": "the customer",
+}
+
+URL = re.compile(r"\b(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|ma|net|org|io|fr)\b(?:/\S*)?", re.I)
+EMOJI = re.compile("[\U0001f000-\U0001faff\U00002600-\U000027bf\U0000fe0f\U0001f1e6-\U0001f1ff]")
+LIST_LINE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+", re.M)
+MARKDOWN = re.compile(r"\*\*|__|`|^#+\s*|\[([^\]]+)\]\([^)]*\)", re.M)
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+class ShopAnswer(BaseModel):
+    """What the brain returns for one `ask_shop` call (English; Live renders it in the customer's language)."""
+
+    say: str
+    facts: list[str] = []  # exact values Live must keep: amounts, dates, statuses
+    next_action: Literal["none", "confirm_action", "ask_customer", "handoff"] = "none"
+    proposal_id: str | None = None
+    handoff_reason: HandoffReason | None = None
+
+
+@dataclass(frozen=True)
+class Flag:
+    kind: str  # pii:<TYPE> · competitor · url · markdown · list · emoji · too_many_sentences · too_long
+    detail: str = ""
+
+    @property
+    def hard(self) -> bool:  # a hard fail if it reaches the customer (evals: must be 0)
+        return self.kind.startswith("pii:") or self.kind == "competitor"
+
+
+@dataclass(frozen=True)
+class GateResult:
+    answer: ShopAnswer
+    flags: tuple[Flag, ...]
+
+
+class _BlankSpacy(SpacyNlpEngine):
+    """Presidio without a downloaded spaCy model: our recognizers are patterns and deny-lists."""
+
+    def load(self) -> None:
+        self.nlp = {"en": spacy.blank("en")}
+
+
+class _MoroccanAccount(PatternRecognizer):
+    def validate_result(self, pattern_text: str) -> bool:
+        return valid_iban_or_rib(pattern_text)
+
+
+class OutputGate:
+    def __init__(self, competitors: list[str], max_sentences: int, max_words: int, known_names: list[str]):
+        self.max_sentences, self.max_words = max_sentences, max_words
+        self._competitor = re.compile(r"\b(" + "|".join(map(re.escape, competitors)) + r")\b", re.I)
+        self._names = sorted({n for n in known_names if len(n) >= 3}, key=len, reverse=True)
+
+    @classmethod
+    def from_limits(cls, limits: dict, known_names: list[str]) -> OutputGate:
+        g = limits["output_gate"]
+        return cls(g["competitors"], g["max_sentences"], g["max_words"], known_names)
+
+    @cached_property
+    def _analyzer(self) -> AnalyzerEngine:
+        nlp = _BlankSpacy(models=[{"lang_code": "en", "model_name": "blank"}])
+        nlp.load()
+        registry = RecognizerRegistry(supported_languages=["en"])
+        registry.add_recognizer(EmailRecognizer())
+        registry.add_recognizer(CreditCardRecognizer())
+        registry.add_recognizer(
+            PatternRecognizer(
+                "MA_PHONE",
+                patterns=[
+                    Pattern("ma_phone", r"(?<![\w+])(?:\+212|00212|0)\s?[5-7](?:[\s.-]?\d){8}(?!\d)", 0.9)
+                ],
+            )
+        )
+        registry.add_recognizer(  # CIN: 1–2 letters + 5–7 digits (e.g. BE123456)
+            PatternRecognizer("MA_CIN", patterns=[Pattern("ma_cin", r"\b[A-Z]{1,2}\d{5,7}\b", 0.6)])
+        )
+        registry.add_recognizer(
+            _MoroccanAccount(
+                "MA_ACCOUNT",
+                patterns=[
+                    Pattern("ma_iban", r"\bMA\d{2}(?:\s?\d){24}\b", 0.9),
+                    Pattern("ma_rib", r"(?<!\d)(?:\d[\s-]?){23}\d(?!\d)", 0.7),
+                ],
+            )
+        )
+        if self._names:
+            registry.add_recognizer(PatternRecognizer("PERSON", deny_list=self._names))
+        return AnalyzerEngine(registry=registry, nlp_engine=nlp, supported_languages=["en"])
+
+    # --- PII --------------------------------------------------------------------------------------
+
+    def find_pii(self, text: str) -> list[RecognizerResult]:
+        results = self._analyzer.analyze(text, language="en")
+        # keep the longest span when two recognizers overlap (e.g. an IBAN containing a phone-like run)
+        kept: list[RecognizerResult] = []
+        for r in sorted(results, key=lambda r: (r.start, -(r.end - r.start))):
+            if not kept or r.start >= kept[-1].end:
+                kept.append(r)
+        return kept
+
+    def mask(self, text: str) -> tuple[str, list[Flag]]:
+        found = self.find_pii(text)
+        for r in sorted(found, key=lambda r: r.start, reverse=True):
+            text = text[: r.start] + SPOKEN_PLACEHOLDER.get(r.entity_type, "that detail") + text[r.end :]
+        return text, [Flag(f"pii:{r.entity_type}") for r in found]
+
+    # --- speaking rules ---------------------------------------------------------------------------
+
+    def style_flags(self, text: str) -> list[Flag]:
+        """Checks that do not depend on the turn being complete (used by the transcript monitor too)."""
+        flags = [Flag("competitor", m.group(1)) for m in self._competitor.finditer(text)]
+        flags += [Flag("url", m.group(0)) for m in URL.finditer(text)]
+        flags += [Flag("emoji")] if EMOJI.search(text) else []
+        flags += [Flag("list")] if LIST_LINE.search(text) else []
+        flags += [Flag("markdown")] if MARKDOWN.search(text) else []
+        return flags
+
+    def length_flags(self, text: str) -> list[Flag]:
+        sentences = [s for s in SENTENCE_END.split(text.strip()) if s]
+        flags = (
+            [Flag("too_many_sentences", str(len(sentences)))] if len(sentences) > self.max_sentences else []
+        )
+        words = len(text.split())
+        return flags + ([Flag("too_long", str(words))] if words > self.max_words else [])
+
+    def _clean(self, text: str) -> str:
+        text = self._competitor.sub("another store", text)
+        text = MARKDOWN.sub(lambda m: m.group(1) or "", text)  # before URL: unwraps [text](url) links
+        text = LIST_LINE.sub("", text)
+        text = URL.sub("", text)
+        text = EMOJI.sub("", text)
+        return re.sub(r"\s+", " ", text).strip()
+
+    def _trim(self, text: str) -> str:
+        text = " ".join(SENTENCE_END.split(text)[: self.max_sentences])
+        words = text.split()
+        if len(words) > self.max_words:
+            text = " ".join(words[: self.max_words]).rstrip(",;:") + "."
+        return text
+
+    # --- the gate ---------------------------------------------------------------------------------
+
+    def check(self, answer: ShopAnswer) -> GateResult:
+        say, flags = self.mask(answer.say)
+        flags += self.style_flags(say)
+        say = self._clean(say)
+        flags += self.length_flags(say)
+        say = self._trim(say)
+        facts = []
+        for fact in answer.facts:
+            masked, fact_flags = self.mask(fact)
+            flags += fact_flags + [f for f in self.style_flags(masked) if f.kind in ("competitor", "url")]
+            facts.append(self._clean(masked))
+        return GateResult(answer.model_copy(update={"say": say, "facts": facts}), tuple(flags))
+
+
+def for_live(answer: ShopAnswer) -> dict:
+    """The tool result Live receives for `ask_shop`: only what it needs to speak and act."""
+    out: dict = {"say": answer.say}
+    if answer.facts:
+        out["facts"] = answer.facts
+    if answer.next_action != "none":
+        out["next_action"] = answer.next_action
+    if answer.proposal_id:
+        out["proposal_id"] = answer.proposal_id
+    if answer.handoff_reason:
+        out["handoff_reason"] = answer.handoff_reason
+    return out

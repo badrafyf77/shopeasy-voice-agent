@@ -81,6 +81,13 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
         """Get one product: description, price in DH, whether it can be returned, and stock per variant."""
         return tool_error(shop.get_product, product_id)
 
+    @mcp.tool()
+    async def find_customer_by_phone(
+        phone: Annotated[str, Field(description="Normalized Moroccan number, e.g. 0612345678.")],
+    ) -> dict:
+        """System only (identity check by the backend): the customer id and first name for a phone."""
+        return call(shop.find_customer_by_phone, phone)
+
     return mcp
 
 

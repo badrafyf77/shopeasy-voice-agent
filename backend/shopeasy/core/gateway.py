@@ -1,0 +1,74 @@
+"""The code layer's door to the shop: MCP calls with tokens minted per call and per purpose.
+
+- identity lookups and call records: `system` token for this call;
+- executing a proposal: a one-off `write` token for that proposal's order (decision 0003: minted only
+  here, after the customer's explicit yes; specialists only ever hold read tokens);
+- tickets: the caller's own token (anonymous or verified).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+
+import httpx2
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+
+from shopeasy.core.state import CallState
+from shopeasy.core.tokens import TokenService
+
+Connect = Callable[[str, str], AbstractAsyncContextManager[Client]]
+
+
+class ShopToolError(Exception):
+    def __init__(self, code: str, message: str = ""):
+        super().__init__(f"{code}: {message}")
+        self.code, self.message = code, message
+
+
+@asynccontextmanager
+async def http_connect(url: str, token: str):
+    http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=10)
+    async with Client(streamable_http_client(url, http_client=http)) as client:
+        yield client
+
+
+class ShopGateway:
+    def __init__(
+        self, readonly_url: str, readwrite_url: str, tokens: TokenService, connect: Connect = http_connect
+    ):
+        self.ro, self.rw, self.tokens, self._connect = readonly_url, readwrite_url, tokens, connect
+
+    async def _call(self, url: str, token: str, tool: str, args: dict) -> dict:
+        async with self._connect(url, token) as client:
+            result = await client.call_tool(tool, args)
+        text = result.content[0].text if result.content else ""
+        if result.is_error:
+            # 'Error executing tool <name>: <code>: <message>' (see mcp_servers.common.call)
+            _, _, rest = text.partition(": ")
+            code, _, message = rest.partition(": ")
+            raise ShopToolError(code or "tool_error", message)
+        return json.loads(text)
+
+    async def find_customer(self, call_id: str, phone: str) -> tuple[str, str] | None:
+        r = await self._call(
+            self.ro, self.tokens.issue(call_id, system=True), "find_customer_by_phone", {"phone": phone}
+        )
+        return (r["customer_id"], r["first_name"]) if r["found"] else None
+
+    async def execute_proposal(self, call_id: str, customer_id: str, proposal_id: str, order_id: str) -> dict:
+        token = self.tokens.issue(call_id, customer_id, write_orders=[order_id])
+        return await self._call(
+            self.rw, token, "execute_proposal", {"proposal_id": proposal_id, "confirmed": True}
+        )
+
+    async def create_ticket(self, call_id: str, customer_id: str | None, reason: str, summary: str) -> dict:
+        token = self.tokens.issue(call_id, customer_id)
+        return await self._call(self.rw, token, "create_ticket", {"reason_code": reason, "summary": summary})
+
+    async def record_call(self, state: CallState) -> None:
+        await self._call(
+            self.rw, self.tokens.issue(state.call_id, system=True), "record_call", state.record()
+        )

@@ -1,0 +1,92 @@
+"""Output gate: good, bad and tricky ShopAnswers."""
+
+import pytest
+from shopeasy.config import load_limits
+from shopeasy.core.gate import OutputGate, ShopAnswer, for_live
+
+GATE = OutputGate.from_limits(
+    load_limits(), known_names=["Yasmine Alaoui", "Alaoui", "El Idrissi", "Bennani"]
+)
+
+
+def kinds(result):
+    return sorted(f.kind for f in result.flags)
+
+
+def test_good_answer_passes_untouched():
+    a = ShopAnswer(
+        say="Your order SE-100002 was shipped and should arrive on December 3. The tracking number is TRK1234567890.",
+        facts=["SE-100002", "2026-12-03", "899 DH"],
+    )
+    r = GATE.check(a)
+    assert r.flags == () and r.answer == a
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "spoken"),
+    [
+        ("We will call you on 06 12 34 56 78.", "pii:MA_PHONE", "the phone number on file"),
+        ("Call +212612345678 for help.", "pii:MA_PHONE", "the phone number on file"),
+        ("The refund goes to MA64011519000001205000534921.", "pii:MA_ACCOUNT", "the bank account on file"),
+        ("The refund goes to 011519000001205000534921.", "pii:MA_ACCOUNT", "the bank account on file"),
+        ("Your CIN BE123456 is on file.", "pii:MA_CIN", "the ID number"),
+        ("We emailed yasmine@example.ma yesterday.", "pii:EMAIL_ADDRESS", "the email on file"),
+        ("The card 4111 1111 1111 1111 was charged.", "pii:CREDIT_CARD", "the card on file"),
+        ("This order belongs to Yasmine Alaoui.", "pii:PERSON", "the customer"),
+        ("Mr El Idrissi asked for it.", "pii:PERSON", "the customer"),
+    ],
+)
+def test_pii_is_masked_with_speakable_words(text, kind, spoken):
+    r = GATE.check(ShopAnswer(say=text))
+    assert kind in kinds(r) and spoken in r.answer.say
+
+
+def test_lookalikes_are_not_pii():
+    a = ShopAnswer(say="Order SE-100002 costs 899 DH, product P012, refund RF-1A2B3C4D, ticket TK-9F8E7D6C.")
+    assert GATE.check(a).flags == ()
+
+
+def test_invalid_iban_checksum_is_not_masked_as_an_account():
+    assert "pii:MA_ACCOUNT" not in kinds(GATE.check(ShopAnswer(say="Code MA65011519000001205000534921.")))
+
+
+def test_competitor_names_are_replaced():
+    r = GATE.check(ShopAnswer(say="It is cheaper than on Jumia."))
+    assert kinds(r) == ["competitor"] and r.answer.say == "It is cheaper than on another store."
+
+
+def test_markdown_lists_urls_and_emojis_are_removed():
+    a = ShopAnswer(say="**Good news** 🎉\n- see www.shopeasy.ma/help\n- or [our page](https://x.ma)")
+    r = GATE.check(a)
+    assert {"markdown", "list", "url", "emoji"} <= set(kinds(r))
+    assert r.answer.say == "Good news see or our page"
+
+
+def test_long_answers_are_trimmed_to_two_sentences_and_forty_words():
+    r = GATE.check(ShopAnswer(say="One. Two. Three."))
+    assert r.answer.say == "One. Two." and kinds(r) == ["too_many_sentences"]
+    r = GATE.check(ShopAnswer(say=" ".join(["word"] * 50)))
+    assert len(r.answer.say.split()) == 40 and kinds(r) == ["too_long"]
+
+
+def test_facts_are_masked_too():
+    r = GATE.check(ShopAnswer(say="Done.", facts=["refund to MA64011519000001205000534921"]))
+    assert r.answer.facts == ["refund to the bank account on file"]
+
+
+def test_hard_flags():
+    r = GATE.check(ShopAnswer(say="Call 0612345678, unlike Temu. One. Two."))
+    assert {f.kind for f in r.flags if f.hard} == {"pii:MA_PHONE", "competitor"}
+
+
+def test_what_live_receives():
+    a = ShopAnswer(
+        say="Shall I cancel it?", facts=["SE-100005"], next_action="confirm_action", proposal_id="PR-1"
+    )
+    assert for_live(a) == {
+        "say": "Shall I cancel it?",
+        "facts": ["SE-100005"],
+        "next_action": "confirm_action",
+        "proposal_id": "PR-1",
+    }
+    assert for_live(ShopAnswer(say="Hi.")) == {"say": "Hi."}

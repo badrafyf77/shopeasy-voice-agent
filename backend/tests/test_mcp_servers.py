@@ -1,76 +1,13 @@
 """L0: both MCP servers over HTTP (in-process ASGI) with real JWTs. Free: fake embedder, no LLM."""
 
 import json
-from contextlib import asynccontextmanager
 
 import dspy
 import httpx2
 import pytest
-from mcp import Client
-from mcp.client.streamable_http import streamable_http_client
 from shopeasy.core.tokens import TokenService
-from shopeasy.mcp_servers.common import http_app
-from shopeasy.mcp_servers.readonly.server import create_server as create_readonly
-from shopeasy.mcp_servers.readwrite.server import create_server as create_readwrite
-from shopeasy.shop.db import connect
-from shopeasy.shop.search import build_indexes
-from shopeasy.shop.service import Shop
 
-SECRET = "mcp-test-secret-" + "z" * 32
-HOSTS = ("mcp-readonly:*", "mcp-readwrite:*")
-
-
-class Clock:
-    t = 1_800_000_000.0
-
-    def __call__(self):
-        return self.t
-
-
-@pytest.fixture
-def clock():
-    return Clock()
-
-
-@pytest.fixture
-def tokens(clock):
-    return TokenService(SECRET, 15, now=clock)
-
-
-@pytest.fixture
-def apps(shop_db, tokens):
-    """App factories: a Starlette lifespan runs once per app, so each connection gets a fresh app."""
-    conn = connect(shop_db)
-    shop = Shop(conn, *build_indexes(conn, "fake", None))
-    return {
-        "ro": lambda: http_app(create_readonly(shop, tokens), HOSTS),
-        "rw": lambda: http_app(create_readwrite(shop, tokens), HOSTS),
-        "shop": shop,
-    }
-
-
-@asynccontextmanager
-async def connected(make_app, token, host):
-    app = make_app()
-    http = httpx2.AsyncClient(
-        transport=httpx2.ASGITransport(app=app),
-        headers={"Authorization": f"Bearer {token}"} if token else {},
-    )
-    async with app.router.lifespan_context(app):
-        async with Client(streamable_http_client(f"http://{host}:8000/mcp", http_client=http)) as client:
-            yield client
-
-
-async def raw_status(make_app, token, host="mcp-readonly") -> int:
-    """HTTP status of a bare tools/list request, to see auth and host checks directly."""
-    app = make_app()
-    headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    async with app.router.lifespan_context(app):
-        http = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=f"http://{host}:8000")
-        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
-        return (await http.post("/mcp", json=body, headers=headers)).status_code
+from tests.mcp_harness import connected, raw_status
 
 
 async def ro(apps, token, tool, **args):
@@ -228,8 +165,34 @@ async def test_dspy_tools_from_our_mcp_server(apps, tokens):
         tools = {t.name: dspy.Tool.from_mcp_tool(c, t) for t in (await c.list_tools()).tools}
         assert set(tools) == {
             "list_my_orders", "get_order", "track_delivery", "get_return_policy",
-            "search_faq", "search_products", "get_product",
+            "search_faq", "search_products", "get_product", "find_customer_by_phone",
         }  # fmt: skip
         assert "max_price_dh" in tools["search_products"].args
         orders = json.loads(await tools["list_my_orders"].acall())
         assert len(orders["orders"]) == 2
+
+
+async def test_identity_lookup_and_call_records_are_system_only(apps, tokens):
+    customer = tokens.issue("call-1", "C001")
+    assert error(await ro(apps, customer, "find_customer_by_phone", phone="0612345678")) == "forbidden"
+    assert error(await rw(apps, customer, "record_call", started_at="2026-12-01T10:00:00")) == "forbidden"
+
+    phone = apps["shop"].conn.execute("SELECT phone FROM customers WHERE id = 'C001'").fetchone()[0]
+    system = tokens.issue("call-9", system=True)
+    assert ok(await ro(apps, system, "find_customer_by_phone", phone=phone)) == {
+        "found": True,
+        "customer_id": "C001",
+        "first_name": "Yasmine",
+    }
+    assert ok(await ro(apps, system, "find_customer_by_phone", phone="0600000001")) == {"found": False}
+    assert error(await ro(apps, system, "find_customer_by_phone", phone="+212 6")) == "invalid_phone"
+
+    await rw(apps, system, "record_call", started_at="2026-12-01T10:00:00")
+    await rw(apps, system, "record_call", started_at="2026-12-01T10:00:00", ended_at="2026-12-01T10:05:00",
+             customer_id="C001", language="darija", outcome="resolved")  # fmt: skip
+    row = apps["shop"].conn.execute("SELECT * FROM calls WHERE id = 'call-9'").fetchone()
+    assert (row["customer_id"], row["outcome"], row["ended_at"]) == (
+        "C001",
+        "resolved",
+        "2026-12-01T10:05:00",
+    )

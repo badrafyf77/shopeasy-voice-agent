@@ -1,6 +1,8 @@
 import pytest
 from shopeasy.shop.seed import seed
 
+pytest_plugins = ["tests.mcp_harness"]  # MCP fixtures: apps, tokens, clock
+
 
 @pytest.fixture(scope="session")
 def seeded_template(tmp_path_factory):

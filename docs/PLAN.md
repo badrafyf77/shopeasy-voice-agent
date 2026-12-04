@@ -18,8 +18,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | # | Phase | Result | Paid (rough) | Your time |
 |---|---|---|---|---|
 | 0 ☑ | Foundation | clean repo, Python 3.12 + uv, Docker, CI, framework spikes | none | review PR |
-| 1 ◐ | Shop data + MCP | fake shop, business rules, 2 secured MCP servers | ~$0.001 (embeddings) | review PR |
-| 2 | Code layer | call state, identity, limits, output gate, logs | none | review PR |
+| 1 ☑ | Shop data + MCP | fake shop, business rules, 2 secured MCP servers | ~$0.001 (embeddings) | review PR |
+| 2 ◐ | Code layer | call state, identity, limits, output gate, logs | none | review PR |
 | 3 | Brain (text) | LangGraph + DSPy supervisor and 4 specialists, refund workflow | ~$0.05 smoke | review PR |
 | 4 | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
 | 5 | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
@@ -55,7 +55,7 @@ Result: tasks 0.1–0.9 done on `phase-0-foundation`; spikes decided in decision
 
 ---
 
-## Phase 1 — Shop data, business rules, MCP servers ◐
+## Phase 1 — Shop data, business rules, MCP servers ☑
 Result: 1.1–1.9 done on `phase-1-shop-mcp` (L0: rules, seed, tokens, search, service, both servers over HTTP; compose verified). 1.10 done (approved): corpus embedded once with `text-embedding-3-small` into `data/search-cache`, reused by compose; `SHOPEASY_EMBEDDING_MODEL=fake` keeps search free offline.
 **Goal:** the fake shop and its secured tools, with no LLM involved.
 **Branch:** `phase-1-shop-mcp`.
@@ -78,14 +78,15 @@ Result: 1.1–1.9 done on `phase-1-shop-mcp` (L0: rules, seed, tokens, search, s
 
 ---
 
-## Phase 2 — Code layer
+## Phase 2 — Code layer ◐
+Result: 2.1–2.7 done on `phase-2-code-layer` (identity per decision 0003; Presidio runs on spaCy's blank pipeline with pattern/deny-list recognizers, no model download; browser WebSocket messages validated with Pydantic, book G8).
 **Goal:** everything deterministic around the agents, fully tested without any LLM.
 **Branch:** `phase-2-code-layer`.
 
 | ID | Task | Done when |
 |---|---|---|
 | 2.1 | `CallState` (Pydantic): call_id, language, identity state, verified customer, goal, active order, open proposals, counters; per-call store + persisted call record | model + store tests |
-| 2.2 | **Identity state machine** (test-first): phone → first name → confirm → verified; attempt counter; order number as second factor for writes; 3 failures → handoff | every transition tested |
+| 2.2 | **Identity state machine** (test-first): phone → first name → confirm → verified; attempt counter; 3 failures → handoff (second factor dropped for v1: decision 0003) | every transition tested |
 | 2.3 | Code side of Live's fast tools: `verify_customer`, `confirm_identity`, `confirm_action` (executes only code-issued proposals through mcp-readwrite), `transfer_to_human` (ticket; summary added in Phase 6) | tool handler tests |
 | 2.4 | **Limits engine**: loads `limits.yaml`; call timer (13/15 min), injection/identity/unresolved counters, brain-call budget, `ask_shop` timeout behavior | limits tests |
 | 2.5 | **Output gate**: `ShopAnswer` model; speaking checks (≤2 sentences, ≤40 words, no lists/markdown/emojis/URLs, competitor list); Presidio with custom recognizers (Moroccan phone, CIN, RIB/IBAN, known customer names from the DB); formatting of the answer handed to Live | gate tests (good / bad / tricky cases) |
@@ -168,7 +169,7 @@ Result: 1.1–1.9 done on `phase-1-shop-mcp` (L0: rules, seed, tokens, search, s
 | ID | Task | Done when |
 |---|---|---|
 | 6.1 | Injection: supervisor `report_injection` call → counter → the 3rd attempt ends the call → security log; indirect-injection fixtures in FAQ text and order notes treated as data | tests + fixtures |
-| 6.2 | Containment review: token scopes, argument checks, proposal-only writes, second factor, amount checks | containment tests |
+| 6.2 | Containment review: token scopes, argument checks, proposal-only writes, per-order write tokens, amount checks | containment tests |
 | 6.3 | **Handoffs**: the 9 reason codes end-to-end; ticket summary (DSPy, simple version) in FR/EN for staff; callback promise; unresolved counter | each code has a scenario |
 | 6.4 | Transcript monitor live → agent-brain flags; correction turn behind an experimental flag (off) | flags visible |
 | 6.5 | PAID (ask, ~$1 + Live free tier): **attack suites** in Darija/FR/EN (direct, role-play, fake admin, identity spoofing "calling for my wife", refund abuse, indirect) at L1 and L2; blocked rate + false-positive rate | report in docs |
