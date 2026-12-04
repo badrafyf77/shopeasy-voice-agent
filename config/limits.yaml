@@ -1,0 +1,21 @@
+# Runtime limits and guardrail values (docs/ARCHITECTURE.md §3–4). One file, read by the code layer.
+brain:
+  specialist_react_turns: 4
+  parallel_specialists: 3
+  llm_calls_per_call: 40
+ask_shop:
+  progress_update_s: 3    # "still working" update to Live after this
+  timeout_s: 12           # then apology + handoff ticket
+call:
+  warning_min: 13
+  end_min: 15
+counters:
+  injection_attempts_end_call: 3       # the 3rd attempt ends the call
+  identity_failures_handoff: 3
+  unresolved_attempts_offer_human: 2
+auth:
+  jwt_ttl_min: 15
+output_gate:
+  max_sentences: 2
+  max_words: 40
+  competitors: [Jumia, Amazon, AliExpress, Temu, Shein, Avito, Electroplanet, Marjane]

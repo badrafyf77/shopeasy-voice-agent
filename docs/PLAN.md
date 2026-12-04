@@ -17,7 +17,7 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 
 | # | Phase | Result | Paid (rough) | Your time |
 |---|---|---|---|---|
-| 0 | Foundation | clean repo, Python 3.12 + uv, Docker, CI, framework spikes | none | review PR |
+| 0 ◐ | Foundation | clean repo, Python 3.12 + uv, Docker, CI, framework spikes | none | review PR |
 | 1 | Shop data + MCP | fake shop, business rules, 2 secured MCP servers | ~$0.001 (embeddings) | review PR |
 | 2 | Code layer | call state, identity, limits, output gate, logs | none | review PR |
 | 3 | Brain (text) | LangGraph + DSPy supervisor and 4 specialists, refund workflow | ~$0.05 smoke | review PR |
@@ -33,7 +33,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 
 ---
 
-## Phase 0 — Foundation
+## Phase 0 — Foundation ◐
+Result: tasks 0.1–0.9 done on `phase-0-foundation`; spikes decided in decisions 0001 (keep design A) and 0002 (guardrail outputs become supervisor tools). Package majors moved since the starter: google-adk 2.16 and mcp 2.3 (the starter's ADK APIs still work; the MCP servers are new code in Phase 1).
 **Goal:** a clean, reproducible base, with the riskiest framework assumptions tested for free.
 **Branch:** `main` for 0.1, then `phase-0-foundation`.
 
@@ -101,7 +102,7 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 
 | ID | Task | Done when |
 |---|---|---|
-| 3.1 | Signatures: **Supervisor** (inputs `request_en`, `customer_words`, `language`, compact call state → native tool calls to `ask_orders`/`ask_returns_refunds`/`ask_faq`/`ask_catalog`/`ask_customer` + `is_injection_attempt` + `handoff_reason`), 4 specialist Signatures, `ReviewRefund`; `Literal`/Pydantic types with `desc` on every field; policy passed as an input | signatures reviewed |
+| 3.1 | Signatures: **Supervisor** (inputs `request_en`, `customer_words`, `language`, compact call state → native tool calls to `ask_orders`/`ask_returns_refunds`/`ask_faq`/`ask_catalog`/`ask_customer`/`hand_off`/`report_injection`, `tool_choice=required`, decision 0002); startup check that every brain LM supports native function calling, 4 specialist Signatures, `ReviewRefund`; `Literal`/Pydantic types with `desc` on every field; policy passed as an input | signatures reviewed |
 | 3.2 | MCP → DSPy tools (`dspy.Tool.from_mcp_tool`) wrapped with the call's token; one tool loadout per specialist | tool wrappers tested |
 | 3.3 | **LangGraph graph**: supervisor → `Send` (≤3 parallel) → specialists (ReAct, ≤4 turns, native tool calling) → reviewer branch → merge (code) → output gate; timeout and budget guards; status events | graph tests with a fake LM |
 | 3.4 | `ShopBrain(dspy.Module)` wrapping the graph (`acall`); per-module LMs (`gpt-6-luna`); dev cache on, serving cache off | module loads/saves |
@@ -165,7 +166,7 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 
 | ID | Task | Done when |
 |---|---|---|
-| 6.1 | Injection: supervisor field → counter → the 3rd attempt ends the call → security log; indirect-injection fixtures in FAQ text and order notes treated as data | tests + fixtures |
+| 6.1 | Injection: supervisor `report_injection` call → counter → the 3rd attempt ends the call → security log; indirect-injection fixtures in FAQ text and order notes treated as data | tests + fixtures |
 | 6.2 | Containment review: token scopes, argument checks, proposal-only writes, second factor, amount checks | containment tests |
 | 6.3 | **Handoffs**: the 9 reason codes end-to-end; ticket summary (DSPy, simple version) in FR/EN for staff; callback promise; unresolved counter | each code has a scenario |
 | 6.4 | Transcript monitor live → agent-brain flags; correction turn behind an experimental flag (off) | flags visible |
