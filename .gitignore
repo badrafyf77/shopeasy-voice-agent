@@ -19,9 +19,7 @@ docs/book/raw/
 docs/book/*.epub
 
 # local data
-data/audio/
-data/*.db
-data/*.db-*
+data/                 # shop DB, search cache, manifest, audio (all generated or private)
 mlruns/
 mlflow-data/
 .dspy_cache/
