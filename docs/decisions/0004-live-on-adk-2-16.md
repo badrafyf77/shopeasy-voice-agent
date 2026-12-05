@@ -58,10 +58,28 @@ layer and MCP servers on a scratch shop copy, the free keyword fake brain (no Op
 | Monitor | ✅ flagged the 3-sentence greeting (`too_many_sentences`) |
 
 Fix (root cause in the instruction, `live/agent.py`): "call ask_shop at once, before you speak", and
-the filler is tied to the pending/still_working result. Not yet re-checked on real Live.
+the filler is tied to the pending/still_working result.
+
+Second call, same two turns, after the fix (`gemini-4-live-v2.jsonl`):
+
+| From the customer's question | Call 1 | Call 2 (fixed) |
+|---|---|---|
+| `ask_shop` called | +4.2 s | **+0.5 s** |
+| first audio | +0.6 s | +1.3 s (the filler, after the call) |
+| answer starts | +9.0 s | **+5.0 s** |
+| spoken turns | 3 (filler, filler, answer) | 2 (filler, answer) |
+
+The answer was in Darija this time ("livraison hiya gratuite 3la ga3 les commandes, f ay blasa") and the
+greeting opened with "Salam, bonjour!" (still 3 sentences). One call per version: no statistics.
+
+Still too slow for a fast answer: the brain was ready at +0.6 s, but the answer waited ~3.5 s for the filler
+to finish, because ADK sends "pending" at once and the filler is always spoken in full (FAQ target: answer
+starts < 2.5 s p50). With the real brain (p50 5.3 s in Phase 4) the filler mostly overlaps the wait. Options
+for latency tuning (Phase 8.4): a shorter filler, or Gemini's NON_BLOCKING tool behavior so a ready
+answer can cut in. The answer also opened with a filler-like phrase ("Ghir kanchoufu had l-mawdo3, walakin…").
 Open, for the L2 dataset (examples, not rules): the greeting started with "Marhaban" and was 3
 sentences; the Darija question (with French words) got an all-French answer.
 
 ## Still to check
-- The other two candidates (5.8), and the filler-first fix on real Live.
+- The other two candidates (5.8).
 - A `still_working` update on a slow brain (only the 3 s path was untested here: the fake brain is fast).

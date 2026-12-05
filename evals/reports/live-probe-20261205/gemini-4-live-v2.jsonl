@@ -1,0 +1,31 @@
+{"t": 1.7, "type": "output_transcript", "text": "Salam, bonjour! Je ", "partial": true}
+{"t": 1.94, "type": "output_transcript", "text": "suis Sara", "partial": true}
+{"t": 2.46, "type": "output_transcript", "text": " de ShopEasy.", "partial": true}
+{"t": 3.46, "type": "output_transcript", "text": " Je vous informe", "partial": true}
+{"t": 4.47, "type": "output_transcript", "text": " que cet appel est enregistré", "partial": true}
+{"t": 5.58, "type": "output_transcript", "text": " et transcrit.", "partial": true}
+{"t": 7.85, "type": "output_transcript", "text": "Salam, bonjour! Je suis Sara de ShopEasy. Je vous informe que cet appel est enregistré et transcrit.", "partial": false}
+{"t": 7.86, "type": "turn_complete"}
+{"t": 7.86, "type": "call_event", "kind": "transcript_flag", "data": {"kind": "too_many_sentences", "hard": false}}
+{"t": 12.92, "type": "customer", "text": "Salam, wach la livraison gratuite l Casablanca?"}
+{"t": 13.39, "type": "function_call", "function_call": {"id": "call_15450879851728067934", "args": {"request_en": "Is delivery free in Casablanca?", "language": "darija", "customer_words": "Salam, wach la livraison gratuite l Casablanca?"}, "name": "ask_shop"}}
+{"t": 13.39, "type": "turn_complete"}
+{"t": 13.4, "type": "function_response", "function_response": {"id": "call_15450879851728067934", "name": "ask_shop", "response": {"status": "The function is running asynchronously and the results are pending."}}}
+{"t": 13.43, "type": "call_event", "kind": "brain_step", "data": {"step": "supervisor"}}
+{"t": 13.44, "type": "call_event", "kind": "brain_step", "data": {"step": "faq"}}
+{"t": 13.51, "type": "call_event", "kind": "tool_call", "data": {"tool": "ask_shop", "ms": 119, "status": "answered", "say": "(fake brain) The shop answered: { \"results\": [ { \"faq_id\": \"FAQ02\", \"question\": \"How much does delivery cost?\", \"answer\": \"Delivery is free on every order, anywhere in"}}
+{"t": 14.21, "type": "output_transcript", "text": "Bghit net2eded ", "partial": true}
+{"t": 14.31, "type": "output_transcript", "text": "chwiya,", "partial": true}
+{"t": 14.89, "type": "output_transcript", "text": " kanchouf had l-mawdo3", "partial": true}
+{"t": 15.94, "type": "output_transcript", "text": " daba.", "partial": true}
+{"t": 17.35, "type": "output_transcript", "text": "Bghit net2eded chwiya, kanchouf had l-mawdo3 daba.", "partial": false}
+{"t": 17.36, "type": "turn_complete"}
+{"t": 17.87, "type": "output_transcript", "text": "Ghir kanchoufu ", "partial": true}
+{"t": 18.15, "type": "output_transcript", "text": "had l-mawdo3,", "partial": true}
+{"t": 18.64, "type": "output_transcript", "text": " walakin nkder nkoullik", "partial": true}
+{"t": 19.64, "type": "output_transcript", "text": " beli livraison", "partial": true}
+{"t": 20.64, "type": "output_transcript", "text": " hiya gratuite", "partial": true}
+{"t": 21.64, "type": "output_transcript", "text": " 3la ga3 les", "partial": true}
+{"t": 22.7, "type": "output_transcript", "text": " commandes, f ay blasa.", "partial": true}
+{"t": 25.36, "type": "output_transcript", "text": "Ghir kanchoufu had l-mawdo3, walakin nkder nkoullik beli livraison hiya gratuite 3la ga3 les commandes, f ay blasa.", "partial": false}
+{"t": 25.37, "type": "turn_complete"}
