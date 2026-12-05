@@ -67,6 +67,9 @@ def test_long_answers_are_trimmed_to_two_sentences_and_forty_words():
     assert r.answer.say == "One. Two." and kinds(r) == ["too_many_sentences"]
     r = GATE.check(ShopAnswer(say=" ".join(["word"] * 50)))
     assert len(r.answer.say.split()) == 40 and kinds(r) == ["too_long"]
+    items = ", ".join(f"item {i} for {i}0 DH" for i in range(1, 12))
+    r = GATE.check(ShopAnswer(say=f"We have {items}."))
+    assert r.answer.say.endswith("0 DH.") and len(r.answer.say.split()) <= 40
 
 
 def test_facts_are_masked_too():

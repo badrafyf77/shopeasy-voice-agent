@@ -38,6 +38,7 @@ class Settings:
     live_ws_url: str
     allowed_origins: tuple[str, ...]
     db_path: Path
+    workflow_db_path: Path  # LangGraph checkpoints of the durable refund workflow (backend only)
     search_cache_dir: Path
     mcp_readonly_url: str
     mcp_readwrite_url: str
@@ -78,6 +79,7 @@ def load_settings() -> Settings:
         live_ws_url=env("SHOPEASY_LIVE_WS_URL", f"ws://127.0.0.1:{backend_port}/live"),
         allowed_origins=_csv(env("SHOPEASY_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080")),
         db_path=Path(env("SHOPEASY_DB_PATH", str(REPO_ROOT / "data" / "shop.db"))),
+        workflow_db_path=Path(env("SHOPEASY_WORKFLOW_DB", str(REPO_ROOT / "data" / "refund_workflows.db"))),
         search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),
         mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),
         mcp_readwrite_url=env("SHOPEASY_MCP_READWRITE_URL", "http://127.0.0.1:8002/mcp"),

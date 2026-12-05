@@ -22,5 +22,12 @@ Keep **design A**. Rules for Phase 3 (`ShopBrain`):
 3. `aforward` is the real implementation (serving uses `acall`). `forward` = `asyncio.run(self.aforward(...))` for optimizers and `dspy.Evaluate`, which call programs synchronously from threads without a running loop.
 4. Call `mlflow.dspy.autolog()` and `mlflow.langchain.autolog()` **once at startup, before any `dspy.context(...)`**: autolog adds its callback to the global settings, and a context opened earlier hides it (no DSPy spans). Tests call `mlflow.flush_trace_async_logging()` before reading traces.
 
-## Still to verify in Phase 3
-`interrupt()` + checkpointer resume with a per-call graph build; GEPA (also deep-copies) on the real `ShopBrain`.
+## Verified in Phase 3
+- `ShopBrain` follows rules 1–4; `Module.deepcopy()` of the real brain still runs (`tests/brain/test_brain.py`).
+- `interrupt()` + `AsyncSqliteSaver` resume with a graph built per use, across a restart (refund workflow,
+  `tests/core/test_refunds.py`). That graph is separate from the brain (no LLM), so it is not on the module.
+- One MLflow trace per brain call, checked in the compose MLflow UI.
+- Tests: DSPy lets only the first async task call `dspy.configure` (MLflow autolog does), so `conftest.py`
+  releases that owner after each test. Production enables autolog once, in the lifespan.
+
+Still to verify (Phase 9): GEPA on the real `ShopBrain`.

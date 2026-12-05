@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx2
 import jwt
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
@@ -108,3 +112,16 @@ def open_shop(settings: Settings) -> Shop:
 
 def token_service(settings: Settings) -> TokenService:
     return TokenService(settings.jwt_secret, settings.limits["auth"]["jwt_ttl_min"])
+
+
+@asynccontextmanager
+async def asgi_client(app: Starlette, token: str | None, host: str) -> AsyncIterator[Client]:
+    """An MCP client to an in-process server over ASGI, no network (tests and the text CLI).
+    A Starlette lifespan runs once per app, so pass a fresh app per connection."""
+    http = httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app),
+        headers={"Authorization": f"Bearer {token}"} if token else {},
+    )
+    async with app.router.lifespan_context(app):
+        async with Client(streamable_http_client(f"http://{host}:8000/mcp", http_client=http)) as client:
+            yield client

@@ -1,0 +1,169 @@
+"""Chat with the brain in text, as a demo customer, through Live's real code path (plan 3.6).
+
+    uv run python -m shopeasy.brain.cli                    # fake brain: free, shows the plumbing
+    uv run python -m shopeasy.brain.cli --customer C003    # verified as a demo customer
+    uv run python -m shopeasy.brain.cli --real             # PAID: OpenAI brain + query embeddings
+
+Both MCP servers run in-process on a scratch copy of the seeded shop, so nothing you confirm here
+changes data/shop.db. Type "yes"/"no" when the brain proposes an action, "quit" to leave.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import secrets
+import sqlite3
+import tempfile
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import dspy
+
+from shopeasy.brain.brain import ShopBrain
+from shopeasy.brain.fake_lm import demo_respond, scripted_lm
+from shopeasy.brain.lm import check_native_tool_calling, make_lm
+from shopeasy.config import Settings, load_settings
+from shopeasy.core.gate import OutputGate
+from shopeasy.core.gateway import ShopGateway
+from shopeasy.core.limits import Limits
+from shopeasy.core.live_tools import CallTools
+from shopeasy.core.refunds import open_refund_workflow
+from shopeasy.core.state import CallStore
+from shopeasy.core.tokens import TokenService
+from shopeasy.mcp_servers.common import asgi_client, http_app
+from shopeasy.mcp_servers.readonly.server import create_server as create_readonly
+from shopeasy.mcp_servers.readwrite.server import create_server as create_readwrite
+from shopeasy.observability.events import EventBus, Observer
+from shopeasy.shop.db import connect, shop_today
+from shopeasy.shop.search import build_indexes
+from shopeasy.shop.service import Shop
+
+Ask = Callable[[str], Awaitable[str]]
+Say = Callable[[str], None]
+HOSTS = ("mcp-readonly:*", "mcp-readwrite:*")
+
+
+class _PrintObserver(Observer):
+    def __init__(self, say: Say, log_dir: Path):
+        super().__init__(EventBus(), log_dir)
+        self._say = say
+
+    def emit(self, call_id, kind, data=None, *, security=False):
+        event = super().emit(call_id, kind, data, security=security)
+        if kind == "brain_step":
+            self._say(f"   · {event.data['step']}")
+        elif kind in ("gate_flag", "injection", "handoff"):
+            self._say(f"   ! {kind}: {event.data}")
+        return event
+
+
+def _scratch_shop(db_path: Path, workdir: Path) -> Path:
+    if not db_path.exists():
+        raise SystemExit(f"{db_path} not found: run `uv run python -m shopeasy.shop.seed` first.")
+    copy = workdir / "shop.db"
+    src, dst = sqlite3.connect(db_path), sqlite3.connect(copy)
+    src.backup(dst)
+    src.close()
+    dst.close()
+    return copy
+
+
+@asynccontextmanager
+async def open_call(
+    settings: Settings, say: Say, *, customer: str | None, real: bool, lm: dspy.LM | None = None
+) -> AsyncIterator[CallTools]:
+    """One call on a scratch copy of the shop: in-process MCP servers, the brain, the code layer."""
+    limits = Limits.from_config(settings.limits)
+    with tempfile.TemporaryDirectory(prefix="shopeasy-cli-") as tmp:
+        workdir = Path(tmp)
+        conn = connect(_scratch_shop(settings.db_path, workdir))
+        shop_today(conn)
+        embedder = settings.embedding_model if real else "fake"
+        shop = Shop(conn, *build_indexes(conn, embedder, settings.search_cache_dir if real else None))
+        tokens = TokenService(secrets.token_hex(32), settings.limits["auth"]["jwt_ttl_min"])
+        servers = {"readonly": create_readonly(shop, tokens), "readwrite": create_readwrite(shop, tokens)}
+
+        def connect_mcp(url: str, token: str):
+            host = url.split("/")[2].split(":")[0]
+            return asgi_client(http_app(servers[host.removeprefix("mcp-")], HOSTS), token, host)
+
+        gateway = ShopGateway(
+            "http://mcp-readonly:8000/mcp", "http://mcp-readwrite:8000/mcp", tokens, connect_mcp
+        )
+        brain = ShopBrain(limits, settings.limits["output_gate"]["max_words"])
+        if lm is None:
+            lm = (
+                make_lm(settings.brain_model, settings.openai_api_key, serving=False)
+                if real
+                else scripted_lm(demo_respond)[0]
+            )
+        brain.set_lm(lm)
+        check_native_tool_calling(brain)
+
+        store = CallStore(gateway.record_call)
+        state = await store.start("cli-" + secrets.token_hex(3))
+        async with open_refund_workflow(gateway, workdir / "refund_workflows.db") as refunds:
+            tools = CallTools(
+                state,
+                store,
+                gateway,
+                limits,
+                _PrintObserver(say, workdir / "logs"),
+                brain=brain,
+                gate=OutputGate.from_limits(settings.limits, known_names=[]),
+                refunds=refunds,
+            )
+            if customer:
+                phone = conn.execute("SELECT phone FROM customers WHERE id = ?", (customer,)).fetchone()
+                if phone is None:
+                    raise SystemExit(f"No customer {customer}.")
+                await tools.verify_customer(phone[0])
+                say(f"(verified as {(await tools.confirm_identity(True))['first_name']}, {customer})")
+            yield tools
+            await store.end(state.call_id, "resolved")
+
+
+YES = ("y", "yes", "oui", "ah", "iyeh")
+
+
+async def chat(
+    settings: Settings, ask: Ask, say: Say, *, customer: str | None, real: bool, language: str
+) -> None:
+    async with open_call(settings, say, customer=customer, real=real) as tools:
+        say("fake brain: keyword routing, no model" if not real else f"real brain: {settings.brain_model}")
+        while (text := (await ask("you> ")).strip()).lower() not in ("quit", "exit"):
+            if not text:
+                continue
+            async for update in tools.ask_shop(text, text, language):
+                say(f"shop> {update}")
+                proposal = update.get("proposal_id")
+                if update.get("next_action") == "confirm_action" and proposal:
+                    yes = (await ask("confirm? [yes/no] ")).strip().lower() in YES
+                    say(f"shop> {await tools.confirm_action(proposal, yes)}")
+        say(f"(brain LLM calls this call: {tools.state.counters.brain_llm_calls})")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--customer", help="demo customer id to be verified as, e.g. C003")
+    parser.add_argument("--real", action="store_true", help="PAID: use the OpenAI brain and real embeddings")
+    parser.add_argument("--language", default="en", help="darija, fr or en (what Live would pass)")
+    args = parser.parse_args()
+    settings = load_settings()
+    if args.real and not settings.openai_api_key:
+        raise SystemExit("--real needs OPENAI_API_KEY in .env.local")
+    if args.real:
+        print("PAID mode: every turn calls OpenAI (a few cents per turn at most).")
+
+    async def ask(prompt: str) -> str:
+        return await asyncio.to_thread(input, prompt)
+
+    asyncio.run(chat(settings, ask, print, customer=args.customer, real=args.real, language=args.language))
+
+
+if __name__ == "__main__":
+    main()

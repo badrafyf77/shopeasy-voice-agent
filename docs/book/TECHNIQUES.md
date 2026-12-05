@@ -99,7 +99,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | # | Technique | ShopEasy use | Phase |
 |---|---|---|---|
 | F1 | Workflow before agent; agents only where path is unpredictable | code router (workflow) → ReAct specialists (agents) | 3 |
-| F2 | 2–3 well-described tools per agent | Orders: list_my_orders/get_order/track_delivery; Refunds: get_order/get_return_policy/propose_refund | 3 |
+| F2 | 2–3 well-described tools per agent | Orders: list_my_orders/get_order/track_delivery/propose_cancellation; Returns & Refunds: list_my_orders/get_order/get_return_policy/propose_return/propose_refund; FAQ: search_faq; Catalog: search_products/get_product | 3 |
 | F3 | Subagents as tools | the supervisor calls the 4 specialists as tools (native tool calling, parallel) | 3 |
 | F4 | MCP tools via `dspy.Tool.from_mcp_tool` + `acall` | read-only and read-write shop MCP servers | 1/3 |
 | F5 | Fixed RAG with `dspy.retrievers.Embeddings` | FAQ + catalog semantic search inside mcp-readonly | 1/3 |

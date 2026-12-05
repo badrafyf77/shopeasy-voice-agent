@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 2 (code layer)**. Sara is still a placeholder agent with no tools; the code behind her tools exists (`backend/shopeasy/core/`).
+> Status: **Phase 3 (brain in text)**. Sara is still a placeholder agent with no tools; the code behind her tools (`backend/shopeasy/core/`) and the brain (`backend/shopeasy/brain/`) work in text.
 
 ## Layout
 
@@ -98,6 +98,18 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest -q
 ```bash
 node backend/tests/runtime-config.test.mjs
 ```
+
+## Talk to the brain in text
+
+Both MCP servers run in-process on a scratch copy of `data/shop.db` (seed it first), so confirmed actions never change it:
+
+```bash
+uv run python -m shopeasy.brain.cli --customer C003
+```
+
+Without `--real` the brain is a free keyword-routing fake that only shows the plumbing. `--real` uses the OpenAI brain (paid, a fraction of a cent per turn). The paid smoke test is `uv run python -m shopeasy.brain.smoke` (~$0.004); its last review is in `docs/evals/phase3-smoke.md`.
+
+Refunds the customer confirmed wait for a manager: `GET /api/manager/refunds` and `POST /api/manager/refunds/{id}/decision` with `Authorization: Bearer $SHOPEASY_ADMIN_TOKEN`.
 
 ## Paid runs
 

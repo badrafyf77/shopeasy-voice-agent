@@ -1,4 +1,4 @@
-"""FastAPI backend: health check and the Gemini Live WebSocket."""
+"""FastAPI backend: health check, the Gemini Live WebSocket, the manager API; loads the brain once."""
 
 from __future__ import annotations
 
@@ -19,10 +19,17 @@ from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 from pydantic import ValidationError
 
+from shopeasy.api import manager
 from shopeasy.api.messages import AudioMessage, ControlMessage, TextMessage, browser_message
+from shopeasy.brain.brain import build_brain
+from shopeasy.brain.lm import configure_serving_cache
 from shopeasy.config import settings
+from shopeasy.core.gateway import ShopGateway
+from shopeasy.core.refunds import open_refund_workflow
 from shopeasy.live.agent import create_live_agent
 from shopeasy.live.events import event_to_browser_messages
+from shopeasy.mcp_servers.common import token_service
+from shopeasy.observability.events import enable_tracing
 
 logger = logging.getLogger(__name__)
 APP_NAME = "shopeasy"
@@ -51,11 +58,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         session_service=session_service,
     )
     logger.info("Agent backend initialized with live model %s", settings.live_model)
-    yield
+
+    # The brain (book H3): loaded once. Tracing first: autolog must be on before any dspy.context.
+    try:
+        enable_tracing(settings.mlflow_tracking_uri)
+    except Exception as e:  # no MLflow (local dev without compose): run untraced
+        logger.warning("MLflow tracing is off: %s", e)
+    configure_serving_cache()
+    gateway = ShopGateway(settings.mcp_readonly_url, settings.mcp_readwrite_url, token_service(settings))
+    app.state.gateway = gateway
+    app.state.brain = build_brain(settings, serving=True)  # refuses LMs without native tool calls
+    async with open_refund_workflow(gateway, settings.workflow_db_path) as refunds:
+        app.state.refunds = refunds
+        yield
     runtime = None
 
 
 app = FastAPI(title="ShopEasy backend", lifespan=lifespan)
+app.include_router(manager.router)
 
 
 @app.get("/health")

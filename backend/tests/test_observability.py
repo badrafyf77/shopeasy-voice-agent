@@ -57,4 +57,4 @@ def test_spans_are_noops_until_tracing_is_enabled(tmp_path):
         assert trace.data.spans[0].name == "tool:verify_customer"
         assert trace.data.spans[0].attributes["status"] == "verified"
     finally:
-        events._tracing["on"] = False
+        events.disable_tracing()

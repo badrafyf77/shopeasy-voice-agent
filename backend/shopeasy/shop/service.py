@@ -586,6 +586,66 @@ class Shop:
             )
         return {"call_id": caller.call_id}
 
+    # --- refund approval (system: the durable refund workflow, after a manager decides) -----------
+
+    def _refund(self, refund_id: str) -> sqlite3.Row:
+        r = self.conn.execute(
+            "SELECT r.*, o.customer_id FROM refunds r JOIN orders o ON o.id = r.order_id WHERE r.id = ?",
+            (refund_id.strip().upper(),),
+        ).fetchone()
+        if r is None:
+            raise ShopError("refund_not_found", f"No refund {refund_id}.")
+        return r
+
+    @staticmethod
+    def _refund_view(r: sqlite3.Row) -> dict:
+        return {
+            "refund_id": r["id"],
+            "order_id": r["order_id"],
+            "customer_id": r["customer_id"],
+            "amount_dh": r["amount_dh"],
+            "method": r["method"],
+            "account": mask_account(r["iban"]),
+            "reason": r["reason"],
+            "status": r["status"],
+            "created_on": r["created_on"],
+            "decided_by": r["decided_by"],
+        }
+
+    def list_refunds(self, caller: Caller, status: str = "pending_approval") -> list[dict]:
+        self._system(caller)
+        rows = self.conn.execute(
+            "SELECT r.*, o.customer_id FROM refunds r JOIN orders o ON o.id = r.order_id "
+            "WHERE r.status = ? ORDER BY r.created_on, r.id",
+            (status,),
+        ).fetchall()
+        return [self._refund_view(r) for r in rows]
+
+    def decide_refund(self, caller: Caller, refund_id: str, approve: bool, decided_by: str) -> dict:
+        self._system(caller)
+        with self._transaction():
+            r = self._refund(refund_id)
+            if r["status"] != "pending_approval":
+                raise ShopError("already_decided", f"Refund {r['id']} is already {r['status']}.")
+            status = "approved" if approve else "rejected"
+            self.conn.execute(
+                "UPDATE refunds SET status = ?, decided_on = ?, decided_by = ? WHERE id = ?",
+                (status, self._today().isoformat(), decided_by[:100], r["id"]),
+            )
+            self._audit(caller, f"refund_{status}", r["id"], {"decided_by": decided_by[:100]})
+        return self._refund_view(self._refund(refund_id))
+
+    def pay_refund(self, caller: Caller, refund_id: str) -> dict:
+        """Fake payment execution: an approved refund becomes paid."""
+        self._system(caller)
+        with self._transaction():
+            r = self._refund(refund_id)
+            if r["status"] != "approved":
+                raise ShopError("not_approved", f"Refund {r['id']} is {r['status']}, not approved.")
+            self.conn.execute("UPDATE refunds SET status = 'paid' WHERE id = ?", (r["id"],))
+            self._audit(caller, "refund_paid", r["id"], {"amount_dh": r["amount_dh"]})
+        return self._refund_view(self._refund(refund_id))
+
     # --- tickets and notifications ----------------------------------------------------------------
 
     def create_ticket(self, caller: Caller, reason_code: str, summary: str) -> dict:

@@ -16,6 +16,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
+from shopeasy.brain.tools import ShopSession
 from shopeasy.core.state import CallState
 from shopeasy.core.tokens import TokenService
 
@@ -72,3 +73,28 @@ class ShopGateway:
         await self._call(
             self.rw, self.tokens.issue(state.call_id, system=True), "record_call", state.record()
         )
+
+    def brain_session(self, call_id: str, customer_id: str | None) -> ShopSession:
+        """MCP clients for one `ask_shop`: the caller's read token only (decision 0003)."""
+        token = self.tokens.issue(call_id, customer_id)
+        urls = {"readonly": self.ro, "readwrite": self.rw}
+        return ShopSession(lambda server: self._connect(urls[server], token))
+
+    # --- refund workflow (system token, one per refund) -----------------------------------------------
+
+    async def _system(self, refund_id: str, tool: str, args: dict) -> dict:
+        return await self._call(self.rw, self.tokens.issue(f"refund-{refund_id}", system=True), tool, args)
+
+    async def list_refunds(self, status: str = "pending_approval") -> list[dict]:
+        return (await self._system("queue", "list_refunds", {"status": status}))["refunds"]
+
+    async def decide_refund(self, refund_id: str, approve: bool, decided_by: str) -> dict:
+        args = {"refund_id": refund_id, "approve": approve, "decided_by": decided_by}
+        return await self._system(refund_id, "decide_refund", args)
+
+    async def pay_refund(self, refund_id: str) -> dict:
+        return await self._system(refund_id, "pay_refund", {"refund_id": refund_id})
+
+    async def notify(self, refund_id: str, customer_id: str, title: str, body: str) -> dict:
+        args = {"customer_id": customer_id, "title": title, "body": body}
+        return await self._system(refund_id, "add_notification", args)

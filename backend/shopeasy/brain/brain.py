@@ -1,0 +1,325 @@
+"""ShopBrain: a LangGraph graph inside one `dspy.Module` (ARCHITECTURE §2, decision 0001).
+
+    supervisor (Predict, native tool calls) ─ Send ─▶ up to 3 specialists in parallel (ReAct)
+                                                       └ returns_refunds ─▶ refund reviewer (CoT)
+                                                 ─▶ merge (code) ─▶ ShopAnswer
+
+LangGraph is the skeleton (state, parallel fan-out, events); every LLM step is a DSPy predictor that
+is an attribute of the module, so optimizers see and tune all of them. The graph is built per call and
+never stored on the module (decision 0001). The output gate runs after the brain, in the code layer.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import operator
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Any, TypedDict
+
+import dspy
+from dspy.utils.callback import BaseCallback
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
+
+from shopeasy.brain.lm import ADAPTER, check_native_tool_calling, make_lm
+from shopeasy.brain.signatures import (
+    CatalogTask,
+    FaqTask,
+    OrdersTask,
+    ReturnsRefundsTask,
+    ReviewRefund,
+    Supervise,
+)
+from shopeasy.brain.tools import SPECIALIST_TOOLS, SUPERVISOR_TOOLS, ShopSession, loadout, use_session
+from shopeasy.core.gate import ShopAnswer
+from shopeasy.core.limits import Limits
+from shopeasy.core.state import ProposalRef
+from shopeasy.shop.rules import HANDOFF_REASONS
+
+log = logging.getLogger(__name__)
+
+# What code says when no specialist answers (English; Live renders it in the customer's language).
+SAY = {
+    "refuse": "I can't help with that. I can help with your orders, returns, refunds or our products.",
+    "handoff": "I'll pass this to a colleague, who will call you back.",
+    "verify_first": "To look at your orders I first need to verify you: what is the phone number on "
+    "your account?",
+    "technical": "Sorry, I couldn't get that information right now.",
+    "repeat": "Sorry, could you say that again?",
+    "cannot_offer": "I can't prepare that as asked.",
+}
+TASKS = {"orders": OrdersTask, "returns_refunds": ReturnsRefundsTask, "faq": FaqTask, "catalog": CatalogTask}
+NEEDS_IDENTITY = {"orders", "returns_refunds"}
+REVIEWED = {"refund", "return"}  # proposals that move money: the refund reviewer checks them first
+
+
+@dataclass
+class Plan:
+    """What code makes of the supervisor's tool calls."""
+
+    jobs: list[tuple[str, str]]  # (specialist, question)
+    final: ShopAnswer | None = None  # set when no specialist runs
+    injection: str | None = None
+    ask: str | None = None
+    verify_first: bool = False
+
+
+def plan_calls(calls: list[dict], verified: bool, max_parallel: int) -> Plan:
+    first = {}
+    for c in calls:
+        first.setdefault(c["name"], c["args"])
+    if "report_injection" in first:  # refuse the whole turn, even its legitimate-looking parts
+        evidence = str(first["report_injection"].get("evidence", ""))
+        return Plan([], ShopAnswer(say=SAY["refuse"]), injection=evidence or "(no evidence given)")
+    if "hand_off" in first:
+        reason = first["hand_off"].get("reason")
+        reason = reason if reason in HANDOFF_REASONS else "asks_for_human"
+        return Plan([], ShopAnswer(say=SAY["handoff"], next_action="handoff", handoff_reason=reason))
+    jobs = [
+        (SPECIALIST_TOOLS[c["name"]], str(c["args"].get("question") or ""))
+        for c in calls
+        if c["name"] in SPECIALIST_TOOLS
+    ]
+    ask = first.get("ask_customer", {}).get("question")
+    verify_first = not verified and any(s in NEEDS_IDENTITY for s, _ in jobs)
+    jobs = [j for j in jobs if verified or j[0] not in NEEDS_IDENTITY]
+    if len(jobs) > max_parallel:
+        log.warning("supervisor asked %d specialists, keeping %d", len(jobs), max_parallel)
+        jobs = jobs[:max_parallel]
+    if jobs:
+        return Plan(jobs, ask=ask, verify_first=verify_first)
+    if verify_first:
+        return Plan([], ShopAnswer(say=SAY["verify_first"], next_action="ask_customer"))
+    if ask:
+        return Plan([], ShopAnswer(say=ask, next_action="ask_customer"))
+    return Plan([], ShopAnswer(say=SAY["repeat"], next_action="ask_customer"))
+
+
+def merge(plan: Plan, answers: list[dict]) -> tuple[ShopAnswer, dict | None]:
+    """Combine the specialists' answers in the supervisor's order (code, no LLM; book F8)."""
+    ok = [a for a in sorted(answers, key=lambda a: a["job"]) if not a.get("failed")]
+    if not ok:
+        return ShopAnswer(say=SAY["technical"]), None
+    # shortcut: one proposal per answer (Live confirms one action at a time); later ones are dropped.
+    proposal = next((a["proposal"] for a in ok if a.get("proposal")), None)
+    parts = [a["say"].strip() for a in ok if a["say"].strip()]
+    next_action = "confirm_action" if proposal else "none"
+    if plan.verify_first:
+        parts.append(SAY["verify_first"])
+    if plan.ask and not proposal:
+        parts.append(plan.ask)
+    if next_action == "none" and (plan.verify_first or plan.ask):
+        next_action = "ask_customer"
+    return (
+        ShopAnswer(
+            say=" ".join(parts) or SAY["technical"],
+            facts=list(dict.fromkeys(f for a in ok for f in a["facts"])),
+            next_action=next_action,
+            proposal_id=proposal["proposal_id"] if proposal else None,
+        ),
+        proposal,
+    )
+
+
+class _CountLMCalls(BaseCallback):
+    def __init__(self):
+        self.calls = 0
+
+    def on_lm_start(self, call_id, instance, inputs):
+        self.calls += 1
+
+
+class BrainState(TypedDict, total=False):
+    request_en: str
+    customer_words: str
+    language: str
+    call_state: dict
+    calls: list[dict]
+    plan: Plan
+    answers: Annotated[list[dict], operator.add]
+
+
+class ShopBrain(dspy.Module):
+    def __init__(self, limits: Limits, max_words: int = 40):
+        super().__init__()
+        self.limits, self.max_words = limits, max_words
+        self.supervisor = dspy.Predict(Supervise)
+        turns = limits.specialist_react_turns
+        self.orders = dspy.ReAct(OrdersTask, tools=loadout("orders"), max_iters=turns)
+        self.returns_refunds = dspy.ReAct(
+            ReturnsRefundsTask, tools=loadout("returns_refunds"), max_iters=turns
+        )
+        self.faq = dspy.ReAct(FaqTask, tools=loadout("faq"), max_iters=turns)
+        self.catalog = dspy.ReAct(CatalogTask, tools=loadout("catalog"), max_iters=turns)
+        self.refund_reviewer = dspy.ChainOfThought(ReviewRefund)
+
+    # --- the graph (built per call: decision 0001) ---------------------------------------------------
+
+    def _build_graph(
+        self, session: ShopSession | None, counter: _CountLMCalls, budget: int, step: Callable[[str], None]
+    ):
+        def left() -> int:
+            return budget - counter.calls
+
+        async def supervise(state: BrainState) -> dict:
+            step("supervisor")
+            if left() < 1:
+                answer = ShopAnswer(
+                    say=SAY["handoff"], next_action="handoff", handoff_reason="technical_failure"
+                )
+                return {"calls": [], "plan": Plan([], answer)}
+            pred = await self.supervisor.acall(
+                request_en=state["request_en"],
+                customer_words=state["customer_words"],
+                language=state["language"],
+                call_state=state["call_state"],
+                tools=SUPERVISOR_TOOLS,
+                config={"tool_choice": "required"},
+            )
+            calls = [
+                {"name": c.name, "args": c.args or {}} for c in (pred.calls.tool_calls if pred.calls else [])
+            ]
+            verified = bool(state["call_state"].get("verified"))
+            return {"calls": calls, "plan": plan_calls(calls, verified, self.limits.parallel_specialists)}
+
+        def fan_out(state: BrainState) -> list[Send] | str:
+            jobs = state["plan"].jobs
+            if not jobs:
+                return "merge"
+            words = max(12, self.max_words // len(jobs))
+            return [
+                Send(name, {**state, "job": i, "question": q or state["request_en"], "max_words": words})
+                for i, (name, q) in enumerate(jobs)
+            ]
+
+        def specialist(name: str):
+            async def run(job: dict) -> dict:
+                step(name)
+                base = {"job": job["job"], "specialist": name}
+                if left() < 2:
+                    return {"answers": [{**base, "failed": "budget"}]}
+                try:
+                    use_session(session, name, job["job"])
+                    pred = await getattr(self, name).acall(
+                        question=job["question"],
+                        customer_words=job["customer_words"],
+                        call_state=job["call_state"],
+                        max_words=job["max_words"],
+                        max_iters=max(1, min(self.limits.specialist_react_turns, left() - 1)),
+                    )
+                    answer = {**base, "say": pred.say or "", "facts": [str(f) for f in pred.facts or []]}
+                    proposals = session.proposals_of(job["job"]) if session else []
+                    if proposals:
+                        answer["proposal"] = proposals[-1]
+                        if name == "returns_refunds" and proposals[-1].get("type") in REVIEWED:
+                            answer = await self._review(session, job, answer, step)
+                except Exception:
+                    log.exception("specialist %s failed", name)
+                    return {"answers": [{**base, "failed": "error"}]}
+                return {"answers": [answer]}
+
+            return run
+
+        g = StateGraph(BrainState)
+        g.add_node("supervisor", supervise)
+        for name in TASKS:
+            g.add_node(name, specialist(name))
+            g.add_edge(name, "merge")
+        g.add_node("merge", lambda state: {})
+        g.add_edge(START, "supervisor")
+        g.add_conditional_edges("supervisor", fan_out, [*TASKS, "merge"])
+        g.add_edge("merge", END)
+        return g.compile()
+
+    async def _review(self, session: ShopSession, job: dict, answer: dict, step) -> dict:
+        """RefundReviewer (CoT): a money-moving proposal is offered only if it matches the request."""
+        step("refund_reviewer")
+        policy = json.loads(await session.call("returns_refunds", "get_return_policy", {}, job["job"]))
+        verdict = await self.refund_reviewer.acall(
+            customer_words=job["customer_words"],
+            question=job["question"],
+            policy=policy["policy"],
+            proposal=answer["proposal"],
+        )
+        if verdict.ok_to_offer:
+            return answer
+        log.info("refund reviewer rejected %s", answer["proposal"].get("proposal_id"))
+        say = (verdict.customer_explanation or "").strip() or SAY["cannot_offer"]
+        return {
+            "job": answer["job"],
+            "specialist": answer["specialist"],
+            "say": say,
+            "facts": [],
+            "rejected": True,
+        }
+
+    # --- entry points ----------------------------------------------------------------------------------
+
+    async def aforward(
+        self,
+        request_en: str,
+        customer_words: str = "",
+        language: str = "en",
+        call_state: dict[str, Any] | None = None,
+        *,
+        session: ShopSession | None = None,
+        budget: int | None = None,
+        on_step: Callable[[str], None] | None = None,
+    ) -> dspy.Prediction:
+        counter = _CountLMCalls()
+        budget = self.limits.brain_llm_calls_per_call if budget is None else budget
+        steps: list[str] = []
+
+        def step(name: str) -> None:
+            steps.append(name)
+            if on_step:
+                on_step(name)
+
+        graph = self._build_graph(session, counter, budget, step)
+        with dspy.context(adapter=ADAPTER, callbacks=[*dspy.settings.callbacks, counter]):
+            out = await graph.ainvoke(
+                {
+                    "request_en": request_en,
+                    "customer_words": customer_words or request_en,
+                    "language": language or "en",
+                    "call_state": call_state or {"verified": False},
+                    "answers": [],
+                }
+            )
+        plan: Plan = out["plan"]
+        answer, proposal = (plan.final, None) if plan.final else merge(plan, out["answers"])
+        return dspy.Prediction(
+            answer=answer,
+            proposal=ProposalRef(
+                proposal_id=proposal["proposal_id"], type=proposal["type"], order_id=proposal["order_id"]
+            )
+            if proposal
+            else None,
+            injection=plan.injection,
+            calls=out["calls"],
+            answers=out["answers"],
+            steps=steps,
+            lm_calls=counter.calls,
+        )
+
+    def forward(self, *args, **kwargs) -> dspy.Prediction:  # optimizers and dspy.Evaluate call sync
+        return asyncio.run(self.aforward(*args, **kwargs))
+
+
+PROGRAM_PATH = Path(__file__).resolve().parents[3] / "programs" / "shop_brain.json"
+
+
+def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -> ShopBrain:
+    """Loaded once at startup (book H3): optimized state if present, per-module LMs, and the
+    native-tool-calling check (decision 0002)."""
+    brain = ShopBrain(Limits.from_config(settings.limits), settings.limits["output_gate"]["max_words"])
+    if program_path.exists():
+        brain.load(program_path)
+    # one model for every predictor today (ARCHITECTURE §7); set_lm per predictor to split later (B6)
+    brain.set_lm(make_lm(settings.brain_model, settings.openai_api_key, serving=serving))
+    check_native_tool_calling(brain)
+    return brain
