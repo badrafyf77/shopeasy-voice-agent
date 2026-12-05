@@ -303,6 +303,7 @@ class ShopBrain(dspy.Module):
             calls=out["calls"],
             answers=out["answers"],
             steps=steps,
+            shop_calls=list(session.log) if session else [],
             lm_calls=counter.calls,
         )
 

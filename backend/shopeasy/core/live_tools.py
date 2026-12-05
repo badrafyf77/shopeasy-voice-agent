@@ -53,6 +53,8 @@ class CallTools:
         self.brain, self.gate, self.refunds = brain, gate, refunds
         self._callback: str | None = None
         self._doing = "idle"
+        self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
+        self.last_flags: tuple = ()
 
     def _emit(self, kind: str, data: dict, security: bool = False) -> None:
         if self.observer:
@@ -195,6 +197,7 @@ class CallTools:
             self.register_proposal(pred.proposal)
             s.active_order_id = pred.proposal.order_id
         checked = self.gate.check(pred.answer)
+        self.last_brain, self.last_flags = pred, checked.flags
         for flag in checked.flags:
             self._emit("gate_flag", {"kind": flag.kind, "hard": flag.hard}, security=flag.hard)
         out = {"status": "answered", **for_live(checked.answer)}

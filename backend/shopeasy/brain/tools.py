@@ -103,6 +103,7 @@ class ShopSession:
 
     connect: Any  # Callable[[str], AbstractAsyncContextManager[mcp.Client]]
     proposals: list[tuple[int, dict]] = field(default_factory=list)  # (job, proposal)
+    log: list[dict] = field(default_factory=list)  # every shop tool call, for traces and evals
     _clients: dict[str, Any] = field(default_factory=dict)
     _stack: AsyncExitStack = field(default_factory=AsyncExitStack)
 
@@ -117,11 +118,15 @@ class ShopSession:
     async def call(self, specialist: str, tool: str, args: dict, job: int = -1) -> str:
         if tool not in LOADOUTS[specialist]:
             raise PermissionError(f"{tool} is not in the {specialist} loadout")
+        entry = {"job": job, "specialist": specialist, "tool": tool, "args": args, "error": None}
+        self.log.append(entry)
         result = await self._clients[SERVER_OF[tool]].call_tool(
             tool, {k: v for k, v in args.items() if v is not None}
         )
         text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
+        entry["output"] = text[:2000]
         if result.is_error:
+            entry["error"] = text
             raise RuntimeError(text)  # ReAct shows the model "Execution error in <tool>: …"
         if tool.startswith("propose_"):
             self.proposals.append((job, json.loads(text)))
