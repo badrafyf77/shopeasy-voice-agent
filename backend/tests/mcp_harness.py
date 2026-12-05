@@ -1,13 +1,9 @@
 """In-process MCP harness: both servers over HTTP (ASGI) with real JWTs. Free: fake embedder, no LLM."""
 
-from contextlib import asynccontextmanager
-
 import httpx2
 import pytest
-from mcp import Client
-from mcp.client.streamable_http import streamable_http_client
 from shopeasy.core.tokens import TokenService
-from shopeasy.mcp_servers.common import http_app
+from shopeasy.mcp_servers.common import asgi_client, http_app
 from shopeasy.mcp_servers.readonly.server import create_server as create_readonly
 from shopeasy.mcp_servers.readwrite.server import create_server as create_readwrite
 from shopeasy.shop.db import connect
@@ -47,16 +43,8 @@ def apps(shop_db, tokens):
     }
 
 
-@asynccontextmanager
-async def connected(make_app, token, host):
-    app = make_app()
-    http = httpx2.AsyncClient(
-        transport=httpx2.ASGITransport(app=app),
-        headers={"Authorization": f"Bearer {token}"} if token else {},
-    )
-    async with app.router.lifespan_context(app):
-        async with Client(streamable_http_client(f"http://{host}:8000/mcp", http_client=http)) as client:
-            yield client
+def connected(make_app, token, host):
+    return asgi_client(make_app(), token, host)
 
 
 async def raw_status(make_app, token, host="mcp-readonly") -> int:
@@ -69,3 +57,16 @@ async def raw_status(make_app, token, host="mcp-readonly") -> int:
         http = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=f"http://{host}:8000")
         body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
         return (await http.post("/mcp", json=body, headers=headers)).status_code
+
+
+def harness_gateway(apps, tokens):
+    """A ShopGateway whose MCP connections go to the in-process apps (URLs as in docker-compose)."""
+    from shopeasy.core.gateway import ShopGateway
+
+    def connect(url, token):
+        host = url.split("/")[2].split(":")[0]
+        return connected(apps["ro" if host == "mcp-readonly" else "rw"], token, host)
+
+    return ShopGateway(
+        "http://mcp-readonly:8000/mcp", "http://mcp-readwrite:8000/mcp", tokens, connect=connect
+    )

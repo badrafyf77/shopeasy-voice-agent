@@ -7,13 +7,23 @@ which proposals exist, what gets executed, when a ticket is created. Results are
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
+from collections.abc import AsyncIterator
+from typing import get_args
 
+from shopeasy.core.gate import OutputGate, for_live
 from shopeasy.core.gateway import ShopGateway, ShopToolError
 from shopeasy.core.identity import normalize_phone, on_confirmation, on_phone
-from shopeasy.core.limits import Limits
-from shopeasy.core.state import CallState, CallStore, ProposalRef
+from shopeasy.core.limits import (
+    Limits,
+    brain_budget_left,
+    charge_brain_calls,
+    on_injection_attempt,
+    with_progress_and_timeout,
+)
+from shopeasy.core.state import CallState, CallStore, Language, ProposalRef
 from shopeasy.observability.events import Observer, span
 from shopeasy.shop.rules import HANDOFF_REASONS
 
@@ -28,6 +38,10 @@ class CallTools:
         gateway: ShopGateway,
         limits: Limits,
         observer: Observer | None = None,
+        *,
+        brain=None,  # ShopBrain (Phase 3); optional so identity/action tools work without it
+        gate: OutputGate | None = None,
+        refunds=None,  # RefundWorkflow
     ):
         self.state, self.store, self.gateway, self.limits, self.observer = (
             state,
@@ -36,7 +50,9 @@ class CallTools:
             limits,
             observer,
         )
+        self.brain, self.gate, self.refunds = brain, gate, refunds
         self._callback: str | None = None
+        self._doing = "idle"
 
     def _emit(self, kind: str, data: dict, security: bool = False) -> None:
         if self.observer:
@@ -113,8 +129,78 @@ class CallTools:
                 self.state.open_proposals[ref.proposal_id] = ref  # still pending: the customer can retry
                 return self._done("confirm_action", started, {"status": "technical_problem"})
         self.state.active_order_id = ref.order_id
+        await self._start_refund_workflow(result)
         out = {"status": "done", **{k: v for k, v in result.items() if k != "proposal_id"}}
         return self._done("confirm_action", started, out)
+
+    async def _start_refund_workflow(self, result: dict) -> None:
+        refund_id = result.get("refund_id") or (result.get("refund") or {}).get("refund_id")
+        if refund_id and self.refunds:
+            try:
+                await self.refunds.start(refund_id)
+            except Exception as e:  # the refund is saved as pending; a manager decision starts the workflow
+                log.error("refund workflow start failed for %s: %s", refund_id, e)
+
+    # --- ask_shop: the one door to the brain ------------------------------------------------------
+
+    async def ask_shop(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
+        """Live's door to the brain (an ADK streaming tool in Phase 5, ARCHITECTURE §3): the answer if it
+        is quick, otherwise a "still_working" update first; after the timeout, a ticket (§4)."""
+        started = time.perf_counter()
+        language = language.strip().lower()
+        self.state.language = language if language in get_args(Language) else "other"
+        self._doing = "starting"
+        task = asyncio.create_task(self._ask_brain(request_en, customer_words))
+        async for update in with_progress_and_timeout(task, self.limits):
+            if update["status"] == "done":
+                yield self._done("ask_shop", started, update["result"])
+            elif update["status"] == "still_working":
+                yield {"status": "still_working", "doing": self._doing}
+            else:
+                out = {"status": "timeout", **await self._ticket("technical_failure")}
+                yield self._done("ask_shop", started, out)
+
+    def _step(self, name: str) -> None:
+        self._doing = name
+        self._emit("brain_step", {"step": name})
+
+    async def _ask_brain(self, request_en: str, customer_words: str) -> dict:
+        s = self.state
+        try:
+            async with self.gateway.brain_session(s.call_id, s.customer_id) as session:
+                pred = await self.brain.acall(
+                    request_en=request_en,
+                    customer_words=customer_words,
+                    language=s.language,
+                    call_state=s.for_prompt(),
+                    session=session,
+                    budget=brain_budget_left(s, self.limits),
+                    on_step=self._step,
+                )
+        except Exception:
+            log.exception("brain failed")
+            return {"status": "technical_problem"}
+        charge_brain_calls(s, self.limits, pred.lm_calls)
+        end_call = False
+        if pred.injection:
+            end_call = on_injection_attempt(s, self.limits) == "end_call"
+            if end_call:
+                s.outcome = "ended_injection"
+            self._emit(
+                "injection",
+                {"evidence": pred.injection, "attempts": s.counters.injection_attempts, "end_call": end_call},
+                security=True,
+            )
+        if pred.proposal:  # from the shop's real tool result, never from model text
+            self.register_proposal(pred.proposal)
+            s.active_order_id = pred.proposal.order_id
+        checked = self.gate.check(pred.answer)
+        for flag in checked.flags:
+            self._emit("gate_flag", {"kind": flag.kind, "hard": flag.hard}, security=flag.hard)
+        out = {"status": "answered", **for_live(checked.answer)}
+        if end_call:
+            out["end_call"] = True
+        return out
 
     # --- handoff ----------------------------------------------------------------------------------
 

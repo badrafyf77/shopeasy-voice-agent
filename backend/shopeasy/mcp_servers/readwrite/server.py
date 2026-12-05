@@ -23,6 +23,7 @@ from shopeasy.shop.service import Shop
 
 OrderId = Annotated[str, Field(description="Order number, e.g. SE-100042.")]
 ProposalId = Annotated[str, Field(description="Proposal id returned by a propose_* tool, e.g. PR-1A2B3C4D.")]
+RefundId = Annotated[str, Field(description="Refund id, e.g. RF-1A2B3C4D.")]
 Iban = Annotated[str | None, Field(description="Customer's 24-digit RIB or IBAN; only for bank_transfer.")]
 
 
@@ -123,6 +124,21 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
     ) -> dict:
         """System only: create or update the record of the token's call."""
         return call(shop.record_call, started_at, ended_at, customer_id, language, outcome)
+
+    @mcp.tool()
+    async def list_refunds(status: str = "pending_approval") -> dict:
+        """System only: refunds with this status (the manager's approval queue)."""
+        return {"refunds": call(shop.list_refunds, status)}
+
+    @mcp.tool()
+    async def decide_refund(refund_id: RefundId, approve: bool, decided_by: str) -> dict:
+        """System only: record the manager's decision on a pending refund."""
+        return call(shop.decide_refund, refund_id, approve, decided_by)
+
+    @mcp.tool()
+    async def pay_refund(refund_id: RefundId) -> dict:
+        """System only: execute an approved refund (fake payment)."""
+        return call(shop.pay_refund, refund_id)
 
     return mcp
 

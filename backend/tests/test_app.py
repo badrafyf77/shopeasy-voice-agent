@@ -91,9 +91,9 @@ class BrowserMessageValidationTests(unittest.TestCase):
 
 class BackendServiceBoundaryTests(unittest.TestCase):
     def test_backend_no_longer_serves_static_ui(self):
-        self.assertNotIn("/", {route.path for route in backend.app.routes})
-        self.assertIn("/health", {route.path for route in backend.app.routes})
-        self.assertIn("/live", {route.path for route in backend.app.routes})
+        self.assertNotIn("/", {getattr(route, "path", None) for route in backend.app.routes})
+        self.assertIn("/health", {getattr(route, "path", None) for route in backend.app.routes})
+        self.assertIn("/live", {getattr(route, "path", None) for route in backend.app.routes})
 
     def test_origin_validation_allows_configured_frontend_origin(self):
         original_settings = backend.settings

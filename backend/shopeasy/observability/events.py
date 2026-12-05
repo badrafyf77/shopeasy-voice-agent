@@ -79,17 +79,29 @@ def _safe(call_id: str) -> str:
     return "".join(c for c in call_id if c.isalnum() or c in "-_")[:64] or "unknown"
 
 
-# --- MLflow spans (manual spans for the Live side; DSPy/LangGraph use autolog in Phase 3) -----------
+# --- MLflow: autolog for the brain (DSPy + LangGraph), manual spans for the Live side --------------
 
 _tracing = {"on": False}
 
 
 def enable_tracing(tracking_uri: str, experiment: str = "shopeasy-calls") -> None:
+    """Call once at startup, before any `dspy.context(...)`: autolog adds a global DSPy callback that a
+    context opened earlier would hide (decision 0001)."""
     import mlflow
 
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment)
+    mlflow.dspy.autolog()  # book H1; compile/eval logging is configured by the optimizer runs (Phase 4)
+    mlflow.langchain.autolog()  # LangGraph nodes
     _tracing["on"] = True
+
+
+def disable_tracing() -> None:
+    import mlflow
+
+    mlflow.dspy.autolog(disable=True)
+    mlflow.langchain.autolog(disable=True)
+    _tracing["on"] = False
 
 
 @contextmanager

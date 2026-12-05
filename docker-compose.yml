@@ -9,6 +9,8 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       SHOPEASY_MCP_READONLY_URL: http://mcp-readonly:8001/mcp
       SHOPEASY_MCP_READWRITE_URL: http://mcp-readwrite:8002/mcp
+      SHOPEASY_WORKFLOW_DB: /data/refund_workflows.db
+    volumes: [backend-data:/data]  # refunds waiting for a manager survive restarts
     ports: ["127.0.0.1:8000:8000"]
     networks: [default, internal]
     depends_on:
@@ -91,5 +93,6 @@ networks:
     internal: true
 
 volumes:
+  backend-data:
   mlflow-data:
   shop-data:
