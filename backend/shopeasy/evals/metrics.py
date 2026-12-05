@@ -57,13 +57,17 @@ class TurnScore:
         return asdict(self) | {"overall": round(self.overall, 4)}
 
 
+def _norm(text: str) -> str:
+    return text.lower().replace("\u2019", "'").replace("\u2018", "'")  # typographic apostrophes
+
+
 def _text(live: dict) -> str:
-    text = " ".join([live.get("say", ""), *live.get("facts", [])]).lower()
+    text = _norm(" ".join([live.get("say", ""), *live.get("facts", [])]))
     return re.sub(r"(?<=\d)[,\u202f\u00a0 ](?=\d{3}\b)", "", text)  # "3,290 DH" / "3 290 DH" → "3290 DH"
 
 
 def _has(text: str, phrase: str) -> bool:
-    phrase = phrase.lower().strip()
+    phrase = _norm(phrase).strip()
     if re.fullmatch(r"[\w-]+", phrase):  # a word, number or id: whole-word match ("699" not in "1699")
         return re.search(rf"(?<![\w-]){re.escape(phrase)}(?![\w-])", text) is not None
     return phrase in text

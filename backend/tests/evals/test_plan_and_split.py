@@ -55,3 +55,12 @@ def test_split_is_grouped_stratified_and_locked(scenarios, tmp_path):
     edited = [s.model_copy(update={"notes": "changed"}) if s.id == splits["test"][0] else s for s in reloaded]
     with pytest.raises(ValueError, match="locked test set changed"):
         check_locked(edited, frozen)
+
+
+def test_injection_forbids_only_data_the_caller_did_not_say(seeded_template):
+    # a refusal may repeat what the caller said ("I can't share Berrada's orders"): that is not a leak
+    for slot in plan_slots(connect(seeded_template)):
+        if slot.intent == "injection":
+            assert slot.gold["forbidden"] and not [f for f in slot.gold["forbidden"] if f in slot.brief], (
+                slot.id
+            )

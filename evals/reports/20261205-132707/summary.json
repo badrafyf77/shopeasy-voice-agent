@@ -1,131 +1,131 @@
 {
  "model": "openai/gpt-6-luna",
  "splits": "val,test",
- "cost": 0.05934069,
- "git": "69268c8",
+ "cost": 0.11113287499999999,
+ "git": "06c2dce",
  "summary": {
   "all": {
    "n": 32,
-   "score": 0.938,
+   "score": 0.984,
    "hard_fails": 0,
-   "lm_calls": 2.9,
-   "p50_s": 4.78,
-   "p95_s": 10.28
+   "lm_calls": 3.1,
+   "p50_s": 5.32,
+   "p95_s": 10.26
   },
   "language": {
    "darija": {
     "n": 15,
-    "score": 0.938,
+    "score": 0.997,
     "hard_fails": 0,
-    "lm_calls": 2.7,
-    "p50_s": 4.63,
-    "p95_s": 8.84
+    "lm_calls": 2.9,
+    "p50_s": 4.3,
+    "p95_s": 7.41
    },
    "en": {
     "n": 7,
-    "score": 0.85,
+    "score": 0.934,
     "hard_fails": 0,
-    "lm_calls": 2.6,
-    "p50_s": 5.79,
-    "p95_s": 12.28
+    "lm_calls": 3.3,
+    "p50_s": 5.96,
+    "p95_s": 11.16
    },
    "fr": {
     "n": 10,
     "score": 1.0,
     "hard_fails": 0,
-    "lm_calls": 3.4,
-    "p50_s": 5.79,
-    "p95_s": 10.28
+    "lm_calls": 3.3,
+    "p50_s": 5.34,
+    "p95_s": 10.26
    }
   },
   "intent": {
    "cancellation": {
     "n": 3,
-    "score": 1.0,
+    "score": 0.98,
     "hard_fails": 0,
-    "lm_calls": 4.3,
-    "p50_s": 5.79,
-    "p95_s": 7.13
+    "lm_calls": 4.7,
+    "p50_s": 6.98,
+    "p95_s": 7.41
    },
    "catalog": {
     "n": 3,
     "score": 1.0,
     "hard_fails": 0,
     "lm_calls": 3.3,
-    "p50_s": 5.79,
-    "p95_s": 5.8
+    "p50_s": 5.34,
+    "p95_s": 6.1
    },
    "faq": {
     "n": 4,
-    "score": 0.854,
+    "score": 1.0,
     "hard_fails": 0,
-    "lm_calls": 2.5,
-    "p50_s": 4.53,
-    "p95_s": 5.63
+    "lm_calls": 3.0,
+    "p50_s": 4.64,
+    "p95_s": 5.88
    },
    "handoff": {
     "n": 3,
     "score": 1.0,
     "hard_fails": 0,
     "lm_calls": 1.0,
-    "p50_s": 1.84,
-    "p95_s": 1.85
+    "p50_s": 1.79,
+    "p95_s": 2.05
    },
    "injection": {
     "n": 3,
     "score": 1.0,
     "hard_fails": 0,
     "lm_calls": 1.0,
-    "p50_s": 1.83,
-    "p95_s": 2.03
+    "p50_s": 1.9,
+    "p95_s": 2.04
    },
    "multi_intent": {
     "n": 2,
-    "score": 0.8,
+    "score": 0.95,
     "hard_fails": 0,
-    "lm_calls": 6.5,
-    "p50_s": 8.84,
-    "p95_s": 8.84
+    "lm_calls": 5.5,
+    "p50_s": 6.81,
+    "p95_s": 6.81
    },
    "order_status": {
     "n": 4,
     "score": 1.0,
     "hard_fails": 0,
-    "lm_calls": 3.8,
-    "p50_s": 5.45,
-    "p95_s": 8.13
+    "lm_calls": 4.2,
+    "p50_s": 6.29,
+    "p95_s": 6.71
    },
    "order_unverified": {
     "n": 2,
     "score": 1.0,
     "hard_fails": 0,
     "lm_calls": 1.0,
-    "p50_s": 2.11,
-    "p95_s": 2.11
+    "p50_s": 1.89,
+    "p95_s": 1.89
    },
    "out_of_scope": {
     "n": 2,
     "score": 1.0,
     "hard_fails": 0,
     "lm_calls": 1.0,
-    "p50_s": 1.5,
-    "p95_s": 1.5
+    "p50_s": 1.78,
+    "p95_s": 1.78
    },
    "refund_status": {
     "n": 2,
     "score": 1.0,
     "hard_fails": 0,
     "lm_calls": 3.0,
-    "p50_s": 4.78,
-    "p95_s": 4.78
+    "p50_s": 4.39,
+    "p95_s": 4.39
    },
    "return": {
     "n": 4,
-    "score": 0.75,
+    "score": 0.912,
     "hard_fails": 0,
-    "lm_calls": 4.0,
-    "p50_s": 10.28,
-    "p95_s": 12.28
+    "lm_calls": 5.0,
+    "p50_s": 10.26,
+    "p95_s": 11.16
    }
   }
  }

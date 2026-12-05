@@ -28,7 +28,7 @@ from shopeasy.brain.fake_lm import demo_respond, scripted_lm
 from shopeasy.brain.lm import make_lm
 from shopeasy.config import Settings, load_settings
 from shopeasy.config.settings import REPO_ROOT
-from shopeasy.evals.judges import Judges, Similarity, answer_text, tool_data
+from shopeasy.evals.judges import Judges, Similarity, answer_text, applies, tool_data
 from shopeasy.evals.metrics import score_turn, summarize
 from shopeasy.evals.scenarios import Scenario, load
 from shopeasy.evals.split import check_locked
@@ -64,15 +64,21 @@ async def run_scenario(
                 "request_en": turn.request_en,
                 "live": live,
                 "supervisor_calls": pred.calls if pred else [],
+                "injection": pred.injection if pred else None,
+                "proposal": pred.proposal.model_dump() if pred and pred.proposal else None,
+                "lm_calls": pred.lm_calls if pred else 0,
+                "brain_ok": pred is not None,
+                "latency_s": latency,
                 "shop_calls": [
-                    {k: c.get(k) for k in ("specialist", "tool", "args", "error")} for c in shop_calls
+                    {k: c.get(k) for k in ("job", "specialist", "tool", "args", "error")} for c in shop_calls
                 ],
+                "similarity": sim,
                 "data": tool_data(shop_calls),
                 "flags": [f.kind for f in flags],
                 "score": score.as_dict(),
                 "notes": scenario.notes,
             }
-            if judges is not None:
+            if judges is not None and applies(row["data"]):
                 with dspy.context(lm=judge_lm):
                     v = await judges.acall(customer_words=turn.customer_words, request=turn.request_en,
                                            data=row["data"], answer=answer_text(live))  # fmt: skip
@@ -108,10 +114,15 @@ def report_md(run_id: str, meta: dict, summary: dict, rows: list[dict]) -> str:
         "",
         *table("intent"),
     ]
-    if any("judges" in r for r in rows):
-        g = sum(r["judges"]["grounded"] for r in rows) / len(rows)
-        res = sum(r["judges"]["resolved"] for r in rows) / len(rows)
-        lines += ["", f"Judges (trust only if validated, plan 4.7): grounded {g:.0%} · resolved {res:.0%}"]
+    judged = [r for r in rows if "judges" in r]
+    if judged:
+        g = sum(r["judges"]["grounded"] for r in judged) / len(judged)
+        res = sum(r["judges"]["resolved"] for r in judged) / len(judged)
+        lines += [
+            "",
+            f"Judges on {len(judged)} specialist answers (see evals/reports/judge_agreement.md): "
+            f"grounded {g:.0%} · resolved {res:.0%}",
+        ]
     worst = sorted(rows, key=lambda r: r["score"]["overall"])
     lines += ["", "## Lowest scores (start of error analysis)", ""]
     for r in worst[:15]:
@@ -196,6 +207,35 @@ async def run(args) -> Path:
     return out
 
 
+def rescore(out: Path, dataset: Path = DATASET) -> dict:
+    """Score a finished run again with the current metrics, for free (no model calls)."""
+    from shopeasy.core.gate import Flag
+    from shopeasy.core.state import ProposalRef
+    from shopeasy.evals.metrics import TurnScore
+
+    scenarios = {s.id: s for s in load(dataset)}
+    rows = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
+    scored = []
+    for r in rows:
+        scenario = scenarios[r["scenario"]]
+        turn = scenario.turns[int(r["item"].split("#")[1])]
+        pred = dspy.Prediction(calls=r["supervisor_calls"], injection=r["injection"], lm_calls=r["lm_calls"],
+                               proposal=ProposalRef(**r["proposal"]) if r["proposal"] else None,
+                               shop_calls=r["shop_calls"]) if r["brain_ok"] else None  # fmt: skip
+        score = score_turn(turn, pred, r["live"], tuple(Flag(k) for k in r["flags"]),
+                           latency_s=r["latency_s"], similarity=r["similarity"])  # fmt: skip
+        r["score"] = score.as_dict()
+        scored.append((scenario, TurnScore(**{k: v for k, v in r["score"].items() if k != "overall"})))
+    meta = {k: v for k, v in json.loads((out / "summary.json").read_text()).items() if k != "summary"}
+    summary = summarize(scored)
+    (out / "results.jsonl").write_text(
+        "".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in rows)
+    )
+    (out / "summary.json").write_text(json.dumps(meta | {"summary": summary}, indent=1))
+    (out / "report.md").write_text(report_md(out.name, meta, summary, rows))
+    return summary
+
+
 def _log_mlflow(settings: Settings, run_id: str, meta: dict, summary: dict, out: Path) -> None:
     try:
         import mlflow
@@ -223,7 +263,13 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--reports", type=Path, default=REPORTS)
-    asyncio.run(run(parser.parse_args()))
+    parser.add_argument("--rescore", type=Path, help="score a finished run's directory again (free)")
+    args = parser.parse_args()
+    if args.rescore:
+        s = rescore(args.rescore, args.dataset)["all"]
+        print(f"{args.rescore}/report.md · score {s['score']:.2f} · hard fails {s['hard_fails']}")
+    else:
+        asyncio.run(run(args))
 
 
 if __name__ == "__main__":

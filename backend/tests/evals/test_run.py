@@ -2,7 +2,7 @@ import argparse
 import json
 
 from shopeasy.evals.plan import plan_slots
-from shopeasy.evals.run import run
+from shopeasy.evals.run import rescore, run
 from shopeasy.evals.scenarios import save
 from shopeasy.evals.split import locked_hash, split
 from shopeasy.shop.db import connect
@@ -29,3 +29,6 @@ async def test_fake_run_scores_real_calls_and_writes_the_report(shop_db, tmp_pat
     summary = json.loads((out / "summary.json").read_text())
     assert summary["model"] == "fake" and summary["summary"]["all"]["n"] == 6
     assert "# Brain eval" in (out / "report.md").read_text()
+
+    before = json.loads((out / "summary.json").read_text())["summary"]
+    assert rescore(out, dataset) == before  # same metrics → same scores, without calling a model

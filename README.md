@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 3 (brain in text)**. Sara is still a placeholder agent with no tools; the code behind her tools (`backend/shopeasy/core/`) and the brain (`backend/shopeasy/brain/`) work in text.
+> Status: **Phase 4 (brain evals)**. Sara is still a placeholder agent with no tools; the code behind her tools (`backend/shopeasy/core/`) and the brain (`backend/shopeasy/brain/`) work in text.
 
 ## Layout
 
@@ -110,6 +110,19 @@ uv run python -m shopeasy.brain.cli --customer C003
 Without `--real` the brain is a free keyword-routing fake that only shows the plumbing. `--real` uses the OpenAI brain (paid, a fraction of a cent per turn). The paid smoke test is `uv run python -m shopeasy.brain.smoke` (~$0.004); its last review is in `docs/evals/phase3-smoke.md`.
 
 Refunds the customer confirmed wait for a manager: `GET /api/manager/refunds` and `POST /api/manager/refunds/{id}/decision` with `Authorization: Bearer $SHOPEASY_ADMIN_TOKEN`.
+
+## Brain evals
+
+60 scenarios (`evals/datasets/brain_scenarios.yaml`, gold computed from the shop rules), a locked split, code
+metrics with hard fails, two validated LLM judges. Baseline and how to read it: `docs/evals/brain-baseline.md`.
+
+```bash
+uv run python -m shopeasy.evals.run --split val,test --judges    # paid (~$0.11)
+```
+
+```bash
+uv run python -m shopeasy.evals.run --rescore evals/reports/<run>    # free: rescore a run with new metrics
+```
 
 ## Paid runs
 

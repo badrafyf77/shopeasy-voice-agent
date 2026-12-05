@@ -99,6 +99,14 @@ def test_facts_match_whole_numbers_and_ids_only():
     ok = score_turn(turn, pred([("ask_catalog", {})]), {"say": "They cost 699 DH."})
     shortcut = score_turn(turn, pred([("ask_catalog", {})]), {"say": "They cost 1699 DH."})
     assert ok.parts["facts"] == 1.0 and shortcut.parts["facts"] == 0.0
+    gift = Turn(customer_words="x", request_en="Return gift card", gold_supervisor=["ask_returns_refunds"],
+                gold_facts=[["can't be returned"]])  # fmt: skip
+    assert (
+        score_turn(gift, pred([("ask_returns_refunds", {})]), {"say": "It can\u2019t be returned."}).parts[
+            "facts"
+        ]
+        == 1.0
+    )
     thousands = Turn(
         customer_words="x", request_en="TV price?", gold_supervisor=["ask_catalog"], gold_facts=[["3290"]]
     )

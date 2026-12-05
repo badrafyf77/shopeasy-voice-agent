@@ -34,13 +34,14 @@ def test_labeling_appends_and_resumes(tmp_path):
 
 async def test_judges_run_on_labels_and_report_agreement():
     def respond(body):
-        field = "resolved" if "customer_words" in json.dumps(body) else "grounded"
+        field = "resolved" if "customer_words" in json.dumps(body) else "grounded"  # resolved also gets data
         return [message(f"[[ ## plan ## ]]\nchecked\n\n[[ ## {field} ## ]]\nTrue\n\n[[ ## completed ## ]]")]
 
     lm, _ = scripted_lm(respond)
     labs = [{"item": "a#0", "language": "en", "customer_words": "x", "request_en": "x", "data": "[]", "answer": "a",
              "grounded": True, "resolved": False, "reason": "vague"}]  # fmt: skip
     verdicts = await judge_labels(labs, lm)
+    json.dumps(verdicts)  # saved to disk as-is: reasoning must be plain text
     assert verdicts["a#0"]["grounded"] is True and verdicts["a#0"]["resolved"] is True
     report = agreement_report(labs, verdicts)
     assert "| en | 1 | 100% ✓ |" in report and "| en | 1 | 0% ✗ |" in report and "a#0** resolved" in report

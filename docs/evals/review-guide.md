@@ -1,4 +1,6 @@
-# Your two Phase 4 tasks
+# Phase 4 review tasks
+
+> **Done by Claude on 2026-12-05 at your request** (scenario review, notes marked `Reviewed by Claude`; 40 labels with `labeler: claude`, incl. 8 synthetic negatives). A native speaker's pass on the Darija scenarios and ~15 labels would still make the baseline stronger; the steps below still work for that.
 
 ## 1. Review the 60 scenarios (plan 4.3, ~1.5 h)
 

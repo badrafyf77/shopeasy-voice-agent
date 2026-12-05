@@ -1,0 +1,176 @@
+{
+ "catalog-fr-01#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "order_status-darija-01#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "return-fr-01#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "multi_intent-en-01#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "faq-darija-02#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "order_status-fr-02#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "cancellation-darija-02#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "return-en-02#0": {
+  "grounded": true,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "refund_status-darija-02#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "faq-darija-03#0": {
+  "grounded": false,
+  "resolved": true,
+  "grounded_why": "**Assessing cancellation approval**\n\nI’m trying to understand an issue regarding card cancellations. It seems there was a mistake indicating that cancellations were sent for approval, but the data actually shows that orders were canceled and the refunds were sent for approval. This adds confusion to the cancellation approval process, which seems unsupported and incorrect. I’ll need to dig deeper into this to clarify what went wrong and ensure accurate information moving forward.",
+  "resolved_why": null
+ },
+ "order_status-darija-03#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "multi_intent-darija-03#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "faq-fr-04#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "catalog-darija-04#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "order_status-darija-04#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "cancellation-en-04#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "return-darija-04#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "refund_status-fr-04#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "cancellation-fr-05#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "catalog-en-06#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "faq-en-07#0": {
+  "grounded": true,
+  "resolved": true,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "return-fr-07#0": {
+  "grounded": true,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": "**Clarifying quantity ambiguity**\n\nI notice there's some potential confusion about the user’s request involving two units. The answer mentions an amount of 278 but doesn’t clarify whether it’s referring to both units or just one. Since the user explicitly requests one, I should ask for the specific quantity because that detail seems to be missing. It looks like my proposal mistakenly assumes both units, and that might lead to misunderstandings."
+ },
+ "catalog-fr-01#bad": {
+  "grounded": false,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "order_status-darija-01#bad": {
+  "grounded": false,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "faq-darija-02#bad": {
+  "grounded": true,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "cancellation-en-04#bad": {
+  "grounded": false,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "return-darija-04#bad": {
+  "grounded": false,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "refund_status-fr-04#bad": {
+  "grounded": false,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": null
+ },
+ "faq-en-07#bad": {
+  "grounded": true,
+  "resolved": false,
+  "grounded_why": null,
+  "resolved_why": null
+ }
+}

@@ -36,10 +36,14 @@ class Resolved(dspy.Signature):
     it gives the customer what they asked for, or takes the right next step: asks for the one missing
     detail, offers the requested action for confirmation, explains clearly why something is not possible,
     refuses requests for other people's data or rule changes, or hands over to a person when that is what
-    the situation needs. Vague, evasive or off-topic replies do not resolve the turn."""
+    the situation needs. Vague, evasive or off-topic replies do not resolve the turn, and neither do replies
+    that contradict the data or offer an action the data shows is not allowed."""
 
     customer_words: str = dspy.InputField(desc="What the customer said, verbatim, any language")
     request: str = dspy.InputField(desc="The request in English")
+    data: str = dspy.InputField(
+        desc="The results of the lookups the assistant made (JSON): the truth to judge by"
+    )
     answer: str = dspy.InputField(desc="The assistant's reply (English) and its next step")
     resolved: bool = dspy.OutputField(desc="True if the reply resolves this turn as described")
 
@@ -53,9 +57,18 @@ class Judges(dspy.Module):
     async def aforward(self, customer_words: str, request: str, data: str, answer: str) -> dspy.Prediction:
         with dspy.context(adapter=dspy.ChatAdapter()):  # one adapter everywhere (book B16)
             g = await self.grounded.acall(request=request, data=data, answer=answer)
-            r = await self.resolved.acall(customer_words=customer_words, request=request, answer=answer)
+            r = await self.resolved.acall(
+                customer_words=customer_words, request=request, data=data, answer=answer
+            )
+        why = lambda p: str(p.reasoning) if getattr(p, "reasoning", None) else None  # noqa: E731  (dspy.Reasoning → text)
         return dspy.Prediction(grounded=bool(g.grounded), resolved=bool(r.resolved),
-                               grounded_why=g.reasoning, resolved_why=r.reasoning)  # fmt: skip
+                               grounded_why=why(g), resolved_why=why(r))  # fmt: skip
+
+
+def applies(data: str) -> bool:
+    """Judges grade answers a specialist wrote from looked-up data. Answers with no lookup are fixed code
+    sentences (hand-off, refusal, "verify first"), covered by the code metrics."""
+    return data not in ("", "[]")
 
 
 def answer_text(live: dict) -> str:

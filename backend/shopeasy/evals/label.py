@@ -21,10 +21,11 @@ import dspy
 
 from shopeasy.config import load_settings
 from shopeasy.config.settings import REPO_ROOT
-from shopeasy.evals.judges import Judges, agreement, answer_text
+from shopeasy.evals.judges import Judges, agreement, answer_text, applies
 
 LABELS = REPO_ROOT / "evals" / "datasets" / "judge_labels.jsonl"
 REPORT = REPO_ROOT / "evals" / "reports" / "judge_agreement.md"
+VERDICTS = REPO_ROOT / "evals" / "reports" / "judge_verdicts.json"  # lets labels change without paying again
 
 
 def load_labels(path: Path = LABELS) -> list[dict]:
@@ -107,7 +108,7 @@ def agreement_report(labels: list[dict], verdicts: dict[str, dict]) -> str:
         for judge in ("grounded", "resolved"):
             if v and v[judge] != lab[judge]:
                 lines.append(
-                    f"- **{lab['item']}** {judge}: you {lab[judge]} ({lab['reason']}) · judge {v[judge]} ({v[judge + '_why'][:300]})"
+                    f"- **{lab['item']}** {judge}: you {lab[judge]} ({lab['reason']}) · judge {v[judge]} ({(v[judge + '_why'] or 'no reasoning returned')[:300]})"
                 )
     return "\n".join(lines) + "\n"
 
@@ -116,16 +117,27 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("results", type=Path, nargs="?", help="a run's results.jsonl to label")
     parser.add_argument("--agreement", action="store_true", help="PAID: run the judges on your labels")
+    parser.add_argument("--recompute", action="store_true", help="free: agreement from the saved verdicts")
     args = parser.parse_args()
-    if args.agreement:
-        settings, labels = load_settings(), load_labels()
+    if args.agreement or args.recompute:
+        labels = [lab for lab in load_labels() if applies(lab["data"])]
         if not labels:
             raise SystemExit(f"no labels in {LABELS} yet")
-        lm = dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
-        report = agreement_report(labels, asyncio.run(judge_labels(labels, lm)))
-        REPORT.parent.mkdir(parents=True, exist_ok=True)
+        cost = 0.0
+        if args.recompute:
+            verdicts = json.loads(VERDICTS.read_text())
+        else:
+            settings = load_settings()
+            lm = dspy.LM(
+                settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000
+            )
+            verdicts = asyncio.run(judge_labels(labels, lm))
+            cost = sum(h.get("cost") or 0 for h in lm.history)
+            VERDICTS.parent.mkdir(parents=True, exist_ok=True)
+            VERDICTS.write_text(json.dumps(verdicts, indent=1, ensure_ascii=False, default=str))
+        report = agreement_report(labels, verdicts)
         REPORT.write_text(report)
-        print(report + f"\ncost ${sum(h.get('cost') or 0 for h in lm.history):.4f} → {REPORT}")
+        print(report + f"\ncost ${cost:.4f} → {REPORT}")
     elif args.results:
         label(args.results)
     else:

@@ -10,6 +10,9 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | length | the answer is longer than the speaking limit, so the gate trims it |
 | gold-bug | the scenario's gold was wrong; fixed in the planner or by review |
 | metric-bug | the metric scored a right answer wrong |
+| reviewer-strict | the refund reviewer rejected a valid proposal |
+| confirm-without-proposal | the answer asks for a yes but no action was prepared |
+| judge-design | the judge graded the wrong thing (missing input, or code-written answers) |
 
 | Date | Item | Category | What happened | Became |
 |---|---|---|---|---|
@@ -20,3 +23,9 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | 2026-12-05 | `return-en-02` (second run) | latency | defective return (specialist + policy + reviewer) 12 s timeout → ticket | open |
 | 2026-12-05 | `faq-darija-03`, `multi_intent-darija-03` | routing-boundary | orders / returns instead of FAQ, both defensible | your review (review-guide.md) |
 | 2026-12-05 | several | length | specialists exceed `max_words`; gate trims, sometimes mid-thought | open: GEPA (Phase 9) |
+| 2026-12-05 | `return-en-02` (official) | reviewer-strict | defective keyboard return prepared correctly, reviewer rejected it: "card refund method you did not specify" | open: Phase 9 (example + GEPA); maybe tell the reviewer the refund method follows the payment |
+| 2026-12-05 | `return-en-02` (official, earlier run) | confirm-without-proposal | "Please confirm you want to proceed" with no `propose_return` call | open: a code check (ask to confirm ⇒ a proposal exists) or an example |
+| 2026-12-05 | `return-darija-04` | metric-bug | "can’t" (curly apostrophe) did not match gold "can't" | apostrophes normalized + test |
+| 2026-12-05 | judges | judge-design | the resolved judge had no data, so it passed confident wrong answers; both judges graded fixed code sentences | resolved gets the data; judges only on specialist answers; agreement 85% → 100% / 97% |
+| 2026-12-05 | `return-fr-07` | routing-boundary | "return the argan oil": the order has 2 bottles; the return covers both without saying so (judge: unresolved) | open: say the quantity in the answer |
+| 2026-12-05 | `faq-darija-03` | (brain) | "card cancellations are sent for approval": only the refund is | open: example for Phase 9 |

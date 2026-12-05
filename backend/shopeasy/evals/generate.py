@@ -96,7 +96,7 @@ def main() -> None:
                 prev.customer,
                 prev.turns[0].model_dump(exclude={"customer_words", "request_en"}),
             ) == (fresh.customer, fresh.turns[0].model_dump(exclude={"customer_words", "request_en"})):
-                kept[slot.id] = fresh.model_copy(update={"notes": slot.notes})
+                kept[slot.id] = fresh.model_copy(update={"notes": prev.notes})  # keeps review notes
         print(f"keeping {len(kept)} unchanged scenarios, generating {len(slots) - len(kept)}")
     new = {s.id: s for s in asyncio.run(generate([s for s in slots if s.id not in kept], lm))}
     scenarios = [kept.get(s.id) or new[s.id] for s in slots]

@@ -121,7 +121,7 @@ Result: 3.1–3.9 done on `phase-3-brain`. Shop tools are built from the MCP ser
 ---
 
 ## Phase 4 — Brain evals and baseline ◐
-Result so far: 4.1, 4.2, 4.4–4.8 done on `phase-4-brain-evals` (gold computed from the shop rules, not by an LLM; reward-hacking cap on content; split dealt per intent). Pre-review baseline: 0.94, 0 hard fails (`evals/reports/`). Waiting on 4.3 (your review) and 4.7 (your labels): `docs/evals/review-guide.md`. Paid so far ~$0.29.
+Result: 4.1–4.10 done on `phase-4-brain-evals`. Baseline on val + locked test: **0.98, 0 hard fails**, judges grounded 95% / resolved 91%, p50 5.3 s / p95 10.3 s (`docs/evals/brain-baseline.md`). Scenario review and labels done by Claude at your request (not a native speaker: caveat in the baseline doc). Judges validated: grounded 100%, resolved 97%. Paid ~$0.79.
 **Goal:** know exactly how good the brain is, per language and intent, before changing anything.
 **Branch:** `phase-4-brain-evals`.
 
