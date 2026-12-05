@@ -37,9 +37,11 @@ class Sent:
 
 
 def say(text: str) -> list[LlmResponse]:
-    """The model speaks one turn (as its output transcription, like an audio model)."""
+    """The model speaks one turn, transcribed as Gemini's ADK connection reports it: a partial chunk,
+    then the finished text."""
     return [
-        LlmResponse(output_transcription=types.Transcription(text=text, finished=True)),
+        LlmResponse(output_transcription=types.Transcription(text=text, finished=False), partial=True),
+        LlmResponse(output_transcription=types.Transcription(text=text, finished=True), partial=False),
         LlmResponse(turn_complete=True),
     ]
 

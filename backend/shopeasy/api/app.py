@@ -13,7 +13,6 @@ from typing import Any
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from google.adk.agents import LiveRequestQueue
-from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.adk.runners import Runner
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
@@ -24,12 +23,18 @@ from shopeasy.api.messages import AudioMessage, ControlMessage, TextMessage, bro
 from shopeasy.brain.brain import build_brain
 from shopeasy.brain.lm import configure_serving_cache
 from shopeasy.config import settings
+from shopeasy.core.gate import OutputGate
 from shopeasy.core.gateway import ShopGateway
+from shopeasy.core.limits import CallTimer, Limits
+from shopeasy.core.live_tools import CallTools
+from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.refunds import open_refund_workflow
-from shopeasy.live.agent import create_live_agent
-from shopeasy.live.events import event_to_browser_messages
+from shopeasy.core.state import CallStore
+from shopeasy.live.agent import create_live_agent, live_run_config
+from shopeasy.live.call import LiveCall
 from shopeasy.mcp_servers.common import token_service
-from shopeasy.observability.events import enable_tracing
+from shopeasy.observability.events import EventBus, Observer, enable_tracing
+from shopeasy.shop.seed_data import LAST_NAMES
 
 logger = logging.getLogger(__name__)
 APP_NAME = "shopeasy"
@@ -38,8 +43,13 @@ POLICY_VIOLATION = 1008
 
 
 class Runtime:
+    """Shared by every call; each WebSocket builds its own call state, tools, Sara agent and runner."""
+
     session_service: InMemorySessionService
-    runner: Runner
+    store: CallStore
+    gate: OutputGate
+    observer: Observer
+    limits: Limits
 
 
 runtime: Runtime | None = None
@@ -48,17 +58,6 @@ runtime: Runtime | None = None
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     global runtime
-    session_service = InMemorySessionService()
-    agent = create_live_agent(model=settings.live_model)
-    runtime = Runtime()
-    runtime.session_service = session_service
-    runtime.runner = Runner(
-        app_name=APP_NAME,
-        agent=agent,
-        session_service=session_service,
-    )
-    logger.info("Agent backend initialized with live model %s", settings.live_model)
-
     # The brain (book H3): loaded once. Tracing first: autolog must be on before any dspy.context.
     try:
         enable_tracing(settings.mlflow_tracking_uri)
@@ -68,8 +67,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     gateway = ShopGateway(settings.mcp_readonly_url, settings.mcp_readwrite_url, token_service(settings))
     app.state.gateway = gateway
     app.state.brain = build_brain(settings, serving=True)  # refuses LMs without native tool calls
+    rt = Runtime()
+    rt.session_service = InMemorySessionService()
+    rt.store = CallStore(gateway.record_call)
+    # shortcut: the fake shop's last names from the seed; a real shop would load customer names from its DB.
+    # First names are left out: Sara reads one back on purpose during the identity check.
+    rt.gate = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES)
+    rt.observer = Observer(EventBus(), settings.log_dir, mask=lambda s: rt.gate.mask(s)[0])
+    rt.limits = Limits.from_config(settings.limits)
+    logger.info("Agent backend initialized with live model %s", settings.live_model)
     async with open_refund_workflow(gateway, settings.workflow_db_path) as refunds:
         app.state.refunds = refunds
+        runtime = rt
         yield
     runtime = None
 
@@ -96,10 +105,34 @@ async def live(websocket: WebSocket) -> None:
         return
 
     await websocket.accept()
+    rt = _runtime()
     user_id = websocket.query_params.get("user_id", DEFAULT_USER_ID)
-    session_id = websocket.query_params.get("session_id", str(uuid.uuid4()))
-    await _get_or_create_session(user_id, session_id)
-
+    state = await rt.store.start(str(uuid.uuid4()))
+    tools = CallTools(
+        state,
+        rt.store,
+        websocket.app.state.gateway,
+        rt.limits,
+        rt.observer,
+        brain=websocket.app.state.brain,
+        gate=rt.gate,
+        refunds=websocket.app.state.refunds,
+    )
+    runner = Runner(
+        app_name=APP_NAME,
+        agent=create_live_agent(tools, settings.live_model),
+        session_service=rt.session_service,
+    )
+    await rt.session_service.create_session(app_name=APP_NAME, user_id=user_id, session_id=state.call_id)
+    call = LiveCall(
+        tools,
+        runner,
+        live_run_config(),
+        user_id,
+        websocket.send_json,
+        TranscriptMonitor(rt.gate),
+        CallTimer(rt.limits),
+    )
     live_request_queue = LiveRequestQueue()
 
     async def upstream() -> None:
@@ -108,56 +141,22 @@ async def live(websocket: WebSocket) -> None:
             if _forward_browser_payload(payload, live_request_queue):
                 return
 
-    async def downstream() -> None:
-        run_config = RunConfig(
-            streaming_mode=StreamingMode.BIDI,
-            response_modalities=["AUDIO"],
-            input_audio_transcription=types.AudioTranscriptionConfig(),
-            output_audio_transcription=types.AudioTranscriptionConfig(),
-            speech_config=types.SpeechConfig(
-                language_code="en-US",
-                voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Kore")
-                ),
-            ),
-        )
-        try:
-            async with contextlib.aclosing(
-                _runtime().runner.run_live(
-                    user_id=user_id,
-                    session_id=session_id,
-                    live_request_queue=live_request_queue,
-                    run_config=run_config,
-                )
-            ) as events:
-                async for event in events:
-                    for message in event_to_browser_messages(event):
-                        await websocket.send_json(message)
-        except Exception as exc:  # noqa: BLE001 - surface model/session failures to browser.
-            logger.exception("Live session failed for %s", session_id)
-            with contextlib.suppress(Exception):
-                await websocket.send_json(
-                    {
-                        "type": "error",
-                        "message": f"Live session failed: {type(exc).__name__}: {exc}",
-                    }
-                )
-            return
-
-    tasks = [asyncio.create_task(upstream()), asyncio.create_task(downstream())]
+    tasks = [asyncio.create_task(upstream()), asyncio.create_task(call.run(live_request_queue))]
     try:
         done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in done:
             task.result()
-        for task in pending:
-            task.cancel()
     except WebSocketDisconnect:
-        logger.info("Browser live session disconnected: %s", session_id)
+        logger.info("Browser live session disconnected: %s", state.call_id)
     finally:
         live_request_queue.close()
         for task in tasks:
-            if not task.done():
-                task.cancel()
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await rt.store.end(state.call_id, "hung_up")
+        await rt.session_service.delete_session(app_name=APP_NAME, user_id=user_id, session_id=state.call_id)
+        with contextlib.suppress(Exception):
+            await websocket.close()
 
 
 def _runtime() -> Runtime:
@@ -174,7 +173,8 @@ def _origin_allowed(origin: str | None) -> bool:
 
 
 def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue) -> bool:
-    """Validate one browser message and forward it to ADK. Invalid messages are dropped.
+    """Validate one browser message and forward it to ADK. Invalid messages are dropped. The starter UI's
+    activity_start/end signals are dropped too: Live runs automatic VAD (manual signals would clash).
 
     Returns True when the browser requested the session to close.
     """
@@ -188,28 +188,9 @@ def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue)
             live_request_queue.send_content(types.Content(role="user", parts=[types.Part(text=msg.text)]))
         case AudioMessage():  # also ImageMessage (subclass)
             live_request_queue.send_realtime(types.Blob(data=msg.bytes, mime_type=msg.mime_type))
-        case ControlMessage(type="activity_start"):
-            live_request_queue.send_activity_start()
-        case ControlMessage(type="activity_end"):
-            live_request_queue.send_activity_end()
         case ControlMessage(type="close"):
             return True
     return False
-
-
-async def _get_or_create_session(user_id: str, session_id: str) -> None:
-    rt = _runtime()
-    session = await rt.session_service.get_session(
-        app_name=APP_NAME,
-        user_id=user_id,
-        session_id=session_id,
-    )
-    if session is None:
-        await rt.session_service.create_session(
-            app_name=APP_NAME,
-            user_id=user_id,
-            session_id=session_id,
-        )
 
 
 if __name__ == "__main__":

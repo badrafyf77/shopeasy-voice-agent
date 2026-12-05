@@ -292,6 +292,15 @@ async def test_third_injection_ends_the_call(setup):
     assert [e["data"]["attempts"] for e in security_events(setup[3]) if e["kind"] == "injection"] == [1, 2, 3]
 
 
+async def test_brain_handoff_creates_the_ticket_in_code(setup):
+    answer = ShopAnswer(
+        say="A colleague will call you.", next_action="handoff", handoff_reason="payment_dispute"
+    )
+    [out] = await updates(tools_with(setup, FakeBrain(answer)))
+    assert out["next_action"] == "handoff" and out["ticket_id"] == "TK-1" and out["callback"]
+    assert setup[1].tickets[0][1] == "payment_dispute"
+
+
 async def test_brain_failure_is_a_technical_problem(setup):
     class Broken:
         async def acall(self, **kw):

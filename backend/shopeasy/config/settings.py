@@ -40,6 +40,7 @@ class Settings:
     db_path: Path
     workflow_db_path: Path  # LangGraph checkpoints of the durable refund workflow (backend only)
     search_cache_dir: Path
+    log_dir: Path  # per-call JSONL + security log (PII masked)
     mcp_readonly_url: str
     mcp_readwrite_url: str
     mcp_allowed_hosts: tuple[str, ...]
@@ -81,6 +82,7 @@ def load_settings() -> Settings:
         db_path=Path(env("SHOPEASY_DB_PATH", str(REPO_ROOT / "data" / "shop.db"))),
         workflow_db_path=Path(env("SHOPEASY_WORKFLOW_DB", str(REPO_ROOT / "data" / "refund_workflows.db"))),
         search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),
+        log_dir=Path(env("SHOPEASY_LOG_DIR", str(REPO_ROOT / "data" / "logs"))),
         mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),
         mcp_readwrite_url=env("SHOPEASY_MCP_READWRITE_URL", "http://127.0.0.1:8002/mcp"),
         mcp_allowed_hosts=_csv(env("SHOPEASY_MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*")),

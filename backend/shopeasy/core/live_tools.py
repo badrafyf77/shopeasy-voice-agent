@@ -201,6 +201,8 @@ class CallTools:
         for flag in checked.flags:
             self._emit("gate_flag", {"kind": flag.kind, "hard": flag.hard}, security=flag.hard)
         out = {"status": "answered", **for_live(checked.answer)}
+        if checked.answer.next_action == "handoff":  # the ticket comes from code, not from Live's next move
+            out |= await self._ticket(checked.answer.handoff_reason or "technical_failure")
         if end_call:
             out["end_call"] = True
         return out

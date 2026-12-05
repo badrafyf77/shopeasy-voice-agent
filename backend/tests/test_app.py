@@ -77,7 +77,7 @@ class BrowserMessageValidationTests(unittest.TestCase):
                 self.assertFalse(_forward_browser_payload(payload, queue))
         self.assertEqual((queue.realtime, queue.content, queue.activity), ([], [], []))
 
-    def test_valid_text_audio_and_activity_are_forwarded(self):
+    def test_text_and_audio_are_forwarded_activity_signals_dropped(self):
         queue = FakeLiveRequestQueue()
         _forward_browser_payload({"type": "text", "text": "salam"}, queue)
         _forward_browser_payload({"type": "audio", "data": base64.b64encode(b"pcm").decode()}, queue)
@@ -86,7 +86,7 @@ class BrowserMessageValidationTests(unittest.TestCase):
         self.assertEqual(
             (queue.realtime[0].data, queue.realtime[0].mime_type), (b"pcm", "audio/pcm;rate=16000")
         )
-        self.assertEqual(queue.activity, ["start"])
+        self.assertEqual(queue.activity, [])  # automatic VAD
 
 
 class BackendServiceBoundaryTests(unittest.TestCase):

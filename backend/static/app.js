@@ -448,6 +448,12 @@ async function handleMessage(message) {
     setTurnState("done");
     addActivity("Turn complete.", "", "good");
     restoreConnectionStateAfterTurn();
+  } else if (message.type === "call_event") {
+    // The code layer's events (tool results, brain steps, flags, tickets); the real panel comes in Phase 7.
+    const tone = message.kind.includes("flag") || message.kind === "injection" ? "warn" : "info";
+    addActivity(`Call event: ${message.kind}.`, JSON.stringify(message.data || {}), tone);
+  } else if (message.type === "call_ended") {
+    addActivity("Call ended by ShopEasy.", message.reason || "", "warn");
   } else {
     logRaw({ browser_event: "unsupported_message_type", type: message.type || null });
   }

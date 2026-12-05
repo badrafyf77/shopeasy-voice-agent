@@ -38,10 +38,11 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │ Talks, mirrors the language, collects identity, delegates, relays answers, asks "are you sure?"│
 │ Never answers shop facts from its own knowledge.                                              │
 │ 5 tools: verify_customer(phone) · confirm_identity(confirmed) · confirm_action(proposal_id,   │
-│          confirmed) [fast, blocking] · ask_shop(request_en, customer_words, language) ·       │
-│          transfer_to_human(reason) [ADK streaming tools: instant "pending" → generated filler]│
+│          confirmed) · transfer_to_human(reason) [fast, blocking] ·                            │
+│          ask_shop(request_en, customer_words, language) [ADK streaming tool: instant          │
+│          "pending" → generated filler]                                                        │
 │ Config: in/out transcription · sliding-window compression · session resumption (GoAway) ·    │
-│         VAD · pinned model + fallback (picked by Darija evals)                                │
+│         automatic VAD · pinned model + fallback (picked by Darija evals)                      │
 └──────────────┬───────────────────────────────────────────────────────────────▲───────────────┘
                │ tool calls                                                      │ ShopAnswer (pre-checked)
                ▼                                                                 │
@@ -91,7 +92,7 @@ Status queryable on later calls through get_order.
 
 ## 3. Latency and the generated filler
 
-`ask_shop` and `transfer_to_human` are **ADK streaming tools** (async generators). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
+`ask_shop` is an **ADK streaming tool** (async generator; `transfer_to_human` is a fast normal tool, decision 0004). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
 
 ```python
 async def ask_shop(request_en: str, customer_words: str, language: str):
@@ -104,7 +105,9 @@ async def ask_shop(request_en: str, customer_words: str, language: str):
         yield await task
 ```
 
-Caveats to test: results arrive as user-role text, a result can overlap the filler, and only one `ask_shop` runs at a time.
+ADK 2.16 sends each yielded value as a partial function response with the same call id (spike, decision 0004). Caveats to test on real Live: the model accepts and speaks those later responses, a result can overlap the filler, and only one `ask_shop` runs at a time.
+
+**One call in the backend** (`live/call.py`): each WebSocket gets its own `CallState`, `CallTools`, Sara agent and runner. Code sends Sara a short cue when the call starts (she greets) and at 13 min (she warns). At 15 min code creates a `call_time_limit` ticket and ends the call. After the injection limit, code ends the call once Sara has said goodbye. When the brain hands off, `ask_shop` creates the ticket itself, so Live only relays the callback. The transcript monitor reads Sara's output transcription; code-layer events go to the browser as `call_event` messages.
 
 **Targets (p50 / p95):** end of speech → Live speaks < 0.8 / 1.5 s · tool call → filler < 1.0 / 2.0 s · answer starts: FAQ/catalog < 2.5 / 4 s, orders/refunds < 3.5 / 6 s · longest silence < 3 s.
 
