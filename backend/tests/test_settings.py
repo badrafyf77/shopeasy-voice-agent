@@ -53,3 +53,18 @@ def test_limits_match_architecture_section_4():
         "unresolved_attempts_offer_human": 2,
     }
     assert "Jumia" in limits["output_gate"]["competitors"]
+
+
+def test_real_env_beats_env_local_which_beats_env(tmp_path, monkeypatch):
+    from shopeasy.config.settings import load_env_files
+
+    (tmp_path / ".env").write_text("SE_T_A=env\nSE_T_B=env\nSE_T_C=env\n")
+    (tmp_path / ".env.local").write_text("SE_T_A=local\nSE_T_B=local\n")
+    for k in ("SE_T_A", "SE_T_B", "SE_T_C"):  # setenv first, so teardown removes what load_dotenv sets
+        monkeypatch.setenv(k, "")
+        monkeypatch.delenv(k)
+    monkeypatch.setenv("SE_T_A", "shell")
+    load_env_files(tmp_path)
+    import os
+
+    assert (os.environ["SE_T_A"], os.environ["SE_T_B"], os.environ["SE_T_C"]) == ("shell", "local", "env")

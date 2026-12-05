@@ -116,7 +116,7 @@ ADK 2.16 sends each yielded value as a partial function response with the same c
 | Layer | Control |
 |---|---|
 | Minimization | Live receives only masked, minimal `ShopAnswer`s |
-| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003) |
+| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005) |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
 | Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
@@ -165,7 +165,7 @@ As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · langua
 
 | Role | Model |
 |---|---|
-| Live | best on Darija among `gemini-4-live`, `gemini-3.8-live`, `gemini-2.5-flash-native-audio`; second best = fallback |
+| Live | `gemini-4-live`; fallback `gemini-3.8-live` (L2 evals, decision 0005) |
 | Supervisor, specialists, reviewer | `gpt-6-luna` (reviewer → `gpt-6.1-terra` only if luna fails the refund tests) |
 | Judges, customer simulator, synthetic data | `gpt-6.1-terra` |
 | GEPA reflection | `gpt-6.2-sol` |

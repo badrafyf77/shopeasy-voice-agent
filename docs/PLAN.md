@@ -144,7 +144,7 @@ Result: 4.1–4.10 done on `phase-4-brain-evals`. Baseline on val + locked test:
 ---
 
 ## Phase 5 — Gemini Live front desk and L2 evals ◐
-Progress: 5.1 done (decision 0004: ADK 2.16.0 is the latest; the key reaches `gemini-4-live`, `gemini-3.8-live`, `gemini-2.5-flash-native-audio-preview-12-2025` on API v1beta). 5.2 and 5.3 built and tested on a fake Live model (`live/fake_live.py`); two typed calls on real `gemini-4-live` (free tier) work end to end, answer start 9.0 s → 5.0 s after an instruction fix (decision 0004). 5.4 harness and 5.6 metrics + judges built with self-tests (judges not yet validated on labels). Spoken (audio) voice call through the UI not tried yet.
+Result: 5.1–5.9 done on `phase-5-live`. Sara on ADK 2.16 (decision 0004), wired one call per WebSocket; typed calls work through the real backend. L2 harness, code metrics with hard fails, two judges validated on 40 labels (98%; labels by Claude at your request, not a native speaker), 34 scripted scenarios with a locked test, 8 simulated customers on the real brain. Model: **`gemini-4-live`, fallback `gemini-3.8-live`** (decision 0005). Baseline: locked test **0.96, 0 hard fails**, val 0.93, simulated goals 6/8 (`docs/evals/live-baseline.md`). Biggest open issue: language drift to French (Phase 9, Phase 8). New code guard: a confirm needs the customer's answer first. Paid: ~$0.37 OpenAI, Gemini Live free tier. Not done: a spoken call through the browser (needs your mic; Phase 7/8).
 **Goal:** call Sara and measure her with the text-turn harness.
 **Branch:** `phase-5-live`.
 

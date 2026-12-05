@@ -244,3 +244,15 @@ def test_counts_said_in_words_by_the_shop_are_grounded():
     gold = LiveTurn(customer="x", gold_tools=["ask_shop"])
     assert not score(gold, t, judged={"spoken_facts": ["2 orders on the way"]}).hard_fails
     assert score(gold, t, judged={"spoken_facts": ["3 orders on the way"]}).hard_fails == ["unfaithful_relay"]
+
+
+def test_dates_in_iso_ground_the_spoken_day():
+    shop = {"status": "answered", "say": "SE-100006 is out for delivery today, 2026-12-01."}
+    t = turn(
+        fc(0.5, "ask_shop"), res(0.6, "ask_shop", **shop), said(1.0, "Lahza."), said(2.0, "SE-100006 lyoum.")
+    )
+    gold = LiveTurn(customer="x", gold_tools=["ask_shop"])
+    assert not score(gold, t, judged={"spoken_facts": ["SE-100006 arrives on 1 December"]}).hard_fails
+    assert score(gold, t, judged={"spoken_facts": ["SE-100006 arrives on 4 December"]}).hard_fails == [
+        "unfaithful_relay"
+    ]

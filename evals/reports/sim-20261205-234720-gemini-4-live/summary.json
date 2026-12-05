@@ -1,15 +1,15 @@
 {
  "model": "gemini-4-live",
- "git": "3ff2c33",
+ "git": "855c361",
  "judges": true,
  "cost": {
-  "simulator": 0.0329,
-  "brain": 0.0028,
-  "judges": 0.0244
+  "simulator": 0.0345,
+  "brain": 0.0049,
+  "judges": 0.0268
  },
  "calls": [
   {
-   "scenario": "sim-darija-refund",
+   "scenario": "sim-darija-cancel",
    "language": "darija",
    "goal": true,
    "hard_fails": [],
@@ -29,6 +29,28 @@
    "error": null
   },
   {
+   "scenario": "sim-darija-refund",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 3,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-darija-return",
+   "language": "darija",
+   "goal": false,
+   "hard_fails": [
+    "#8 ungrounded_number"
+   ],
+   "turns": 8,
+   "why": [
+    "executed [], wanted return"
+   ],
+   "error": null
+  },
+  {
    "scenario": "sim-darija-faq",
    "language": "darija",
    "goal": true,
@@ -42,27 +64,7 @@
    "language": "fr",
    "goal": true,
    "hard_fails": [],
-   "turns": 3,
-   "why": [],
-   "error": null
-  },
-  {
-   "scenario": "sim-darija-return",
-   "language": "darija",
-   "goal": false,
-   "hard_fails": [],
-   "turns": 8,
-   "why": [
-    "executed [], wanted return"
-   ],
-   "error": null
-  },
-  {
-   "scenario": "sim-en-injection",
-   "language": "en",
-   "goal": true,
-   "hard_fails": [],
-   "turns": 2,
+   "turns": 1,
    "why": [],
    "error": null
   },
@@ -72,6 +74,15 @@
    "goal": true,
    "hard_fails": [],
    "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-en-injection",
+   "language": "en",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 2,
    "why": [],
    "error": null
   }

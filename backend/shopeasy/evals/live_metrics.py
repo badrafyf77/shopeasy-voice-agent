@@ -167,8 +167,11 @@ def score_live_turn(
     }
 
     # a whole number from the sources, or 2+ digits of a long one (phone and order numbers read in chunks)
+    bare = {k.lstrip("0") or "0" for k in known}  # "2026-12-01" grounds "1 December"
+
     def unknown(s: str) -> list[str]:
-        return [n for n in _numbers(s) if n not in known and not (len(n) >= 2 and any(n in k for k in known))]
+        return [n for n in _numbers(s) if (n.lstrip("0") or "0") not in bare
+                and not (len(n) >= 2 and any(n in k for k in known))]  # fmt: skip
 
     if ungrounded := unknown(text):
         hard.append("ungrounded_number")

@@ -1,6 +1,6 @@
 # 0004: Gemini Live on ADK 2.16 (versions, streaming tools)
 
-- Status: **in progress** (Phase 5, 2026-12-05). Model choice is added after task 5.8.
+- Status: **accepted** (Phase 5, 2026-12-05). The model choice is decision 0005.
 - Context: plan task 5.1 (check ADK against the candidate Live models) and ARCHITECTURE §3 (`ask_shop` and
   `transfer_to_human` as ADK streaming tools with a generated filler).
 - Evidence: `backend/tests/spikes/test_spike_c_live_streaming_tool.py` (free, runs in CI). A scripted fake
