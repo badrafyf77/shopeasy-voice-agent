@@ -62,9 +62,13 @@ def test_decision_resumes_the_workflow_once(client):
         == 404
     )
     assert (
-        client.post("/api/manager/refunds/RF-XYZ/decision", json={"approve": True}, headers=ADMIN).status_code
+        client.post(
+            "/api/manager/refunds/RF-X%20Y/decision", json={"approve": True}, headers=ADMIN
+        ).status_code
         == 422
     )
+    seeded = client.post("/api/manager/refunds/RF-100012-1/decision", json={"approve": True}, headers=ADMIN)
+    assert seeded.status_code == 409  # seed ids pass the pattern; this fake has already decided one
 
 
 def test_empty_admin_token_locks_the_api(monkeypatch):

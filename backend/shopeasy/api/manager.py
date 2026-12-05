@@ -21,7 +21,7 @@ def require_admin(authorization: Annotated[str, Header()] = "") -> None:
 
 
 router = APIRouter(prefix="/api/manager", dependencies=[Depends(require_admin)])
-RefundId = Annotated[str, Path(pattern=r"^RF-[0-9A-Fa-f]{8}$")]
+RefundId = Annotated[str, Path(pattern=r"^RF-[0-9A-Za-z-]{1,24}$")]  # RF-1A2B3C4D, seed: RF-100012-1
 
 
 class Decision(BaseModel):

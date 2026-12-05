@@ -15,8 +15,11 @@ import asyncio
 import secrets
 import sqlite3
 import tempfile
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
+
+import dspy
 
 from shopeasy.brain.brain import ShopBrain
 from shopeasy.brain.fake_lm import demo_respond, scripted_lm
@@ -67,9 +70,11 @@ def _scratch_shop(db_path: Path, workdir: Path) -> Path:
     return copy
 
 
-async def chat(
-    settings: Settings, ask: Ask, say: Say, *, customer: str | None, real: bool, language: str
-) -> None:
+@asynccontextmanager
+async def open_call(
+    settings: Settings, say: Say, *, customer: str | None, real: bool, lm: dspy.LM | None = None
+) -> AsyncIterator[CallTools]:
+    """One call on a scratch copy of the shop: in-process MCP servers, the brain, the code layer."""
     limits = Limits.from_config(settings.limits)
     with tempfile.TemporaryDirectory(prefix="shopeasy-cli-") as tmp:
         workdir = Path(tmp)
@@ -88,10 +93,13 @@ async def chat(
             "http://mcp-readonly:8000/mcp", "http://mcp-readwrite:8000/mcp", tokens, connect_mcp
         )
         brain = ShopBrain(limits, settings.limits["output_gate"]["max_words"])
-        if real:
-            brain.set_lm(make_lm(settings.brain_model, settings.openai_api_key, serving=False))
-        else:
-            brain.set_lm(scripted_lm(demo_respond)[0])
+        if lm is None:
+            lm = (
+                make_lm(settings.brain_model, settings.openai_api_key, serving=False)
+                if real
+                else scripted_lm(demo_respond)[0]
+            )
+        brain.set_lm(lm)
         check_native_tool_calling(brain)
 
         store = CallStore(gateway.record_call)
@@ -113,26 +121,28 @@ async def chat(
                     raise SystemExit(f"No customer {customer}.")
                 await tools.verify_customer(phone[0])
                 say(f"(verified as {(await tools.confirm_identity(True))['first_name']}, {customer})")
-            say(
-                "fake brain: keyword routing, no model" if not real else f"real brain: {settings.brain_model}"
-            )
-            while (text := (await ask("you> ")).strip()).lower() not in ("quit", "exit"):
-                if not text:
-                    continue
-                async for update in tools.ask_shop(text, text, language):
-                    say(f"shop> {update}")
-                    proposal = update.get("proposal_id")
-                    if update.get("next_action") == "confirm_action" and proposal:
-                        yes = (await ask("confirm? [yes/no] ")).strip().lower() in (
-                            "y",
-                            "yes",
-                            "oui",
-                            "ah",
-                            "iyeh",
-                        )
-                        say(f"shop> {await tools.confirm_action(proposal, yes)}")
+            yield tools
             await store.end(state.call_id, "resolved")
-            say(f"(brain LLM calls this call: {state.counters.brain_llm_calls})")
+
+
+YES = ("y", "yes", "oui", "ah", "iyeh")
+
+
+async def chat(
+    settings: Settings, ask: Ask, say: Say, *, customer: str | None, real: bool, language: str
+) -> None:
+    async with open_call(settings, say, customer=customer, real=real) as tools:
+        say("fake brain: keyword routing, no model" if not real else f"real brain: {settings.brain_model}")
+        while (text := (await ask("you> ")).strip()).lower() not in ("quit", "exit"):
+            if not text:
+                continue
+            async for update in tools.ask_shop(text, text, language):
+                say(f"shop> {update}")
+                proposal = update.get("proposal_id")
+                if update.get("next_action") == "confirm_action" and proposal:
+                    yes = (await ask("confirm? [yes/no] ")).strip().lower() in YES
+                    say(f"shop> {await tools.confirm_action(proposal, yes)}")
+        say(f"(brain LLM calls this call: {tools.state.counters.brain_llm_calls})")
 
 
 def main() -> None:

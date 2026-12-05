@@ -166,7 +166,11 @@ class OutputGate:
         text = " ".join(SENTENCE_END.split(text)[: self.max_sentences])
         words = text.split()
         if len(words) > self.max_words:
-            text = " ".join(words[: self.max_words]).rstrip(",;:") + "."
+            text = " ".join(words[: self.max_words])
+            clause = max(text.rfind(","), text.rfind(";"))
+            if clause > len(text) // 2:  # end on a whole clause, not a dangling word ("… a pot for.")
+                text = text[:clause]
+            text = text.rstrip(",;:") + "."
         return text
 
     # --- the gate ---------------------------------------------------------------------------------

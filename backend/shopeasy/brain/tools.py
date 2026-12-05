@@ -3,7 +3,7 @@
 - Supervisor tools: the specialists as tools (F3) plus `ask_customer`, `hand_off` and
   `report_injection` (decision 0002). DSPy only reads their names, docstrings and types; code acts on
   the calls.
-- Shop tools: one loadout of 1–4 MCP tools per specialist (F2). Their definitions (names,
+- Shop tools: one loadout of 1–5 MCP tools per specialist (F2). Their definitions (names,
   descriptions, JSON schemas) come from our MCP servers, so there is one source of truth. They are
   built once, so they live on the module's ReAct agents and optimizers can see them; each call runs on
   the MCP session of the current `ask_shop` (a context variable, per asyncio task), with that caller's
@@ -81,7 +81,13 @@ SUPERVISOR_TOOLS = [
 
 LOADOUTS = {
     "orders": ("list_my_orders", "get_order", "track_delivery", "propose_cancellation"),
-    "returns_refunds": ("get_order", "get_return_policy", "propose_return", "propose_refund"),
+    "returns_refunds": (
+        "list_my_orders",
+        "get_order",
+        "get_return_policy",
+        "propose_return",
+        "propose_refund",
+    ),
     "faq": ("search_faq",),
     "catalog": ("search_products", "get_product"),
 }

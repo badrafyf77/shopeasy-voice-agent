@@ -60,8 +60,8 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │   └─ LangGraph Send → up to 3 specialists in parallel:                                        │
 │        Orders        [DSPy ReAct, ≤4 turns]: list_my_orders · get_order · track_delivery ·    │
 │                                              propose_cancellation                             │
-│        Returns&Refunds [ReAct]: get_order · get_return_policy · propose_return ·               │
-│                                 propose_refund   → RefundReviewer [DSPy ChainOfThought]       │
+│        Returns&Refunds [ReAct]: list_my_orders · get_order · get_return_policy ·              │
+│                                 propose_return · propose_refund → RefundReviewer [DSPy CoT]   │
 │        FAQ           [ReAct]: search_faq                                                       │
 │        Catalog       [ReAct]: search_products(query, category, max_price, in_stock) ·         │
 │                               get_product                                                     │
@@ -74,12 +74,15 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │ catalog (filters + semantic search)      │   │ tickets · notifications (inbox) · audit log     │
 └──────────────────────────── SQLite (WAL, shared Docker volume) ─────────────────────────────────┘
 
-Durable refund workflow (LangGraph + SQLite checkpointer): approval proposal → interrupt() until the
-manager decides → fake refund execution → customer inbox notification. Status queryable on later calls.
+Durable refund workflow (LangGraph + SQLite checkpointer, `core/refunds.py`): a confirmed refund waits in
+interrupt() until the manager decides (`POST /api/manager/refunds/{id}/decision`, admin token) → fake
+payment → customer inbox notification, through system-only MCP tools (list/decide/pay refunds).
+Status queryable on later calls through get_order.
 ```
 
 ### Key design choices
 - **Gemini Live can only say what it was given.** Live never sees raw data, only `ShopAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes, with code-issued `proposal_id`s and a one-off write token for that order (decision 0003).
+- **Tools per call, definitions once**: the specialists' MCP tools are built from the servers' own definitions at import and live on the module (optimizers see them); each call runs on the current `ask_shop`'s MCP session with the caller's read token (a context variable). Proposals the brain reports come only from real `propose_*` results. The output gate runs in the code layer after the brain (`CallTools.ask_shop`).
 - **One door (`ask_shop`)**: Live only decides *delegate or not*; the brain's supervisor decides *which* specialists. Fewer Live tools = easier evals and lower latency.
 - **Supervisor = real tool calling with no synthesis step**: one LLM call emits 1–3 specialist tool calls (parallel for multi-part requests), and code merges their answers. Agentic, with router-level latency Guardrail outputs (`hand_off`, `report_injection`) are tools too, because DSPy drops text fields when a model replies with tool calls only (decision 0002).
 - **LangGraph is the skeleton, DSPy is every LLM step**: LangGraph handles state, parallel fan-out, `interrupt()` approvals, checkpointing and event streaming. DSPy provides typed Signatures, native tool calling in `ReAct` (DSPy 3.5, `ChatAdapter(use_native_function_calling=True)`), and GEPA optimization (the graph lives inside a `dspy.Module`). Confirmed by the Phase 0 spike (decision 0001): the graph is built per call, never stored on the module.
