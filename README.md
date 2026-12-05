@@ -124,6 +124,12 @@ uv run python -m shopeasy.evals.run --split val,test --judges    # paid (~$0.11)
 uv run python -m shopeasy.evals.run --rescore evals/reports/<run>    # free: rescore a run with new metrics
 ```
 
+## Live evals (L2)
+
+Sara in typed turns on real Gemini Live, with the brain and shop mocked by fixtures: `evals/live_harness.py`
+records each call, `evals/live_metrics.py` scores it (free, rescorable), `evals/live_judges.py` adds language
+match and relay faithfulness (paid). The dataset and the run command come with plan task 5.7.
+
 ## Paid runs
 
 Anything that spends API credits (Gemini Live, OpenAI, optimizers, LLM judges, embeddings) needs approval first. Each one comes with a cost estimate (see `docs/PLAN.md`).

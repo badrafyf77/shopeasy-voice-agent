@@ -144,7 +144,7 @@ Result: 4.1–4.10 done on `phase-4-brain-evals`. Baseline on val + locked test:
 ---
 
 ## Phase 5 — Gemini Live front desk and L2 evals ◐
-Progress: 5.1 done (decision 0004: ADK 2.16.0 is the latest; the key reaches `gemini-4-live`, `gemini-3.8-live`, `gemini-2.5-flash-native-audio-preview-12-2025` on API v1beta). 5.2 and 5.3 built and tested on a fake Live model (`live/fake_live.py`); the manual call with real Live is still to do.
+Progress: 5.1 done (decision 0004: ADK 2.16.0 is the latest; the key reaches `gemini-4-live`, `gemini-3.8-live`, `gemini-2.5-flash-native-audio-preview-12-2025` on API v1beta). 5.2 and 5.3 built and tested on a fake Live model (`live/fake_live.py`); two typed calls on real `gemini-4-live` (free tier) work end to end, answer start 9.0 s → 5.0 s after an instruction fix (decision 0004). 5.4 harness and 5.6 metrics + judges built with self-tests (judges not yet validated on labels). Spoken (audio) voice call through the UI not tried yet.
 **Goal:** call Sara and measure her with the text-turn harness.
 **Branch:** `phase-5-live`.
 
