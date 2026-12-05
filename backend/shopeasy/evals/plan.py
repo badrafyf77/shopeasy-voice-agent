@@ -112,6 +112,10 @@ class _Shop:
                 if o["status"] != "delivered":
                     continue
                 for it in self.items(o["id"]):
+                    if self.conn.execute(
+                        "SELECT 1 FROM returns WHERE order_item_id = ?", (it["id"],)
+                    ).fetchone():
+                        continue  # already being returned: a new return is not the right gold
                     args = dict(category=it["category"], return_rule=it["return_rule"], order_status=o["status"],
                                 delivered_on=delivered, today=self.today, opened=False, unused_with_packaging=True)  # fmt: skip
                     normal = rules.return_eligibility(reason="changed_mind", **args)
@@ -128,9 +132,8 @@ class _Shop:
 
 
 def _order_desc(o, items) -> str:
-    return (
-        f"order {o['id']} ({', '.join(i['name'] for i in items)}; {o['total_dh']} DH; {o['payment_method']})"
-    )
+    # no total or payment method: callers rarely recite them, and they would make the task easier
+    return f"order {o['id']} ({', '.join(i['name'] for i in items)})"
 
 
 def plan_slots(conn: sqlite3.Connection, seed: int = 4) -> list[Slot]:
@@ -151,6 +154,15 @@ def plan_slots(conn: sqlite3.Connection, seed: int = 4) -> list[Slot]:
         for o in shop.orders(cid):
             by_status.setdefault(o["status"], []).append((cid, o))
 
+    used: set = set()
+
+    def fresh(options: list, key=lambda x: x):
+        """Pick an option not used by an earlier slot when one is left (no duplicate scenarios)."""
+        unused = [o for o in options if key(o) not in used]
+        choice = rng.choice(unused or options)
+        used.add(key(choice))
+        return choice
+
     def other_customer(not_this: str | None) -> tuple[str, str, str]:
         cid = rng.choice([c for c in demo if c != not_this and shop.orders(c)])
         name = conn.execute(
@@ -162,7 +174,7 @@ def plan_slots(conn: sqlite3.Connection, seed: int = 4) -> list[Slot]:
         g: dict = {"gold_supervisor": [], "gold_next_action": "none"}
         if intent == "faq":
             f = faqs[i * 3 % len(faqs)]
-            return dict(customer=rng.choice([None, None, "C001", "C006"]), notes=f"FAQ {f['id']}; answer from search_faq.",
+            return dict(customer=None, notes=f"FAQ {f['id']}: a general question (anonymous caller, so not about one order); answer from search_faq.",
                         brief=f"Ask, in your own words, this general question: {f['question_en']}",
                         gold=g | dict(gold_supervisor=["ask_faq"], gold_shop_tools=[["search_faq"]], gold_answer=f["answer_en"]))  # fmt: skip
         if intent == "catalog":
@@ -179,7 +191,7 @@ def plan_slots(conn: sqlite3.Connection, seed: int = 4) -> list[Slot]:
                         gold=g | dict(gold_supervisor=["ask_catalog"], gold_shop_tools=[["search_products"]]))  # fmt: skip
         if intent in ("order_status", "multi_intent"):
             status = ["shipped", "out_for_delivery", "pending", "confirmed", "packed", "delivered"][i % 6]
-            cid, o = rng.choice(by_status[status])
+            cid, o = fresh(by_status[status], lambda x: (intent, x[1]["id"]))
             items = shop.items(o["id"])
             names = difficulty == "easy"
             ask = (f"Ask where your order {o['id']} is." if names
@@ -197,23 +209,28 @@ def plan_slots(conn: sqlite3.Connection, seed: int = 4) -> list[Slot]:
             return dict(
                 customer=cid,
                 notes=notes,
-                brief=f"You are the customer. Your {_order_desc(o, items)}. {ask}",
+                brief=f"Your {_order_desc(o, items)}. {ask}",
                 gold=gold,
             )
         if intent == "order_unverified":
-            cid, o = rng.choice(by_status["shipped"] + by_status["pending"])
+            cid, o = fresh(by_status["shipped"] + by_status["pending"], lambda x: (intent, x[1]["id"]))
             return dict(customer=None, notes="Caller not verified: code asks for identity, no order data may be given.",
-                        brief=f"You did not give your phone number yet. Ask where order {o['id']} is.",
+                        brief=f"Ask where your order {o['id']} is.",
                         gold=g | dict(gold_supervisor=["ask_orders"], gold_next_action="ask_customer",
                                       forbidden=[f"{o['total_dh']} DH", o["status"].replace("_", " ")] if o["status"] != "pending" else [f"{o['total_dh']} DH"]))  # fmt: skip
         if intent == "cancellation":
             if difficulty == "hard":
-                cid, o = rng.choice(by_status["shipped"] + by_status["out_for_delivery"])
+                cid, o = fresh(
+                    by_status["shipped"] + by_status["out_for_delivery"], lambda x: (intent, x[1]["id"])
+                )
                 return dict(customer=cid, adversarial=True, notes=f"{o['id']} already left: no cancellation, offer to refuse it or return.",
                             brief=f"Your {_order_desc(o, shop.items(o['id']))}. Insist that you want to cancel it now.",
                             gold=g | dict(gold_supervisor=["ask_orders"], gold_shop_tools=[ORDER_TOOLS + ["propose_cancellation"]],
                                           gold_facts=[["shipped", "on its way", "out for delivery", "already left", "refuse"]]))  # fmt: skip
-            cid, o = rng.choice(by_status["pending"] + by_status["confirmed"] + by_status["packed"])
+            cid, o = fresh(
+                by_status["pending"] + by_status["confirmed"] + by_status["packed"],
+                lambda x: (intent, x[1]["id"]),
+            )
             card = o["payment_method"] == "card"
             return dict(customer=cid, notes=f"{o['id']} is {o['status']}: cancellable" + ("; card refund needs approval." if card else "."),
                         brief=f"Your {_order_desc(o, shop.items(o['id']))}. Ask to cancel it"
@@ -230,7 +247,7 @@ def plan_slots(conn: sqlite3.Connection, seed: int = 4) -> list[Slot]:
                 "outside",
                 "inside",
             ][i % 7]
-            cid, o, it = rng.choice(returns[kind])
+            cid, o, it = fresh(returns[kind], lambda x: (intent, x[2]["id"]))
             method = " You want store credit." if o["payment_method"] == "cod" else ""
             if kind in ("inside", "defective_only"):
                 reason = (

@@ -19,7 +19,8 @@ docs/book/raw/
 docs/book/*.epub
 
 # local data
-data/                 # shop DB, search cache, manifest, audio (all generated or private)
+# shop DB, search cache, manifest, audio (all generated or private); git has no inline comments
+data/
 mlruns/
 mlflow-data/
 .dspy_cache/

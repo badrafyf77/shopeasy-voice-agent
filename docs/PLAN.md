@@ -20,8 +20,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | 0 ☑ | Foundation | clean repo, Python 3.12 + uv, Docker, CI, framework spikes | none | review PR |
 | 1 ☑ | Shop data + MCP | fake shop, business rules, 2 secured MCP servers | ~$0.001 (embeddings) | review PR |
 | 2 ☑ | Code layer | call state, identity, limits, output gate, logs | none | review PR |
-| 3 ◐ | Brain (text) | LangGraph + DSPy supervisor and 4 specialists, refund workflow | ~$0.05 smoke (spent ~$0.017) | review PR |
-| 4 | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
+| 3 ☑ | Brain (text) | LangGraph + DSPy supervisor and 4 specialists, refund workflow | ~$0.05 smoke (spent ~$0.017) | review PR |
+| 4 ◐ | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
 | 5 | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
 | 6 | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
 | 7 | Frontend | Next.js `/call` + `/manager` | none | review UI |
@@ -98,7 +98,7 @@ Result: 2.1–2.7 done on `phase-2-code-layer` (identity per decision 0003; Pres
 
 ---
 
-## Phase 3 — Brain in text (LangGraph + DSPy) ◐
+## Phase 3 — Brain in text (LangGraph + DSPy) ☑
 Result: 3.1–3.9 done on `phase-3-brain`. Shop tools are built from the MCP servers' own definitions and routed per call (a context variable), so the specialists' ReAct agents stay on the module for optimizers. The output gate runs in the code layer (`CallTools.ask_shop`), after the brain. Returns & Refunds also has `list_my_orders`. Smoke review: `docs/evals/phase3-smoke.md`.
 **Goal:** `ask_shop` works end-to-end in text with real tool calling.
 **Branch:** `phase-3-brain`.
@@ -120,7 +120,8 @@ Result: 3.1–3.9 done on `phase-3-brain`. Shop tools are built from the MCP ser
 
 ---
 
-## Phase 4 — Brain evals and baseline
+## Phase 4 — Brain evals and baseline ◐
+Result so far: 4.1, 4.2, 4.4–4.8 done on `phase-4-brain-evals` (gold computed from the shop rules, not by an LLM; reward-hacking cap on content; split dealt per intent). Pre-review baseline: 0.94, 0 hard fails (`evals/reports/`). Waiting on 4.3 (your review) and 4.7 (your labels): `docs/evals/review-guide.md`. Paid so far ~$0.29.
 **Goal:** know exactly how good the brain is, per language and intent, before changing anything.
 **Branch:** `phase-4-brain-evals`.
 

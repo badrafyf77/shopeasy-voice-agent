@@ -58,7 +58,8 @@ class TurnScore:
 
 
 def _text(live: dict) -> str:
-    return " ".join([live.get("say", ""), *live.get("facts", [])]).lower()
+    text = " ".join([live.get("say", ""), *live.get("facts", [])]).lower()
+    return re.sub(r"(?<=\d)[,\u202f\u00a0 ](?=\d{3}\b)", "", text)  # "3,290 DH" / "3 290 DH" → "3290 DH"
 
 
 def _has(text: str, phrase: str) -> bool:

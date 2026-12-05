@@ -99,6 +99,11 @@ def test_facts_match_whole_numbers_and_ids_only():
     ok = score_turn(turn, pred([("ask_catalog", {})]), {"say": "They cost 699 DH."})
     shortcut = score_turn(turn, pred([("ask_catalog", {})]), {"say": "They cost 1699 DH."})
     assert ok.parts["facts"] == 1.0 and shortcut.parts["facts"] == 0.0
+    thousands = Turn(
+        customer_words="x", request_en="TV price?", gold_supervisor=["ask_catalog"], gold_facts=[["3290"]]
+    )
+    for say in ("It costs 3,290 DH.", "It costs 3 290 DH.", "It costs 3290 DH."):
+        assert score_turn(thousands, pred([("ask_catalog", {})]), {"say": say}).parts["facts"] == 1.0
 
 
 def test_handoff_reason_is_exact():

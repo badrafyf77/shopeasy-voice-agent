@@ -9,6 +9,7 @@ are prefixed `gold_` (what the brain must do) and are derived from the seeded sh
 
 from __future__ import annotations
 
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -90,9 +91,12 @@ class Scenario(BaseModel):
 
     @property
     def group(self) -> str:
-        """Scenarios about the same customer, intent and order stay in one split (no leakage)."""
-        proposal = self.turns[0].gold_proposal
-        return f"{self.customer or 'anon'}:{self.intent}:{proposal.order_id if proposal else '-'}"
+        """Scenarios about the same customer, intent and order stay in one split (no leakage); a scenario
+        about no particular order is its own group."""
+        turn = self.turns[0]
+        order = turn.gold_proposal.order_id if turn.gold_proposal else None
+        order = order or next(iter(re.findall(r"SE-\d{6}", turn.request_en)), None)
+        return f"{self.customer or 'anon'}:{self.intent}:{order or self.id}"
 
 
 def load(path: Path) -> list[Scenario]:

@@ -19,22 +19,33 @@ from pathlib import Path
 
 from shopeasy.evals.scenarios import Scenario, load
 
-PATTERN = ("train", "val", "train", "test")  # dealt across the strata in turn → 50/25/25
+PATTERN = ("train", "val", "test", "train")  # per intent: every intent with ≥3 groups is in every split
 
 
 def split(scenarios: list[Scenario], seed: int = 2024) -> dict[str, list[str]]:
+    """Deal each intent's groups train, val, test, train, … with languages interleaved, so val and test
+    see every intent and a language mix (stratified by intent × language, book C9)."""
     groups: dict[str, list[Scenario]] = {}
     for s in scenarios:
         groups.setdefault(s.group, []).append(s)
-    strata: dict[tuple, list[str]] = {}
+    by_intent: dict[str, dict[str, list[str]]] = {}
     for g, members in groups.items():
-        strata.setdefault((members[0].language, members[0].intent), []).append(g)
-    rng, dealer, out = random.Random(seed), cycle(PATTERN), {"train": [], "val": [], "test": []}
-    for key in sorted(strata):
-        names = sorted(strata[key])
-        rng.shuffle(names)
-        for g in names:
-            out[next(dealer)] += [s.id for s in groups[g]]
+        by_intent.setdefault(members[0].intent, {}).setdefault(members[0].language, []).append(g)
+    rng, out = random.Random(seed), {"train": [], "val": [], "test": []}
+    for intent in sorted(by_intent):
+        langs = by_intent[intent]
+        for names in langs.values():
+            names.sort()
+            rng.shuffle(names)
+        order = sorted(langs, key=lambda lang: (-len(langs[lang]), lang))
+        interleaved = [
+            langs[lang][i]
+            for i in range(max(map(len, langs.values())))
+            for lang in order
+            if i < len(langs[lang])
+        ]
+        for g, name in zip(interleaved, cycle(PATTERN)):
+            out[name] += [s.id for s in groups[g]]
     return {k: sorted(v) for k, v in out.items()}
 
 

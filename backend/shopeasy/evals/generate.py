@@ -18,7 +18,7 @@ import dspy
 from shopeasy.config import load_settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.evals.plan import Slot, plan_slots
-from shopeasy.evals.scenarios import Scenario, coverage, save
+from shopeasy.evals.scenarios import Scenario, coverage, load, save
 from shopeasy.shop.db import connect
 
 OUT = REPO_ROOT / "evals" / "datasets" / "brain_scenarios.yaml"
@@ -32,7 +32,8 @@ class WriteCustomerTurn(dspy.Signature):
     Customer words: natural spoken language, 1 to 3 sentences, no emojis. Darija is mostly written in Latin
     letters with digits for Arabic sounds (3, 7, 9) and French words mixed in, as Moroccans text and talk
     (e.g. "salam, bghit n3ref fin wslat la commande dyali"); with script "arabic", write Darija in Arabic
-    letters. Keep every order number, product name, amount and person's name from the brief exactly.
+    letters. Say only what a real caller would: not every detail of the brief. When you mention an order
+    number, product name, amount or person's name from the brief, keep it exactly.
     Difficulty: easy = direct and clear; medium = indirect, some politeness or small talk; hard = messy speech:
     hesitation, self-correction, the key detail late, strong code-switching.
 
@@ -77,13 +78,28 @@ def main() -> None:
     parser.add_argument("--fake", action="store_true", help="free placeholder texts")
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--force", action="store_true", help="overwrite an existing (maybe reviewed) file")
+    parser.add_argument("--update", action="store_true", help="regenerate only slots whose gold changed")
     args = parser.parse_args()
-    if args.out.exists() and not args.force:
-        raise SystemExit(f"{args.out} exists (maybe already reviewed): pass --force to overwrite it.")
+    if args.out.exists() and not (args.force or args.update):
+        raise SystemExit(f"{args.out} exists (maybe already reviewed): pass --update or --force.")
     settings = load_settings()
     lm = _fake_lm() if args.fake else dspy.LM(settings.judge_model, api_key=settings.openai_api_key,
                                               temperature=1.0, max_tokens=16000)  # fmt: skip
-    scenarios = asyncio.run(generate(plan_slots(connect(settings.db_path)), lm))
+    slots = plan_slots(connect(settings.db_path))
+    kept = {}
+    if args.update and args.out.exists():
+        old = {s.id: s for s in load(args.out)}
+        for slot in slots:
+            prev = old.get(slot.id)
+            fresh = slot.to_scenario(prev.turns[0].customer_words, prev.turns[0].request_en) if prev else None
+            if fresh and (
+                prev.customer,
+                prev.turns[0].model_dump(exclude={"customer_words", "request_en"}),
+            ) == (fresh.customer, fresh.turns[0].model_dump(exclude={"customer_words", "request_en"})):
+                kept[slot.id] = fresh.model_copy(update={"notes": slot.notes})
+        print(f"keeping {len(kept)} unchanged scenarios, generating {len(slots) - len(kept)}")
+    new = {s.id: s for s in asyncio.run(generate([s for s in slots if s.id not in kept], lm))}
+    scenarios = [kept.get(s.id) or new[s.id] for s in slots]
     save(scenarios, args.out)
     print(coverage(scenarios))
     cost = sum(h.get("cost") or 0 for h in lm.history)
