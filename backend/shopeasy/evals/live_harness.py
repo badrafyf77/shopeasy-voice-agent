@@ -129,7 +129,9 @@ async def drive_call(
             turn = messages[start:]
             if task.done():
                 return True
-            if (turn and turn[-1]["type"] == "turn_complete" and not _in_flight(turn)
+            # the monitor's flags (call_event) arrive just after turn_complete: look at Live's own messages
+            live = [m for m in turn if m["type"] != "call_event"]
+            if (live and live[-1]["type"] == "turn_complete" and not _in_flight(turn)
                     and now() - turn[-1]["t"] >= settle_s):  # fmt: skip
                 return True
             await asyncio.sleep(0.02)

@@ -120,10 +120,10 @@ class Similarity:
         return float(va @ vb / denom) if denom else 0.0
 
 
-def agreement(labels: list[dict], verdicts: dict[str, dict]) -> dict:
+def agreement(labels: list[dict], verdicts: dict[str, dict], judges=("grounded", "resolved")) -> dict:
     """Judge vs human labels, per judge and language (plan 4.7: trust a judge only at ≥80%)."""
     out: dict = {}
-    for judge in ("grounded", "resolved"):
+    for judge in judges:
         per: dict[str, list[bool]] = {}
         for label in labels:
             v = verdicts.get(label["item"])

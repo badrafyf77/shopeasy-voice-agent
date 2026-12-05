@@ -126,9 +126,22 @@ uv run python -m shopeasy.evals.run --rescore evals/reports/<run>    # free: res
 
 ## Live evals (L2)
 
-Sara in typed turns on real Gemini Live, with the brain and shop mocked by fixtures: `evals/live_harness.py`
-records each call, `evals/live_metrics.py` scores it (free, rescorable), `evals/live_judges.py` adds language
-match and relay faithfulness (paid). The dataset and the run command come with plan task 5.7.
+Sara in typed turns on real Gemini Live. 34 scripted scenarios (`evals/datasets/live_scenarios.yaml`, locked
+split) mock the brain and the shop with fixture answers, so they measure Sara alone; 8 simulated customers
+(`evals/datasets/live_personas.yaml`) talk to the real brain. Metrics: `evals/live_metrics.py` (free, rescorable);
+judges: `evals/live_judges.py` (paid, cents). Gemini Live costs nothing on the free tier.
+
+```bash
+uv run python -m shopeasy.evals.live_run --model gemini-4-live --split val,test --judges
+```
+
+```bash
+uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>    # free
+```
+
+```bash
+uv run python -m shopeasy.evals.simulator --model gemini-4-live --judges    # paid: simulator + real brain
+```
 
 ## Paid runs
 

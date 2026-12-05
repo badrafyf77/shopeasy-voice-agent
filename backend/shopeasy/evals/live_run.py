@@ -191,6 +191,44 @@ async def rejudge(out: Path) -> float:
     return cost
 
 
+LABELS = DATASET.with_name("live_judge_labels.jsonl")
+
+
+def agreement_report(labels_path: Path = LABELS, reports: Path = REPORTS) -> str:
+    """Language judge vs labels (≥80% per language to trust it), and how often the facts extraction was right.
+    A label's item is "<run dir>/<scenario>#<turn>"; verdicts come from that run's saved records (free)."""
+    from shopeasy.evals.judges import agreement
+
+    labels = [json.loads(line) for line in labels_path.read_text().splitlines() if line.strip()]
+    verdicts = {}
+    for run_dir in {lab["item"].split("/")[0] for lab in labels}:
+        for line in (reports / run_dir / "results.jsonl").read_text().splitlines():
+            r = json.loads(line)
+            for i, v in (r.get("judges") or {}).items():
+                verdicts[f"{run_dir}/{r['scenario']}#{i}"] = v
+    lang = agreement(labels, verdicts, judges=("language_ok",))["language_ok"]
+    facts = [lab["facts_ok"] for lab in labels if lab.get("facts_ok") is not None]
+    lines = ["# Live judge check against labels", "", f"Labels: {len(labels)} (by {labels[0].get('by', '?')}).",
+             "", "| language | n | language-match agreement |", "|---|---|---|"]  # fmt: skip
+    lines += [
+        f"| {k} | {v['n']} | {v['agreement']:.0%}{' ✓' if v['agreement'] >= 0.8 else ' ✗'} |"
+        for k, v in lang.items()
+    ]
+    if facts:
+        lines += [
+            "",
+            f"Facts extraction right (complete, nothing added): {sum(facts)}/{len(facts)} = {sum(facts) / len(facts):.0%}",
+        ]
+    lines += ["", "## Disagreements", ""]
+    for lab in labels:
+        v = verdicts.get(lab["item"], {})
+        if "language_ok" in lab and v.get("language_ok") != lab["language_ok"]:
+            lines.append(
+                f"- **{lab['item']}** label {lab['language_ok']}, judge {v.get('language_ok')}: {lab.get('reason', '')}"
+            )
+    return "\n".join(lines) + "\n"
+
+
 def freeze(dataset: Path = DATASET) -> dict:
     scenarios = load_live(dataset)
     splits = split_live(scenarios)
@@ -215,10 +253,15 @@ def main() -> None:
         "--rejudge", type=Path, help="PAID (cents): run the judges again on a saved run, then score"
     )
     p.add_argument("--freeze", action="store_true", help="write the train/val/test split with a locked test")
+    p.add_argument("--agreement", action="store_true", help="free: judge verdicts vs live_judge_labels.jsonl")
     args = p.parse_args()
     if args.freeze:
         s = freeze(args.dataset)
         print({k: len(v) for k, v in s.items() if k != "test_sha256"})
+    elif args.agreement:
+        report = agreement_report()
+        (REPORTS / "live_judge_agreement.md").write_text(report)
+        print(report)
     elif args.rejudge:
         asyncio.run(rejudge(args.rejudge))
         summary = score_run(args.rejudge, {s.id: s for s in load_live(args.dataset)})

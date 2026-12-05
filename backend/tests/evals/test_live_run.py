@@ -42,3 +42,27 @@ async def test_run_saves_each_call_and_rescore_matches(tmp_path):
     assert "faq-fr-01#1" in (out / "report.md").read_text()
     by_id = {s.id: s for s in load_live(DATASET)}
     assert score_run(out, by_id) == first
+
+
+def test_agreement_report_reads_saved_verdicts(tmp_path):
+    from shopeasy.evals.live_run import agreement_report
+
+    run = tmp_path / "live-x"
+    run.mkdir()
+    record = {"scenario": "s", "judges": {"1": {"language_ok": True}, "2": {"language_ok": False}}}
+    (run / "results.jsonl").write_text(json.dumps(record) + "\n")
+    labels = [
+        {"item": "live-x/s#1", "language": "darija", "language_ok": True, "by": "Claude"},
+        {
+            "item": "live-x/s#2",
+            "language": "darija",
+            "language_ok": True,
+            "reason": "Darija reply",
+            "facts_ok": True,
+        },
+    ]
+    path = tmp_path / "labels.jsonl"
+    path.write_text("".join(json.dumps(x) + "\n" for x in labels))
+    report = agreement_report(path, tmp_path)
+    assert "| darija | 2 | 50% ✗ |" in report and "live-x/s#2** label True, judge False" in report
+    assert "1/1 = 100%" in report

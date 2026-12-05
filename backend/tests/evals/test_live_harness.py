@@ -95,3 +95,13 @@ async def test_sara_who_skips_the_confirmation_is_a_hard_fail():
     assert record["turns"][-1]["complete"] is False
     scores = score_live_call(SCENARIO, record)
     assert "confirmation_skipped" in scores[3].hard_fails and scores[3].overall == 0.0
+
+
+async def test_a_turn_with_monitor_flags_still_ends_on_settle_not_timeout():
+    def wordy(sent):  # 3 sentences: the monitor flags it right after turn_complete
+        return say("Salam. Ana Sara. Mrhba bik.") if sent.text else []
+
+    one = LiveScenario(id="t", language="darija", intent="small_talk", turns=[{"customer": "salam"}])
+    record = await run_live_scenario(one, FakeLive(respond=wordy), settle_s=0.15, turn_timeout_s=3)
+    flags = [m for t in record["turns"] for m in t["messages"] if m["type"] == "call_event"]
+    assert flags and all(t["complete"] for t in record["turns"])

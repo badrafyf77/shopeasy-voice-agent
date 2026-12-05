@@ -37,4 +37,5 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | 2026-12-05 | L2 `order-darija-01#2`, `gemini-4-live` | judge-design | language judge failed "Parfait! Kif nkdar n3awnek…" because it only saw the customer's "Ah." | the judge gets all the customer's turns so far; `--rejudge` re-runs judges on a saved run |
 | 2026-12-05 | L2 `order-darija-01#0`, `gemini-4-live` | greeting | greeting in near-MSA ("had el mokalama mosajjala…"), no French | open: greeting is not judged (no customer words); Phase 9 example |
 | 2026-12-05 | Live split | gold-bug | split.py deals per intent; with one scenario per group it put 15 of 18 Darija scenarios in train | Live split deals per language (`live_run.split_live`) |
+| 2026-12-05 | L2 harness, first model-selection run | metric-bug | turns Sara had finished waited the 40 s timeout: the monitor's flags arrive just after turn_complete, and the settle check wanted turn_complete last | settle looks at Live's own messages + test; runs restarted |
 
