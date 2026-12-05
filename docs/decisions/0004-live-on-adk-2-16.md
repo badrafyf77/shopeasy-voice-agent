@@ -42,10 +42,26 @@ instruction, no input, closed at once: no tokens).
   `enum`s (`tests/live/test_sara.py`).
 - Automatic VAD: the starter UI's manual `activity_start/end` signals are dropped by the backend.
 
-## Still to check with a real Live call (free tier, needs your OK)
-1. Does Gemini Live accept a second and a third response for the same call id, and does it speak
-   the final answer? If not, `ask_shop` becomes a normal blocking tool and the filler comes from
-   the instruction ("say one short line, then call the tool").
-2. Does the filler cover the wait without stating facts?
-3. Typed text turns: on Gemini 3.x Live, ADK sends them with `send_realtime_input(text=…)`. The L2
-   harness depends on this.
+## First real call (2026-12-05, `gemini-4-live`, free tier)
+One typed call: the greeting cue, then "Salam, wach la livraison gratuite l Casablanca?". Real code
+layer and MCP servers on a scratch shop copy, the free keyword fake brain (no OpenAI). Log and script:
+`evals/reports/live-probe-20261205/`.
+
+| Question | Answer |
+|---|---|
+| Does Live accept a later response on the same call id and speak it? | ✅ the pending response, then the answer as a partial response; Sara spoke the answer |
+| Typed text turns (cues and customer text) | ✅ work on `gemini-4-live` |
+| Delegation | ✅ `ask_shop(request_en="Is delivery free in Casablanca?", language="darija")`, customer words verbatim |
+| Customer turn → first audio | 0.6 s ✅ |
+| Customer turn → answer starts | ❌ **9 s** although the brain took 0.2 s: Sara spoke a filler *before* calling the tool (the call came 4.2 s after the question), then a second filler after "pending" |
+| Filler content | ✅ no facts ("Khalik m3aya…", "Tanjawb m3ak…"), varied |
+| Monitor | ✅ flagged the 3-sentence greeting (`too_many_sentences`) |
+
+Fix (root cause in the instruction, `live/agent.py`): "call ask_shop at once, before you speak", and
+the filler is tied to the pending/still_working result. Not yet re-checked on real Live.
+Open, for the L2 dataset (examples, not rules): the greeting started with "Marhaban" and was 3
+sentences; the Darija question (with French words) got an all-French answer.
+
+## Still to check
+- The other two candidates (5.8), and the filler-first fix on real Live.
+- A `still_working` update on a slow brain (only the 3 s path was untested here: the fake brain is fast).

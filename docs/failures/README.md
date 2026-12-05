@@ -13,6 +13,8 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | reviewer-strict | the refund reviewer rejected a valid proposal |
 | confirm-without-proposal | the answer asks for a yes but no action was prepared |
 | judge-design | the judge graded the wrong thing (missing input, or code-written answers) |
+| language | Sara's reply language does not mirror the customer's |
+| greeting | the generated greeting misses part of the spec (language, notice, length) |
 
 | Date | Item | Category | What happened | Became |
 |---|---|---|---|---|
@@ -29,3 +31,6 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | 2026-12-05 | judges | judge-design | the resolved judge had no data, so it passed confident wrong answers; both judges graded fixed code sentences | resolved gets the data; judges only on specialist answers; agreement 85% → 100% / 97% |
 | 2026-12-05 | `return-fr-07` | routing-boundary | "return the argan oil": the order has 2 bottles; the return covers both without saying so (judge: unresolved) | open: say the quantity in the answer |
 | 2026-12-05 | `faq-darija-03` | (brain) | "card cancellations are sent for approval": only the refund is | open: example for Phase 9 |
+| 2026-12-05 | Live probe `gemini-4-live` (decision 0004) | latency | Sara spoke a filler before calling `ask_shop`, then a second one: answer started 9 s after the question (brain: 0.2 s) | instruction: call first, filler on pending (re-check on real Live) |
+| 2026-12-05 | Live probe `gemini-4-live` | language | "Salam, wach la livraison gratuite l Casablanca?" (Darija with French words) → all-French answer | open: L2 dataset example + language-match metric |
+| 2026-12-05 | Live probe `gemini-4-live` | greeting | greeting began with "Marhaban" (not Darija/French) and had 3 sentences | open: L2 dataset example |

@@ -1,0 +1,32 @@
+{"t": 1.73, "type": "output_transcript", "text": "Marhaban! Je ", "partial": true}
+{"t": 1.98, "type": "output_transcript", "text": "suis Sara", "partial": true}
+{"t": 2.72, "type": "output_transcript", "text": " de ShopEasy.", "partial": true}
+{"t": 3.72, "type": "output_transcript", "text": " Je vous informe", "partial": true}
+{"t": 4.72, "type": "output_transcript", "text": " que cet appel est", "partial": true}
+{"t": 5.72, "type": "output_transcript", "text": " enregistré et transcrit.", "partial": true}
+{"t": 8.15, "type": "output_transcript", "text": "Marhaban! Je suis Sara de ShopEasy. Je vous informe que cet appel est enregistré et transcrit.", "partial": false}
+{"t": 8.16, "type": "turn_complete"}
+{"t": 8.16, "type": "call_event", "kind": "transcript_flag", "data": {"kind": "too_many_sentences", "hard": false}}
+{"t": 13.19, "type": "customer", "text": "Salam, wach la livraison gratuite l Casablanca?"}
+{"t": 13.8, "type": "output_transcript", "text": "Khalik m3aya ", "partial": true}
+{"t": 14.03, "type": "output_transcript", "text": "talia nsowel", "partial": true}
+{"t": 14.88, "type": "output_transcript", "text": " ليك هاد المعلومة دابا.", "partial": true}
+{"t": 17.36, "type": "output_transcript", "text": "Khalik m3aya talia nsowel ليك هاد المعلومة دابا.", "partial": false}
+{"t": 17.37, "type": "function_call", "function_call": {"id": "call_9726250355346572901", "args": {"customer_words": "Salam, wach la livraison gratuite l Casablanca?", "request_en": "Is delivery free in Casablanca?", "language": "darija"}, "name": "ask_shop"}}
+{"t": 17.37, "type": "turn_complete"}
+{"t": 17.37, "type": "function_response", "function_response": {"id": "call_9726250355346572901", "name": "ask_shop", "response": {"status": "The function is running asynchronously and the results are pending."}}}
+{"t": 17.4, "type": "call_event", "kind": "brain_step", "data": {"step": "supervisor"}}
+{"t": 17.41, "type": "call_event", "kind": "brain_step", "data": {"step": "faq"}}
+{"t": 17.57, "type": "call_event", "kind": "tool_call", "data": {"tool": "ask_shop", "ms": 201, "status": "answered", "say": "(fake brain) The shop answered: { \"results\": [ { \"faq_id\": \"FAQ02\", \"question\": \"How much does delivery cost?\", \"answer\": \"Delivery is free on every order, anywhere in"}}
+{"t": 18.3, "type": "output_transcript", "text": "Tanjawb m3ak 3la ", "partial": true}
+{"t": 18.48, "type": "output_transcript", "text": "had lmassala", "partial": true}
+{"t": 19.25, "type": "output_transcript", "text": " bla mant3attal 3lik.", "partial": true}
+{"t": 21.73, "type": "output_transcript", "text": "Tanjawb m3ak 3la had lmassala bla mant3attal 3lik.", "partial": false}
+{"t": 21.73, "type": "turn_complete"}
+{"t": 22.18, "type": "output_transcript", "text": "Oui, la ", "partial": true}
+{"t": 22.51, "type": "output_transcript", "text": "livraison est", "partial": true}
+{"t": 23.18, "type": "output_transcript", "text": " totalement gratuite pour", "partial": true}
+{"t": 24.19, "type": "output_transcript", "text": " toutes les commandes,", "partial": true}
+{"t": 25.35, "type": "output_transcript", "text": " partout à Casablanca.", "partial": true}
+{"t": 27.71, "type": "output_transcript", "text": "Oui, la livraison est totalement gratuite pour toutes les commandes, partout à Casablanca.", "partial": false}
+{"t": 27.71, "type": "turn_complete"}
