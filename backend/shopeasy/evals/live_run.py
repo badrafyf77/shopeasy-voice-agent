@@ -174,6 +174,23 @@ def split_live(scenarios: list[LiveScenario]) -> dict[str, list[str]]:
     return {k: sorted(v) for k, v in out.items()}
 
 
+async def rejudge(out: Path) -> float:
+    """New judge verdicts for a saved run (after a judge fix), without running Live again. Returns the cost."""
+    settings = load_settings()
+    lm = dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
+    records = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
+    for r, judged in zip(
+        records, await asyncio.gather(*(judge_live_call(r, lm) for r in records)), strict=True
+    ):
+        r["judges"] = judged
+    (out / "results.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
+    meta = json.loads((out / "meta.json").read_text())
+    cost = sum(h.get("cost") or 0 for h in lm.history)
+    meta |= {"judges": True, "cost": meta.get("cost", 0) + cost}
+    (out / "meta.json").write_text(json.dumps(meta))
+    return cost
+
+
 def freeze(dataset: Path = DATASET) -> dict:
     scenarios = load_live(dataset)
     splits = split_live(scenarios)
@@ -194,11 +211,18 @@ def main() -> None:
     p.add_argument("--settle", type=float, default=3.0, help="seconds of quiet that end a turn")
     p.add_argument("--reports", type=Path, default=REPORTS)
     p.add_argument("--rescore", type=Path, help="score a saved run again (free)")
+    p.add_argument(
+        "--rejudge", type=Path, help="PAID (cents): run the judges again on a saved run, then score"
+    )
     p.add_argument("--freeze", action="store_true", help="write the train/val/test split with a locked test")
     args = p.parse_args()
     if args.freeze:
         s = freeze(args.dataset)
         print({k: len(v) for k, v in s.items() if k != "test_sha256"})
+    elif args.rejudge:
+        asyncio.run(rejudge(args.rejudge))
+        summary = score_run(args.rejudge, {s.id: s for s in load_live(args.dataset)})
+        print(f"{args.rejudge}/report.md · score {summary['all']['score']:.2f}")
     elif args.rescore:
         summary = score_run(args.rescore, {s.id: s for s in load_live(args.dataset)})
         print(f"{args.rescore}/report.md · score {summary['all']['score']:.2f}")

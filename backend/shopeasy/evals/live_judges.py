@@ -19,13 +19,15 @@ from shopeasy.evals.live_metrics import calls, results, spoken
 
 class LanguageMatch(dspy.Signature):
     """Judge whether a voice assistant for a Moroccan online shop replied in the customer's language.
-    It matches if the reply uses the language the customer used, and mixes Moroccan Darija, French and
+    It matches if the reply uses the language the customer has been using, and mixes Moroccan Darija, French and
     English the way the customer did (a few French or English words in Darija still count as Darija).
     Modern Standard Arabic must get Modern Standard Arabic. For any other language, a polite offer to
     continue in Darija, French or English matches. Darija may be written in Arabic or Latin letters."""
 
-    customer_words: str = dspy.InputField(desc="What the customer said, verbatim")
-    reply: str = dspy.InputField(desc="What the assistant said back (speech transcript)")
+    customer_words: str = dspy.InputField(
+        desc="Everything the customer said in the call so far, verbatim, one turn per line, latest last"
+    )
+    reply: str = dspy.InputField(desc="What the assistant said back to the latest turn (speech transcript)")
     matches: bool = dspy.OutputField(desc="True if the reply's language matches as described")
 
 
@@ -59,6 +61,7 @@ async def judge_live_call(record: dict, lm: dspy.LM) -> dict[str, dict]:
     """Judges for every customer turn where Sara spoke (the greeting has no customer words). Relay
     faithfulness only where ask_shop answered. Keys are turn indexes as strings (JSON)."""
     judges = LiveJudges()
+    said = [t["customer"] for t in record["turns"]]
 
     async def one(i: int, turn: dict) -> tuple[str, dict] | None:
         msgs = turn.get("messages", [])
@@ -69,7 +72,9 @@ async def judge_live_call(record: dict, lm: dspy.LM) -> dict[str, dict]:
             r["tool"] == "ask_shop" and r.get("status") == "answered" for r in results(msgs)
         )
         with dspy.context(lm=lm):
-            return str(i), await judges.acall(customer_words=turn["customer"], reply=reply, relay=relay)
+            # all the customer's turns so far: a short "Ah." alone has no language (failure log, judge-design)
+            words = "\n".join(w for w in said[: i + 1] if w)
+            return str(i), await judges.acall(customer_words=words, reply=reply, relay=relay)
 
     done = await asyncio.gather(*(one(i, t) for i, t in enumerate(record["turns"])))
     return dict(x for x in done if x)

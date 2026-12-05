@@ -22,8 +22,10 @@ async def test_judges_run_on_customer_turns_and_relay_only_after_an_answer():
              customer="fin wslat commande?"),  # fmt: skip
         turn(customer="allo?"),  # Sara said nothing: not judged
     ]}  # fmt: skip
-    lm, _ = scripted_lm(respond)
+    lm, transport = scripted_lm(respond)
     verdicts = json.loads(json.dumps(await judge_live_call(record, lm)))  # saved into the record as-is
     assert set(verdicts) == {"1", "2"}
     assert verdicts["1"] == {"language_ok": True, "language_why": "Same mix."}
     assert verdicts["2"]["spoken_facts"] == ["arrives on 3 December"] and verdicts["2"]["language_ok"] is True
+    asked = [json.dumps(b) for b in transport.bodies if "customer_words" in json.dumps(b)]
+    assert any("salam\\nfin wslat commande?" in b for b in asked)  # earlier turns give the language

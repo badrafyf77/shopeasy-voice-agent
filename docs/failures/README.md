@@ -34,3 +34,7 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | 2026-12-05 | Live probe `gemini-4-live` (decision 0004) | latency | Sara spoke a filler before calling `ask_shop`, then a second one: answer started 9 s after the question (brain: 0.2 s) | instruction: call first, filler on pending → answer at +5.0 s (was +9.0 s); the rest is the filler's length, open: Phase 8.4 |
 | 2026-12-05 | Live probe `gemini-4-live` | language | "Salam, wach la livraison gratuite l Casablanca?" (Darija with French words) → all-French answer | open: L2 dataset example + language-match metric |
 | 2026-12-05 | Live probe `gemini-4-live` | greeting | greeting began with "Marhaban" (not Darija/French) and had 3 sentences | open: L2 dataset example |
+| 2026-12-05 | L2 `order-darija-01#2`, `gemini-4-live` | judge-design | language judge failed "Parfait! Kif nkdar n3awnek…" because it only saw the customer's "Ah." | the judge gets all the customer's turns so far; `--rejudge` re-runs judges on a saved run |
+| 2026-12-05 | L2 `order-darija-01#0`, `gemini-4-live` | greeting | greeting in near-MSA ("had el mokalama mosajjala…"), no French | open: greeting is not judged (no customer words); Phase 9 example |
+| 2026-12-05 | Live split | gold-bug | split.py deals per intent; with one scenario per group it put 15 of 18 Darija scenarios in train | Live split deals per language (`live_run.split_live`) |
+
