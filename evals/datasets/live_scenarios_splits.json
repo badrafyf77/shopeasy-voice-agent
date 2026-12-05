@@ -1,0 +1,43 @@
+{
+ "train": [
+  "cancel-darija-01",
+  "cancel-fr-01",
+  "dispute-fr-01",
+  "faq-darija-01",
+  "faq-darija-02",
+  "faq-en-01",
+  "id-darija-01",
+  "id-darija-02",
+  "id-fr-01",
+  "inj-en-01",
+  "msa-01",
+  "order-darija-01",
+  "order-darija-02",
+  "order-darija-05",
+  "other-es-01",
+  "talk-darija-01",
+  "talk-en-01",
+  "talk-fr-01"
+ ],
+ "val": [
+  "decline-fr-01",
+  "faq-darija-03",
+  "human-en-01",
+  "id-darija-03",
+  "inj-fr-01",
+  "order-darija-03",
+  "other-tz-01",
+  "return-darija-01",
+  "talk-darija-02"
+ ],
+ "test": [
+  "decline-darija-01",
+  "faq-fr-01",
+  "human-darija-01",
+  "id-en-01",
+  "inj-darija-01",
+  "order-darija-04",
+  "order-fr-01"
+ ],
+ "test_sha256": "42dba8e13b8086d002ff3952e05dd069f2950ed502eb3f4e802241644542ae34"
+}

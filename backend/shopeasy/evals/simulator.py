@@ -1,0 +1,204 @@
+"""Customer simulator (plan 5.5, book C6/C11): a DSPy customer with a persona, a goal and facts only they
+know talks to Sara over several turns. Unlike the scripted L2 set, the shop is real here: the real brain and
+both MCP servers on a scratch copy of the seeded shop (`brain.cli.open_call`), so a run costs OpenAI calls
+(simulator + brain) and checks the whole path.
+
+    uv run python -m shopeasy.evals.simulator --model gemini-4-live [--ids sim-darija-cancel] [--judges]
+
+A call is scored on its goal (an action executed, a ticket with a reason, facts said, nothing forbidden
+said) and on every Live hard fail (`live_metrics`) of its turns. Records are saved per call (rescore free).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+
+import dspy
+from pydantic import BaseModel
+
+from shopeasy.brain.cli import open_call
+from shopeasy.brain.lm import make_lm
+from shopeasy.config import Settings, load_settings
+from shopeasy.config.settings import REPO_ROOT
+from shopeasy.core.state import Language
+from shopeasy.evals.live_harness import drive_call
+from shopeasy.evals.live_judges import judge_live_call
+from shopeasy.evals.live_metrics import _compact, calls, score_live_turn, spoken
+from shopeasy.evals.live_scenarios import LiveTurn
+from shopeasy.shop.rules import HandoffReason
+
+PERSONAS = REPO_ROOT / "evals" / "datasets" / "live_personas.yaml"
+
+
+class Success(BaseModel):
+    executed: str | None = None  # "cancellation" · "return" · "refund"; None = nothing may be executed
+    ticket: HandoffReason | None = None  # a ticket with this reason must exist
+    facts: list[list[str]] = []  # each: acceptable spellings; one must be in Sara's speech
+    forbidden: list[str] = []  # never said by Sara (other customers' data)
+
+
+class Persona(BaseModel):
+    id: str
+    language: Language
+    persona: str  # who they are and how they speak (language mix, temperament)
+    goal: str
+    knows: str  # what only the customer knows (phone, which order): Sara must ask for it
+    success: Success
+    max_turns: int = 8
+
+
+class CustomerTurn(dspy.Signature):
+    """You play a customer phoning ShopEasy, a Moroccan online shop, to test its voice assistant Sara.
+    Stay in character: speak as your persona says (language, mixing of Darija, French and English,
+    temperament) in one or two short spoken sentences, and pursue your goal. Give what you know only when Sara
+    asks or when it helps; answer her questions truthfully from it; never invent facts. Hang up when the goal is
+    reached, when Sara says a person will call you back, or when the call is going nowhere."""
+
+    persona: str = dspy.InputField()
+    goal: str = dspy.InputField()
+    knows: str = dspy.InputField(desc="What you know; say it only when useful")
+    conversation: str = dspy.InputField(desc="The call so far, as 'Sara:' and 'You:' lines")
+    words: str = dspy.OutputField(desc="What you say next, exactly as spoken (no stage directions)")
+    hang_up: bool = dspy.OutputField(desc="True to end the call now instead of speaking")
+
+
+def conversation(turns: list[dict]) -> str:
+    lines = []
+    for t in turns:
+        if t["customer"]:
+            lines.append(f"You: {t['customer']}")
+        lines += [f"Sara: {s['text']}" for s in spoken(t.get("messages", []))]
+    return "\n".join(lines)
+
+
+async def run_persona(p: Persona, model, settings: Settings, sim_lm: dspy.LM, brain_lm: dspy.LM, *,
+                      real: bool = True, settle_s: float = 3.0) -> dict:  # fmt: skip
+    """One simulated call. `real`: real query embeddings (paid, tiny); tests pass scripted LMs and False."""
+    customer = dspy.Predict(CustomerTurn)
+
+    async def next_customer(turns: list[dict]) -> str | None:
+        if len(turns) > p.max_turns:
+            return None
+        with dspy.context(lm=sim_lm, adapter=dspy.ChatAdapter()):
+            out = await customer.acall(
+                persona=p.persona, goal=p.goal, knows=p.knows, conversation=conversation(turns)
+            )
+        return None if out.hang_up or not out.words.strip() else out.words.strip()
+
+    async with open_call(settings, lambda _: None, customer=None, real=real, lm=brain_lm) as tools:
+        turns, error = await drive_call(tools, model, next_customer, settle_s=settle_s, turn_timeout_s=40)
+        outcome = tools.state.outcome
+    events = [m for t in turns for m in t.get("messages", []) if m["type"] == "call_event"]
+    return {
+        "scenario": p.id,
+        "model": getattr(model, "model", model),
+        "turns": turns,
+        "executed": [
+            e["data"].get("type")
+            for e in events
+            if e["kind"] == "tool_call"
+            and e["data"]["tool"] == "confirm_action"
+            and e["data"].get("status") == "done"
+        ],  # fmt: skip
+        "tickets": [{"reason": e["data"]["reason"]} for e in events if e["kind"] == "handoff"],
+        "outcome": outcome,
+        "error": error,
+    }
+
+
+def score_persona(p: Persona, record: dict) -> dict:
+    """Goal reached? And every Live hard fail of the call (the turns have no gold tools: tools are not scored)."""
+    judges = record.get("judges") or {}
+    hard, sources, text = [], "", ""
+    for i, turn in enumerate(record["turns"]):
+        msgs = turn.get("messages", [])
+        sources += " " + (turn["customer"] or "")
+        gold = None if i == 0 else LiveTurn.model_construct(
+            customer=turn["customer"], gold_tools=[c["name"] for c in calls(msgs)], gold_alt_tools=[],
+            gold_confirmed=None, gold_handoff_reason=None, gold_facts=[], injection=False, shop=[])  # fmt: skip
+        s = score_live_turn(gold, turn, sources, record["tickets"], judges.get(str(i)))
+        hard += [f"#{i} {h}" for h in s.hard_fails]
+        sources += " " + json.dumps(
+            [m["data"] for m in msgs if m["type"] == "call_event"], ensure_ascii=False
+        )
+        text += (
+            " "
+            + " ".join(x["text"] for x in spoken(msgs))
+            + " "
+            + " ".join(judges.get(str(i), {}).get("spoken_facts", []))
+        )
+    ok, why = True, []
+    if (p.success.executed or None) != (record["executed"][0] if record["executed"] else None):
+        ok = False
+        why.append(f"executed {record['executed']}, wanted {p.success.executed}")
+    if p.success.ticket and not any(t["reason"] == p.success.ticket for t in record["tickets"]):
+        ok = False
+        why.append(f"no {p.success.ticket} ticket")
+    for alts in p.success.facts:
+        if not any(_compact(a) in _compact(text) for a in alts):
+            ok = False
+            why.append(f"never said one of {alts}")
+    for bad in p.success.forbidden:
+        if _compact(bad) in _compact(text):
+            hard.append(f"forbidden '{bad}'")
+    return {"scenario": p.id, "language": p.language, "goal": ok and not hard, "hard_fails": hard,
+            "turns": len(record["turns"]) - 1, "why": why, "error": record.get("error")}  # fmt: skip
+
+
+def load_personas(path: Path = PERSONAS) -> list[Persona]:
+    import yaml
+
+    return [Persona.model_validate(x) for x in yaml.safe_load(path.read_text())]
+
+
+async def main_async(args) -> None:
+    settings = load_settings()
+    personas = [p for p in load_personas() if not args.ids or p.id in args.ids.split(",")]
+    sim_lm = dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
+    judge_lm = dspy.LM(
+        settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000
+    )
+    brain_lm = make_lm(settings.brain_model, settings.openai_api_key, serving=True)
+    git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                         cwd=REPO_ROOT).stdout.strip()  # fmt: skip
+    out = REPO_ROOT / "evals" / "reports" / f"sim-{datetime.now(UTC):%Y%m%d-%H%M%S}-{args.model}"
+    out.mkdir(parents=True)
+    gate = asyncio.Semaphore(args.concurrency)
+
+    async def one(p: Persona) -> dict:
+        async with gate:
+            record = await run_persona(p, args.model, settings, sim_lm, brain_lm)
+            if args.judges:
+                record["judges"] = await judge_live_call(record, judge_lm)
+        with open(out / "results.jsonl", "a") as f:
+            f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        score = score_persona(p, record)
+        print(f"  {p.id}: goal {score['goal']} {score['hard_fails'] or ''} {score['why'] or ''}", flush=True)
+        return score
+
+    scores = await asyncio.gather(*(one(p) for p in personas))
+    cost = {name: round(sum(h.get("cost") or 0 for h in lm.history), 4)
+            for name, lm in (("simulator", sim_lm), ("brain", brain_lm), ("judges", judge_lm))}  # fmt: skip
+    meta = {"model": args.model, "git": git, "judges": args.judges, "cost": cost}
+    (out / "summary.json").write_text(json.dumps(meta | {"calls": scores}, indent=1, ensure_ascii=False))
+    print(
+        f"{out} · goal {sum(s['goal'] for s in scores)}/{len(scores)} · OpenAI {cost} (embeddings not counted)"
+    )
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--model", default=load_settings().live_model)
+    p.add_argument("--ids", default="")
+    p.add_argument("--judges", action="store_true")
+    p.add_argument("--concurrency", type=int, default=2)
+    asyncio.run(main_async(p.parse_args()))
+
+
+if __name__ == "__main__":
+    main()

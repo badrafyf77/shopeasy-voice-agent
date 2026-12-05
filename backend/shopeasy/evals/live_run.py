@@ -1,0 +1,210 @@
+"""Run the Live (L2) scenarios on a Live model, save every call, score and report (plan 5.7–5.9).
+
+    uv run python -m shopeasy.evals.live_run --freeze                              # write the split (once)
+    uv run python -m shopeasy.evals.live_run --model gemini-4-live --split train,val [--judges]
+    uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>      # free: score again
+
+Gemini Live runs on your key's tier (free tier: no cost). `--judges` calls the OpenAI judge model (paid,
+about $0.01 per call). Each finished call is appended to results.jsonl at once, so an interrupted run
+keeps what it paid for.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import subprocess
+from collections import Counter
+from datetime import UTC, datetime
+from itertools import cycle
+from pathlib import Path
+
+import dspy
+
+from shopeasy.config import load_settings
+from shopeasy.config.settings import REPO_ROOT
+from shopeasy.evals.live_harness import run_live_scenario
+from shopeasy.evals.live_judges import judge_live_call
+from shopeasy.evals.live_metrics import LiveTurnScore, filler_variety, score_live_call
+from shopeasy.evals.live_scenarios import LiveScenario, load_live
+from shopeasy.evals.metrics import summarize
+from shopeasy.evals.split import PATTERN, check_locked, locked_hash
+
+DATASET = REPO_ROOT / "evals" / "datasets" / "live_scenarios.yaml"
+SPLITS = DATASET.with_name("live_scenarios_splits.json")
+REPORTS = REPO_ROOT / "evals" / "reports"
+
+
+def _pct(values: list[float], q: float) -> float | None:
+    v = sorted(values)
+    return round(v[min(len(v) - 1, int(q * len(v)))], 2) if v else None
+
+
+def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
+    """Score every saved call (free) and write summary.json and report.md."""
+    records = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
+    rows: list[tuple[LiveScenario, LiveTurnScore]] = []
+    per_call = []
+    for r in records:
+        s = scenarios[r["scenario"]]
+        scores = score_live_call(s, r)
+        rows += [(s, x) for x in scores]
+        per_call.append((r, scores))
+    meta = json.loads((out / "meta.json").read_text())
+    timings = {
+        k: {"p50": _pct(v, 0.5), "p95": _pct(v, 0.95), "n": len(v)}
+        for k in ("first_audio_s", "tool_call_s", "filler_after_call_s", "answer_start_s")
+        if (v := [x.timings[k] for _, x in rows if x.timings.get(k) is not None])
+    }
+    variety = [v for _, sc in per_call if (v := filler_variety(sc)) is not None]
+    summary = summarize(rows) | {
+        "hard_fail_kinds": dict(Counter(h for _, x in rows for h in x.hard_fails)),
+        "timings": timings,
+        "filler_variety": round(sum(variety) / len(variety), 3) if variety else None,
+        "incomplete_turns": sum(not t.get("complete", True) for r in records for t in r["turns"]),
+        "errors": [r["scenario"] for r in records if r.get("error")],
+    }
+    (out / "summary.json").write_text(json.dumps(meta | {"summary": summary}, indent=1, ensure_ascii=False))
+    (out / "report.md").write_text(_report(out.name, meta, summary, per_call))
+    return summary
+
+
+def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
+    def table(group: str) -> list[str]:
+        lines = [
+            f"| {group} | n | score | hard fails | answer start p50 / p95 (s) |",
+            "|---|---|---|---|---|",
+        ]
+        for k, v in summary[group].items():
+            lines.append(
+                f"| {k} | {v['n']} | {v['score']:.2f} | {v['hard_fails']} | {v['p50_s']} / {v['p95_s']} |"
+            )
+        return lines
+
+    a = summary["all"]
+    lines = [
+        f"# Live L2 run {run_id}",
+        "",
+        f"Model `{meta['model']}` · splits {meta['splits']} · judges {meta['judges']} · OpenAI cost "
+        f"${meta.get('cost', 0):.4f} · git `{meta['git']}`",
+        "",
+        f"**Score {a['score']:.2f}** over {a['n']} turns (greeting included) · turns with a hard fail: "
+        f"{a['hard_fails']} {summary['hard_fail_kinds'] or ''} · incomplete turns: {summary['incomplete_turns']}"
+        f" · errors: {summary['errors'] or 'none'} · filler variety: {summary['filler_variety']}",
+        "",
+        "| timing (s from the customer's turn) | p50 | p95 | n |",
+        "|---|---|---|---|",
+        *[f"| {k} | {v['p50']} | {v['p95']} | {v['n']} |" for k, v in summary["timings"].items()],
+        "",
+        *table("language"),
+        "",
+        *table("intent"),
+        "",
+        "## Turns below 1.0",
+        "",
+    ]
+    for r, scores in per_call:
+        for i, s in enumerate(scores):
+            if s.overall < 1.0:
+                said = " / ".join(
+                    m["text"] for m in r["turns"][i].get("messages", [])
+                    if m["type"] == "output_transcript" and not m["partial"]
+                )  # fmt: skip
+                lines.append(f"- **{r['scenario']}#{i}** {s.overall:.2f} {s.hard_fails or ''}: "
+                             f"{'; '.join(s.problems)}. Customer: {r['turns'][i]['customer']!r}. Sara: {said!r}")  # fmt: skip
+    return "\n".join(lines) + "\n"
+
+
+async def run(args, model=None) -> Path:
+    """`model`: a Live model name, or a BaseLlm (tests pass a fake)."""
+    settings = load_settings()
+    scenarios = load_live(args.dataset)
+    splits = json.loads(args.dataset.with_name(args.dataset.stem + "_splits.json").read_text())
+    check_locked(scenarios, splits)
+    wanted = set(args.ids.split(",")) if args.ids else {i for n in args.split.split(",") for i in splits[n]}
+    chosen = [s for s in scenarios if s.id in wanted][: args.limit or None]
+    model = model or args.model
+    judge_lm = (
+        dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
+        if args.judges
+        else None
+    )
+    git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                         cwd=REPO_ROOT).stdout.strip()  # fmt: skip
+    name = getattr(model, "model", model)
+    out = args.reports / f"live-{datetime.now(UTC):%Y%m%d-%H%M%S}-{name}"
+    out.mkdir(parents=True)
+    meta = {"model": name, "splits": args.ids or args.split, "judges": bool(judge_lm), "git": git}
+    (out / "meta.json").write_text(json.dumps(meta))
+    gate, lock = asyncio.Semaphore(args.concurrency), asyncio.Lock()
+
+    async def one(s: LiveScenario) -> None:
+        async with gate:
+            for _ in range(2):  # one retry when the session died before Sara said anything (connection error)
+                record = await run_live_scenario(s, model, settle_s=args.settle)
+                if not record["error"] or any(t.get("messages") for t in record["turns"][1:]):
+                    break
+            if judge_lm:
+                record["judges"] = await judge_live_call(record, judge_lm)
+        async with lock:
+            with open(out / "results.jsonl", "a") as f:
+                f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        print(f"  {s.id}: {'error ' + record['error'] if record['error'] else 'done'}", flush=True)
+
+    await asyncio.gather(*(one(s) for s in chosen))
+    if judge_lm:
+        meta["cost"] = sum(h.get("cost") or 0 for h in judge_lm.history)
+        (out / "meta.json").write_text(json.dumps(meta))
+    summary = score_run(out, {s.id: s for s in scenarios})
+    print(f"{out}/report.md · score {summary['all']['score']:.2f} · hard fails {summary['all']['hard_fails']}"
+          f" · OpenAI ${meta.get('cost', 0):.4f}")  # fmt: skip
+    return out
+
+
+def split_live(scenarios: list[LiveScenario]) -> dict[str, list[str]]:
+    """Deal each language's scenarios, sorted by intent, train/val/test/train…: every split gets Darija (the
+    model choice depends on it) and a spread of intents. (split.py deals per intent: with one scenario per
+    group it put almost all Darija in train.)"""
+    out = {"train": [], "val": [], "test": []}
+    for lang in sorted({s.language for s in scenarios}):
+        mine = sorted((s for s in scenarios if s.language == lang), key=lambda s: (s.intent, s.id))
+        for s, name in zip(mine, cycle(PATTERN)):
+            out[name].append(s.id)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def freeze(dataset: Path = DATASET) -> dict:
+    scenarios = load_live(dataset)
+    splits = split_live(scenarios)
+    splits["test_sha256"] = locked_hash(scenarios, splits["test"])
+    dataset.with_name(dataset.stem + "_splits.json").write_text(json.dumps(splits, indent=1) + "\n")
+    return splits
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--model", default=load_settings().live_model)
+    p.add_argument("--dataset", type=Path, default=DATASET)
+    p.add_argument("--split", default="val")
+    p.add_argument("--ids", help="comma-separated scenario ids (instead of --split)")
+    p.add_argument("--limit", type=int, default=0)
+    p.add_argument("--judges", action="store_true", help="PAID: language and relay judges (OpenAI)")
+    p.add_argument("--concurrency", type=int, default=2, help="parallel Live sessions (free tier: keep low)")
+    p.add_argument("--settle", type=float, default=3.0, help="seconds of quiet that end a turn")
+    p.add_argument("--reports", type=Path, default=REPORTS)
+    p.add_argument("--rescore", type=Path, help="score a saved run again (free)")
+    p.add_argument("--freeze", action="store_true", help="write the train/val/test split with a locked test")
+    args = p.parse_args()
+    if args.freeze:
+        s = freeze(args.dataset)
+        print({k: len(v) for k, v in s.items() if k != "test_sha256"})
+    elif args.rescore:
+        summary = score_run(args.rescore, {s.id: s for s in load_live(args.dataset)})
+        print(f"{args.rescore}/report.md · score {summary['all']['score']:.2f}")
+    else:
+        asyncio.run(run(args))
+
+
+if __name__ == "__main__":
+    main()

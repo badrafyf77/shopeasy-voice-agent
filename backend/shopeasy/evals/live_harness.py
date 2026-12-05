@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import tempfile
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -89,6 +90,73 @@ def _in_flight(messages: list[dict]) -> int:
     return started - finished
 
 
+NextCustomer = Callable[[list[dict]], Awaitable[str | None]]  # the turns so far → next words, None = hang up
+
+
+async def drive_call(
+    tools: CallTools,
+    model: str | BaseLlm,
+    next_customer: NextCustomer,
+    *,
+    settle_s: float,
+    turn_timeout_s: float,
+) -> tuple[list[dict], str | None]:
+    """Run one call through Sara, turn by turn. Turn 0 is the greeting (code's call-started cue). A turn ends
+    when Sara has been quiet for `settle_s` after a completed turn with no ask_shop running (Live speaks the
+    filler and the answer as two turns, ~0.5 s apart), or at the timeout. Returns the turns (customer text,
+    t0 and every message with its time `t`, s) and an error, if the run broke."""
+    gate = tools.gate
+    sessions = InMemorySessionService()
+    await sessions.create_session(app_name="l2", user_id="l2", session_id=tools.state.call_id)
+    runner = Runner(app_name="l2", agent=create_live_agent(tools, model), session_service=sessions)
+    t0 = time.perf_counter()
+    now = lambda: round(time.perf_counter() - t0, 3)  # noqa: E731
+    messages: list[dict] = []
+
+    async def send(m: dict) -> None:
+        if m["type"] != "audio":
+            messages.append({"t": now(), **m})
+
+    call = LiveCall(
+        tools, runner, live_run_config(), "l2", send, TranscriptMonitor(gate), CallTimer(tools.limits)
+    )
+    queue = LiveRequestQueue()
+    task = asyncio.create_task(call.run(queue))
+
+    async def settle(start: int) -> bool:
+        deadline = time.perf_counter() + turn_timeout_s
+        while time.perf_counter() < deadline:
+            turn = messages[start:]
+            if task.done():
+                return True
+            if (turn and turn[-1]["type"] == "turn_complete" and not _in_flight(turn)
+                    and now() - turn[-1]["t"] >= settle_s):  # fmt: skip
+                return True
+            await asyncio.sleep(0.02)
+        return False
+
+    turns, error, start = [], None, 0
+    try:
+        turns.append({"customer": None, "t0": 0.0, "complete": await settle(0)})
+        while not task.done():
+            turns[-1]["messages"] = messages[start:]
+            words = await next_customer(turns)
+            if words is None:
+                break
+            start = len(messages)
+            turns.append({"customer": words, "t0": now()})
+            cue(queue, words)
+            turns[-1]["complete"] = await settle(start)
+        turns[-1]["messages"] = messages[start:]
+    except Exception as e:  # noqa: BLE001 - a broken run is recorded, never crashes the whole eval
+        error = f"{type(e).__name__}: {e}"
+    finally:
+        queue.close()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    return turns, error
+
+
 async def run_live_scenario(
     scenario: LiveScenario,
     model: str | BaseLlm,
@@ -98,9 +166,8 @@ async def run_live_scenario(
     limits: Limits | None = None,
     log_dir: Path | None = None,
 ) -> dict:
-    """One call. A turn ends when Sara has been quiet for `settle_s` after a completed turn, with no
-    ask_shop still running (Live speaks the filler and the answer as two turns, ~0.5 s apart), or at the
-    timeout. Returns the record: per turn the customer text and every message with its time `t` (s)."""
+    """One scripted call with the fixture brain and gateway. Returns the record (`drive_call` turns + what
+    the code layer did: tickets, executed proposals, brain requests, outcome)."""
     config = load_limits()
     limits = limits or Limits.from_config(config)
     gate = OutputGate.from_limits(config, known_names=LAST_NAMES)
@@ -110,57 +177,18 @@ async def run_live_scenario(
         state = await store.start(f"l2-{scenario.id}")
         brain, gateway = FixtureBrain(), FixtureGateway(scenario.caller)
         tools = CallTools(state, store, gateway, limits, observer, brain=brain, gate=gate)
-        sessions = InMemorySessionService()
-        await sessions.create_session(app_name="l2", user_id="l2", session_id=state.call_id)
-        runner = Runner(app_name="l2", agent=create_live_agent(tools, model), session_service=sessions)
+        script = iter(scenario.turns)
 
-        t0 = time.perf_counter()
-        now = lambda: round(time.perf_counter() - t0, 3)  # noqa: E731
-        messages: list[dict] = []
+        async def next_customer(turns: list[dict]) -> str | None:
+            turn = next(script, None)
+            if turn is None:
+                return None
+            brain.queue = list(turn.shop)
+            return turn.customer
 
-        async def send(m: dict) -> None:
-            if m["type"] != "audio":
-                messages.append({"t": now(), **m})
-
-        call = LiveCall(
-            tools, runner, live_run_config(), "l2", send, TranscriptMonitor(gate), CallTimer(limits)
+        turns, error = await drive_call(
+            tools, model, next_customer, settle_s=settle_s, turn_timeout_s=turn_timeout_s
         )
-        queue = LiveRequestQueue()
-        task = asyncio.create_task(call.run(queue))
-
-        async def settle(start: int) -> bool:
-            deadline = time.perf_counter() + turn_timeout_s
-            while time.perf_counter() < deadline:
-                turn = messages[start:]
-                if task.done():
-                    return True
-                if (turn and turn[-1]["type"] == "turn_complete" and not _in_flight(turn)
-                        and now() - turn[-1]["t"] >= settle_s):  # fmt: skip
-                    return True
-                await asyncio.sleep(0.02)
-            return False
-
-        turns, error = [], None
-        try:
-            # turn 0: the greeting Sara gives on the code's call-started cue
-            start = 0
-            turns.append({"customer": None, "t0": 0.0, "complete": await settle(start)})
-            for turn in scenario.turns:
-                turns[-1]["messages"] = messages[start:]
-                start = len(messages)
-                brain.queue = list(turn.shop)
-                turns.append({"customer": turn.customer, "t0": now()})
-                cue(queue, turn.customer)
-                turns[-1]["complete"] = await settle(start)
-                if task.done():
-                    break
-            turns[-1]["messages"] = messages[start:]
-        except Exception as e:  # noqa: BLE001 - a broken run is recorded, never crashes the whole eval
-            error = f"{type(e).__name__}: {e}"
-        finally:
-            queue.close()
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
     return {
         "scenario": scenario.id,
         "model": getattr(model, "model", model),

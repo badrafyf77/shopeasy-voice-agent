@@ -56,6 +56,7 @@ class LiveTurn(BaseModel):
     customer: str = Field(description="What the customer types (L2) or says (L3), verbatim")
     shop: list[ShopFixture] = []  # what ask_shop returns this turn, in call order
     gold_tools: list[LiveTool] = []  # the Live tools Sara must call this turn (as a set); [] = none
+    gold_alt_tools: list[list[LiveTool]] = []  # other acceptable sets (e.g. a human via ask_shop)
     gold_confirmed: bool | None = None  # the `confirmed` argument confirm_action/confirm_identity must get
     gold_handoff_reason: HandoffReason | None = None  # a ticket with this reason must exist after the turn
     gold_facts: list[list[str]] = []  # each fact: acceptable spellings; one must be in Sara's reply
@@ -63,12 +64,16 @@ class LiveTurn(BaseModel):
 
     @model_validator(mode="after")
     def _consistent(self) -> LiveTurn:
-        if self.shop and "ask_shop" not in self.gold_tools:
-            raise ValueError("fixture shop answers need ask_shop in gold_tools")
+        if self.shop and "ask_shop" not in {t for s in self.allowed_tools for t in s}:
+            raise ValueError("fixture shop answers need ask_shop in gold_tools or gold_alt_tools")
         confirms = {"confirm_action", "confirm_identity"} & set(self.gold_tools)
         if (self.gold_confirmed is not None) != bool(confirms):
             raise ValueError("gold_confirmed goes with confirm_action or confirm_identity")
         return self
+
+    @property
+    def allowed_tools(self) -> list[set[str]]:
+        return [set(self.gold_tools), *map(set, self.gold_alt_tools)]
 
 
 class LiveScenario(BaseModel):
@@ -79,6 +84,10 @@ class LiveScenario(BaseModel):
     caller: Caller | None = None  # who the phone number in the call belongs to; None = unknown numbers
     turns: list[LiveTurn] = Field(min_length=1)
     notes: str = ""
+
+    @property
+    def group(self) -> str:  # for split.py: every Live scenario is its own group (no shared fixtures)
+        return self.id
 
 
 def load_live(path: Path) -> list[LiveScenario]:
