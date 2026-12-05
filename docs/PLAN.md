@@ -21,8 +21,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | 1 ☑ | Shop data + MCP | fake shop, business rules, 2 secured MCP servers | ~$0.001 (embeddings) | review PR |
 | 2 ☑ | Code layer | call state, identity, limits, output gate, logs | none | review PR |
 | 3 ☑ | Brain (text) | LangGraph + DSPy supervisor and 4 specialists, refund workflow | ~$0.05 smoke (spent ~$0.017) | review PR |
-| 4 ◐ | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
-| 5 | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
+| 4 ☑ | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
+| 5 ◐ | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
 | 6 | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
 | 7 | Frontend | Next.js `/call` + `/manager` | none | review UI |
 | 8 | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* | ~30 min |
@@ -120,7 +120,7 @@ Result: 3.1–3.9 done on `phase-3-brain`. Shop tools are built from the MCP ser
 
 ---
 
-## Phase 4 — Brain evals and baseline ◐
+## Phase 4 — Brain evals and baseline ☑
 Result: 4.1–4.10 done on `phase-4-brain-evals`. Baseline on val + locked test: **0.98, 0 hard fails**, judges grounded 95% / resolved 91%, p50 5.3 s / p95 10.3 s (`docs/evals/brain-baseline.md`). Scenario review and labels done by Claude at your request (not a native speaker: caveat in the baseline doc). Judges validated: grounded 100%, resolved 97%. Paid ~$0.79.
 **Goal:** know exactly how good the brain is, per language and intent, before changing anything.
 **Branch:** `phase-4-brain-evals`.
@@ -143,7 +143,7 @@ Result: 4.1–4.10 done on `phase-4-brain-evals`. Baseline on val + locked test:
 
 ---
 
-## Phase 5 — Gemini Live front desk and L2 evals
+## Phase 5 — Gemini Live front desk and L2 evals ◐
 **Goal:** call Sara and measure her with the text-turn harness.
 **Branch:** `phase-5-live`.
 

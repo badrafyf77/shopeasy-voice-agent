@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 4 (brain evals)**. Sara is still a placeholder agent with no tools; the code behind her tools (`backend/shopeasy/core/`) and the brain (`backend/shopeasy/brain/`) work in text.
+> Status: **Phase 5 (Gemini Live front desk)**. Sara is still a placeholder agent with no tools; the code behind her tools (`backend/shopeasy/core/`) and the brain (`backend/shopeasy/brain/`) work in text.
 
 ## Layout
 
