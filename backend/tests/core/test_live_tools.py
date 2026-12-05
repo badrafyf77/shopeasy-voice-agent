@@ -77,6 +77,7 @@ def security_events(tmp_path):
 
 async def verified(tools):
     await tools.verify_customer("06 12 34 56 78")
+    tools.note_customer_turn()  # the customer answered
     await tools.confirm_identity(True)
 
 
@@ -89,6 +90,7 @@ async def test_identity_happy_path_persists_the_verified_customer(setup):
         "status": "confirm_name",
         "first_name": "Yasmine",
     }
+    tools.note_customer_turn()  # the customer answered
     assert await tools.confirm_identity(True) == {"status": "verified", "first_name": "Yasmine"}
     assert tools.state.customer_id == "C001" and saved[-1]["customer_id"] == "C001"
 
@@ -97,6 +99,7 @@ async def test_three_failures_create_one_identity_ticket(setup):
     tools, gw, _, tmp_path = setup
     await tools.verify_customer("0699999999")
     await tools.verify_customer("0612345678")
+    tools.note_customer_turn()  # the customer answered
     await tools.confirm_identity(False)
     out = await tools.verify_customer("0699999998")
     assert out["status"] == "handoff" and out["ticket_id"] == "TK-1" and out["callback"]
@@ -126,8 +129,10 @@ REF = ProposalRef(proposal_id="PR-AAAA1111", type="cancellation", order_id="SE-1
 async def test_confirm_action_needs_a_verified_caller_and_a_known_proposal(setup):
     tools, gw, _, tmp_path = setup
     tools.register_proposal(REF)
+    tools.note_customer_turn()  # the customer answered
     assert await tools.confirm_action("PR-AAAA1111", True) == {"status": "identity_not_verified"}
     await verified(tools)
+    tools.note_customer_turn()  # the customer answered
     assert await tools.confirm_action("PR-MADEUP00", True) == {"status": "unknown_proposal"}
     assert security_events(tmp_path)[-1]["data"]["status"] == "unknown_proposal"
     assert gw.executed == []
@@ -137,6 +142,7 @@ async def test_customer_saying_no_drops_the_proposal(setup):
     tools, gw, _, _ = setup
     await verified(tools)
     tools.register_proposal(REF)
+    tools.note_customer_turn()  # the customer answered
     assert await tools.confirm_action("pr-aaaa1111", False) == {"status": "not_confirmed_by_customer"}
     assert tools.state.open_proposals == {} and gw.executed == []
 
@@ -145,6 +151,7 @@ async def test_confirmed_proposal_is_executed_for_this_customer(setup):
     tools, gw, _, _ = setup
     await verified(tools)
     tools.register_proposal(REF)
+    tools.note_customer_turn()  # the customer answered
     out = await tools.confirm_action("PR-AAAA1111", True)
     assert out == {
         "status": "done",
@@ -161,12 +168,14 @@ async def test_shop_refusal_and_transport_failure(setup):
     await verified(tools)
     tools.register_proposal(REF)
     gw.fail_execute = ShopToolError("already_shipped", "too late")
+    tools.note_customer_turn()  # the customer answered
     assert await tools.confirm_action("PR-AAAA1111", True) == {
         "status": "failed",
         "reason": "already_shipped",
     }
     tools.register_proposal(REF)
     gw.fail_execute = ConnectionError("reset")
+    tools.note_customer_turn()  # the customer answered
     assert await tools.confirm_action("PR-AAAA1111", True) == {"status": "technical_problem"}
     assert "PR-AAAA1111" in tools.state.open_proposals  # outcome unknown: the customer can retry
 
@@ -197,6 +206,7 @@ async def test_end_to_end_with_the_real_mcp_servers(apps, tokens, tmp_path):
 
     phone = shop.conn.execute("SELECT phone FROM customers WHERE id = 'C003'").fetchone()[0]
     assert (await tools.verify_customer(phone))["first_name"] == "Salma"
+    tools.note_customer_turn()  # the customer answered
     assert (await tools.confirm_identity(True))["status"] == "verified"
 
     # what the brain's Orders specialist would do with a read-only token (Phase 3)
@@ -208,6 +218,7 @@ async def test_end_to_end_with_the_real_mcp_servers(apps, tokens, tmp_path):
         ProposalRef(proposal_id=proposal["proposal_id"], type="cancellation", order_id=order)
     )
 
+    tools.note_customer_turn()  # the customer answered
     out = await tools.confirm_action(proposal["proposal_id"], True)
     assert out["status"] == "done" and out["order_status"] == "cancelled"
     assert shop.conn.execute("SELECT status FROM orders WHERE id = ?", (order,)).fetchone()[0] == "cancelled"
@@ -342,6 +353,7 @@ async def test_ask_shop_to_confirmed_card_cancellation_starts_the_refund_workflo
         tools = CallTools(state, store, gateway, LIMITS, brain=brain, gate=GATE, refunds=refunds)
         phone = shop.conn.execute("SELECT phone FROM customers WHERE id = 'C002'").fetchone()[0]
         await tools.verify_customer(phone)
+        tools.note_customer_turn()  # the customer answered
         await tools.confirm_identity(True)
 
         [answer] = [
@@ -349,6 +361,44 @@ async def test_ask_shop_to_confirmed_card_cancellation_starts_the_refund_workflo
         ]
         assert answer["next_action"] == "confirm_action" and answer["proposal_id"] in state.open_proposals
 
+        tools.note_customer_turn()  # the customer answered
         done = await tools.confirm_action(answer["proposal_id"], True)
         assert done["status"] == "done" and done["refund"]["status"] == "pending_approval"
         assert await refunds.waiting(done["refund"]["refund_id"])
+
+
+# --- the customer's answer must come before a confirm (decision 0004) ---------------------------------
+
+
+def quick(setup):
+    tools, gw, _, tmp_path = setup
+    fast = dataclasses.replace(LIMITS, answer_wait_s=0.2)
+    return CallTools(tools.state, tools.store, gw, fast, Observer(EventBus(), tmp_path))
+
+
+async def test_identity_confirmed_before_the_caller_answered_changes_nothing(setup):
+    tools = quick(setup)
+    await tools.verify_customer("0612345678")
+    assert await tools.confirm_identity(True) == {"status": "wait_for_answer"}  # Sara answered for the caller
+    assert tools.state.identity.status == "awaiting_confirmation" and tools.state.identity.failures == 0
+    tools.note_customer_turn()
+    assert (await tools.confirm_identity(True))["status"] == "verified"
+
+
+async def test_a_spoken_yes_transcribed_after_the_tool_call_still_counts(setup):
+    tools = quick(setup)
+    await tools.verify_customer("0612345678")
+    confirm = asyncio.create_task(tools.confirm_identity(True))
+    await asyncio.sleep(0.05)
+    tools.note_customer_turn()  # the input transcription lands after Live's tool call (ADK, Gemini 3.x)
+    assert (await confirm)["status"] == "verified"
+
+
+async def test_an_action_confirmed_before_the_customer_answered_stays_open(setup):
+    tools = quick(setup)
+    await verified(tools)
+    tools.register_proposal(ProposalRef(proposal_id="PR-AAAA1111", type="cancellation", order_id="SE-100001"))
+    assert await tools.confirm_action("PR-AAAA1111", True) == {"status": "wait_for_answer"}
+    assert "PR-AAAA1111" in tools.state.open_proposals and setup[1].executed == []
+    tools.note_customer_turn()
+    assert (await tools.confirm_action("PR-AAAA1111", True))["status"] == "done"

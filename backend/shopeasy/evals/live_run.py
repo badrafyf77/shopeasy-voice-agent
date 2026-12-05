@@ -73,7 +73,7 @@ def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
 def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
     def table(group: str) -> list[str]:
         lines = [
-            f"| {group} | n | score | hard fails | answer start p50 / p95 (s) |",
+            f"| {group} | n | score | hard fails | reply latency p50 / p95 (s)¹ |",
             "|---|---|---|---|---|",
         ]
         for k, v in summary[group].items():
@@ -100,6 +100,8 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
         *table("language"),
         "",
         *table("intent"),
+        "",
+        "¹ answer start on ask_shop turns, first audio on the others.",
         "",
         "## Turns below 1.0",
         "",

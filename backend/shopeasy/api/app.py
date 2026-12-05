@@ -138,7 +138,7 @@ async def live(websocket: WebSocket) -> None:
     async def upstream() -> None:
         while True:
             payload = await websocket.receive_json()
-            if _forward_browser_payload(payload, live_request_queue):
+            if _forward_browser_payload(payload, live_request_queue, on_text=tools.note_customer_turn):
                 return
 
     tasks = [asyncio.create_task(upstream()), asyncio.create_task(call.run(live_request_queue))]
@@ -172,7 +172,7 @@ def _origin_allowed(origin: str | None) -> bool:
     return "*" in allowed or origin.rstrip("/") in allowed
 
 
-def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue) -> bool:
+def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue, on_text=None) -> bool:
     """Validate one browser message and forward it to ADK. Invalid messages are dropped. The starter UI's
     activity_start/end signals are dropped too: Live runs automatic VAD (manual signals would clash).
 
@@ -185,6 +185,8 @@ def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue)
         return False
     match msg:
         case TextMessage():
+            if on_text:  # typed text counts as the customer's answer (decision 0004)
+                on_text()
             live_request_queue.send_content(types.Content(role="user", parts=[types.Part(text=msg.text)]))
         case AudioMessage():  # also ImageMessage (subclass)
             live_request_queue.send_realtime(types.Blob(data=msg.bytes, mime_type=msg.mime_type))

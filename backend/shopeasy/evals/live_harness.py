@@ -29,7 +29,7 @@ from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.state import CallStore
 from shopeasy.evals.live_scenarios import Caller, LiveScenario, ShopFixture
 from shopeasy.live.agent import create_live_agent, live_run_config
-from shopeasy.live.call import LiveCall, cue
+from shopeasy.live.call import LiveCall
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.shop.seed_data import LAST_NAMES
 
@@ -81,12 +81,9 @@ async def _persist(state) -> None:
 
 
 def _in_flight(messages: list[dict]) -> int:
-    started = sum(
-        1 for m in messages if m["type"] == "function_call" and m["function_call"].get("name") == "ask_shop"
-    )
-    finished = sum(
-        1 for m in messages if m["type"] == "call_event" and m["kind"] == "tool_call" and m["data"]["tool"] == "ask_shop"
-    )  # fmt: skip
+    """Tool calls without a result yet (every tool reports one through the code layer's observer)."""
+    started = sum(1 for m in messages if m["type"] == "function_call")
+    finished = sum(1 for m in messages if m["type"] == "call_event" and m["kind"] == "tool_call")
     return started - finished
 
 
@@ -147,7 +144,7 @@ async def drive_call(
                 break
             start = len(messages)
             turns.append({"customer": words, "t0": now()})
-            cue(queue, words)
+            call.customer_text(queue, words)
             turns[-1]["complete"] = await settle(start)
         turns[-1]["messages"] = messages[start:]
     except Exception as e:  # noqa: BLE001 - a broken run is recorded, never crashes the whole eval

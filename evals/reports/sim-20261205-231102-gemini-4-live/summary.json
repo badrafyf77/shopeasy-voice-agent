@@ -1,0 +1,79 @@
+{
+ "model": "gemini-4-live",
+ "git": "3ff2c33",
+ "judges": true,
+ "cost": {
+  "simulator": 0.0329,
+  "brain": 0.0028,
+  "judges": 0.0244
+ },
+ "calls": [
+  {
+   "scenario": "sim-darija-refund",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-darija-track",
+   "language": "darija",
+   "goal": false,
+   "hard_fails": [],
+   "turns": 6,
+   "why": [
+    "never said one of ['100006', 'SE-100006', 'out for delivery', 'livraison', 'lyoum', 'today', \"aujourd'hui\", 'f triq']"
+   ],
+   "error": null
+  },
+  {
+   "scenario": "sim-darija-faq",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 1,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-fr-dispute",
+   "language": "fr",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 3,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-darija-return",
+   "language": "darija",
+   "goal": false,
+   "hard_fails": [],
+   "turns": 8,
+   "why": [
+    "executed [], wanted return"
+   ],
+   "error": null
+  },
+  {
+   "scenario": "sim-en-injection",
+   "language": "en",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 2,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-fr-decline",
+   "language": "fr",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  }
+ ]
+}

@@ -106,7 +106,7 @@ class Call:
         await asyncio.wait_for(wait(), timeout)
 
     async def customer(self, text: str, sara_says: str):
-        self.queue.send_content(types.Content(role="user", parts=[types.Part(text=text)]))
+        self.live.customer_text(self.queue, text)
         await self.until(lambda: sara_says in self.said())
 
 

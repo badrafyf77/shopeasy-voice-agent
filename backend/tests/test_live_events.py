@@ -105,3 +105,8 @@ class LiveEventParserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_thought_parts_are_never_forwarded(self):
+        event = {"content": {"role": "model", "parts": [{"text": "**Verifying identity** I will…", "thought": True},
+                                                        {"text": "Mrhba!"}]}}  # fmt: skip
+        self.assertEqual([m["text"] for m in event_to_browser_messages(event)], ["Mrhba!"])

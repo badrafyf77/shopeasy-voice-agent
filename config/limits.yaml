@@ -3,6 +3,8 @@ brain:
   specialist_react_turns: 4
   parallel_specialists: 3
   llm_calls_per_call: 40
+live:
+  answer_wait_s: 2         # a confirm before the customer answered waits this long for their words
 ask_shop:
   progress_update_s: 3    # "still working" update to Live after this
   timeout_s: 12           # then apology + handoff ticket

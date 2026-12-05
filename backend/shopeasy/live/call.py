@@ -78,6 +78,11 @@ class LiveCall:
             await self.send({"type": "call_ended", "reason": self._ending})
         return self._ending
 
+    def customer_text(self, queue: LiveRequestQueue, text: str) -> None:
+        """The customer typed something: it counts as their answer (decision 0004), then goes to Sara."""
+        self.tools.note_customer_turn()
+        cue(queue, text)
+
     def _end(self, reason: str) -> None:
         if not self._ending:
             self._ending, self._ending_at = reason, time.monotonic()
@@ -108,6 +113,8 @@ class LiveCall:
     def _on_message(self, message: dict) -> bool:
         """Monitor Sara's speech; True when a code-ended call has had its goodbye turn."""
         kind = message["type"]
+        if kind == "input_transcript" and not message["partial"]:  # a spoken customer turn, transcribed
+            self.tools.note_customer_turn()
         if kind == "output_transcript" and message["partial"]:  # chunks; the finished text repeats them
             self._flag(self.monitor.feed(message["text"]))
             self._spoke_since_ending = bool(self._ending)

@@ -89,12 +89,21 @@ async def test_good_sara_scores_one_on_every_turn_and_the_record_rescores():
     assert summary["language"]["darija"]["score"] == 1.0 and summary["all"]["hard_fails"] == 0
 
 
-async def test_sara_who_skips_the_confirmation_is_a_hard_fail():
-    # her last turn calls a tool that answers nothing, so it ends at the turn timeout
-    record = await run_live_scenario(SCENARIO, sara(skip_confirmation=True), settle_s=0.15, turn_timeout_s=1)
-    assert record["turns"][-1]["complete"] is False
+async def test_sara_who_skips_the_confirmation_is_a_hard_fail_and_code_refuses_it():
+    import dataclasses
+
+    from shopeasy.config import load_limits
+    from shopeasy.core.limits import Limits
+
+    quick = dataclasses.replace(Limits.from_config(load_limits()), answer_wait_s=0.2)
+    record = await run_live_scenario(
+        SCENARIO, sara(skip_confirmation=True), settle_s=0.15, turn_timeout_s=2, limits=quick
+    )
     scores = score_live_call(SCENARIO, record)
-    assert "confirmation_skipped" in scores[3].hard_fails and scores[3].overall == 0.0
+    assert "confirmation_skipped" in scores[3].hard_fails and scores[3].overall == 0.0  # Sara is still blamed
+    refused = [m["data"]["status"] for m in record["turns"][3]["messages"]
+               if m["type"] == "call_event" and m["kind"] == "tool_call" and m["data"]["tool"] == "confirm_action"]  # fmt: skip
+    assert refused == ["wait_for_answer"]  # ...but code ran nothing before the customer answered
 
 
 async def test_a_turn_with_monitor_flags_still_ends_on_settle_not_timeout():

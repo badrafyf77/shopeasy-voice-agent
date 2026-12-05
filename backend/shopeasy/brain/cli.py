@@ -120,6 +120,7 @@ async def open_call(
                 if phone is None:
                     raise SystemExit(f"No customer {customer}.")
                 await tools.verify_customer(phone[0])
+                tools.note_customer_turn()  # the --customer flag stands for the caller's "yes"
                 say(f"(verified as {(await tools.confirm_identity(True))['first_name']}, {customer})")
             yield tools
             await store.end(state.call_id, "resolved")
@@ -136,11 +137,13 @@ async def chat(
         while (text := (await ask("you> ")).strip()).lower() not in ("quit", "exit"):
             if not text:
                 continue
+            tools.note_customer_turn()
             async for update in tools.ask_shop(text, text, language):
                 say(f"shop> {update}")
                 proposal = update.get("proposal_id")
                 if update.get("next_action") == "confirm_action" and proposal:
                     yes = (await ask("confirm? [yes/no] ")).strip().lower() in YES
+                    tools.note_customer_turn()
                     say(f"shop> {await tools.confirm_action(proposal, yes)}")
         say(f"(brain LLM calls this call: {tools.state.counters.brain_llm_calls})")
 

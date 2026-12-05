@@ -62,14 +62,16 @@ def live_tools(call: CallTools) -> list:
     async def confirm_identity(confirmed: bool) -> dict:
         """Record whether the caller said yes to being the first_name you read back.
         Returns status: verified · not_confirmed (ask for the phone number again) · handoff (tell them
-        the callback) · no_pending_check."""
+        the callback) · no_pending_check · wait_for_answer (the caller has not answered yet: wait for
+        their answer, then call again)."""
         return await call.confirm_identity(confirmed)
 
     async def confirm_action(proposal_id: str, confirmed: bool) -> dict:
         """Run or drop an action the shop prepared, after you asked the customer a yes/no question about
         exactly that action. proposal_id: from ask_shop. confirmed: the customer's answer.
         Returns status: done (tell them the result) · not_confirmed_by_customer · unknown_proposal ·
-        identity_not_verified · failed (with reason) · technical_problem."""
+        identity_not_verified · failed (with reason) · technical_problem · wait_for_answer (the customer
+        has not answered yet: wait for their answer, then call again)."""
         return await call.confirm_action(proposal_id, confirmed)
 
     async def ask_shop(request_en: str, customer_words: str, language: Language):

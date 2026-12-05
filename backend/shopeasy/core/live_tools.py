@@ -53,6 +53,10 @@ class CallTools:
         self.brain, self.gate, self.refunds = brain, gate, refunds
         self._callback: str | None = None
         self._doing = "idle"
+        # customer turns seen (typed or transcribed): a confirm needs one after the question (decision 0004)
+        self._turns, self._turn_seen = 0, asyncio.Event()
+        self._named_at = 0
+        self._offered_at: dict[str, int] = {}
         self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
         self.last_flags: tuple = ()
 
@@ -65,6 +69,25 @@ class CallTools:
             "tool_call", {"tool": tool, "ms": round((time.perf_counter() - started) * 1000), **out}, security
         )
         return out
+
+    # --- the customer's answer comes before any confirm ------------------------------------------
+
+    def note_customer_turn(self) -> None:
+        """The customer said something (typed text, or a finished input transcription)."""
+        self._turns += 1
+        self._turn_seen.set()
+        self._turn_seen = asyncio.Event()
+
+    async def _answered_since(self, mark: int) -> bool:
+        """True once a customer turn came after `mark`. On audio, Live may call the tool before the
+        transcription of the "yes" arrives (ADK: tool_call can precede input_transcription), so wait a little."""
+        if self._turns > mark:
+            return True
+        try:
+            await asyncio.wait_for(self._turn_seen.wait(), self.limits.answer_wait_s)
+        except TimeoutError:
+            return False
+        return self._turns > mark
 
     # --- identity ---------------------------------------------------------------------------------
 
@@ -84,6 +107,8 @@ class CallTools:
             )
             if out["status"] == "handoff":
                 out |= await self._ticket("identity_failed")
+            if out["status"] == "confirm_name":
+                self._named_at = self._turns
             return self._done(
                 "verify_customer", started, out, security=out["status"] in ("not_found", "handoff")
             )
@@ -91,6 +116,11 @@ class CallTools:
     async def confirm_identity(self, confirmed: bool) -> dict:
         """The caller said whether the first name Sara read back is theirs."""
         started = time.perf_counter()
+        if self.state.identity.status == "awaiting_confirmation" and not await self._answered_since(
+            self._named_at
+        ):
+            # Sara confirmed before the caller answered: nothing changes, no failure counted
+            return self._done("confirm_identity", started, {"status": "wait_for_answer"}, security=True)
         self.state.identity, out = on_confirmation(
             self.state.identity, confirmed, self.limits.identity_failures_handoff
         )
@@ -107,6 +137,7 @@ class CallTools:
     def register_proposal(self, ref: ProposalRef) -> None:
         """Called by the ask_shop path with proposals seen in real MCP results (never from LLM text)."""
         self.state.open_proposals[ref.proposal_id] = ref
+        self._offered_at[ref.proposal_id] = self._turns
 
     async def confirm_action(self, proposal_id: str, confirmed: bool) -> dict:
         """The caller answered "shall I do it?" for a proposal from the shop."""
@@ -116,6 +147,9 @@ class CallTools:
         ref = self.state.open_proposals.get(proposal_id.strip().upper())
         if ref is None:  # Live tried to confirm something the shop never proposed in this call
             return self._done("confirm_action", started, {"status": "unknown_proposal"}, security=True)
+        if not await self._answered_since(self._offered_at.get(ref.proposal_id, -1)):
+            # Sara answered for the customer: the proposal stays open, nothing runs
+            return self._done("confirm_action", started, {"status": "wait_for_answer"}, security=True)
         del self.state.open_proposals[ref.proposal_id]
         if not confirmed:
             return self._done("confirm_action", started, {"status": "not_confirmed_by_customer"})

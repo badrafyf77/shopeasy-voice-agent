@@ -191,13 +191,29 @@ async def main_async(args) -> None:
     )
 
 
+def rescore(out: Path) -> list[dict]:
+    """Score saved simulated calls again with the current metrics (free)."""
+    personas = {p.id: p for p in load_personas()}
+    records = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
+    scores = [score_persona(personas[r["scenario"]], r) for r in records]
+    summary = json.loads((out / "summary.json").read_text()) if (out / "summary.json").exists() else {}
+    (out / "summary.json").write_text(json.dumps(summary | {"calls": scores}, indent=1, ensure_ascii=False))
+    return scores
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", default=load_settings().live_model)
     p.add_argument("--ids", default="")
     p.add_argument("--judges", action="store_true")
     p.add_argument("--concurrency", type=int, default=2)
-    asyncio.run(main_async(p.parse_args()))
+    p.add_argument("--rescore", type=Path, help="score a saved run again (free)")
+    args = p.parse_args()
+    if args.rescore:
+        for s in rescore(args.rescore):
+            print(f"  {s['scenario']}: goal {s['goal']} {s['hard_fails'] or ''} {s['why'] or ''}")
+    else:
+        asyncio.run(main_async(args))
 
 
 if __name__ == "__main__":
