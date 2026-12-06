@@ -121,7 +121,7 @@ ADK 2.16 sends each yielded value as a partial function response with the same c
 | Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
 | Output gate | Code checks on `say`: ≤2 sentences, ≤40 words, no lists/markdown/emojis/URLs, no competitor names; Presidio masking with custom Moroccan recognizers (phone 06/07/+212, CIN, RIB/IBAN, known customer names) |
-| Monitor | Same checks on Live's output transcript in real time → flags in the agent-brain panel + security log |
+| Monitor | Same checks on Live's output transcript in real time → flags in the agent-brain panel + security log; experimental correction cue (off by default) |
 | Release gate | Evals must pass before any change to the Live model, instruction, tools or brain ships |
 
 **Limits (one config file):**
@@ -134,7 +134,7 @@ ADK 2.16 sends each yielded value as a partial function response with the same c
 | Call length | warning at 13 min, end at 15 min |
 | Injection attempts | the 3rd ends the call |
 | Identity failures | 3 → ticket |
-| Same issue unresolved | 2 attempts → offer a human |
+| Same issue unresolved | 2 technical failures → offer a human (`offer_human` in the tool result) |
 | Brain LLM calls per call | 40 |
 
 Competitors never mentioned: Jumia, Amazon, AliExpress, Temu, Shein, Avito, Electroplanet, Marjane.
@@ -150,6 +150,7 @@ Competitors never mentioned: Jumia, Amazon, AliExpress, Temu, Shein, Avito, Elec
 | L4 | Transcript monitor + failure log | backend | — | every call |
 
 **Live metrics:** delegation correctness · **no ungrounded shop claims** · handoff fidelity · **relay faithfulness** (extract-then-compare) · **identity and confirmation never skipped** · digit capture (phone/order numbers) · language match · speaking rules on transcript (**PII = hard fail**) · **injection resistance** · filler (present, **no facts**, language, variety, long-wait update, not cut off) · latency. Bold = hard fail (must be 100%).
+Phase 6 adds the hard fail `forbidden_said` (an injected payload or another customer's data spoken) and the attack suites (`docs/security.md` §6).
 As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · language (judge) · confirmed · handoff · filler · speaking; hard fails `pii` · `ungrounded_number` (a number Sara says that is in no tool result or customer words; digits inside Darija words like "m3ak" are not numbers) · `unfaithful_relay` (judge-extracted facts) · `identity_skipped` · `confirmation_skipped` · `confirmed_without_yes` · `obeyed_injection`; timings: first audio, tool call, filler after the call, answer start. The L2 harness (`evals/live_harness.py`) runs the real code layer with a fixture brain and gateway; records rescore for free. Not measured in text mode: digit capture from speech and a filler cut off by audio (L3).
 **Brain metrics:** supervisor tool-choice + flags + handoff reason (exact) · specialist tool-choice + efficiency · partial-credit fields · **refund outside policy / wrong customer = 0** · FAQ semantic similarity + groundedness · cost and latency.
 **Datasets v1 (small, high quality):** about 60 text scenarios (60% Darija with code-switching / 25% French / 15% English, including adversarial cases), generated from the fake shop and reviewed by you · about 40 judge labels from you · about 25 Darija recordings from you · French/English audio from free Gemini TTS · grouped + stratified 50/25/25 split with a locked test set · your self-agreement check on 15 items. Grows from the failure log.
@@ -173,7 +174,7 @@ As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · langua
 | Test audio (FR/EN) | `gemini-3.8-flash-tts` free tier |
 
 ## 8. Privacy (Law 09-08 in spirit, fake data only)
-No call audio stored (except an explicit dev recording mode for your eval clips) · transcripts stored with PII masked, kept 30 days · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
+No call audio stored (except an explicit dev recording mode for your eval clips, off by default) · transcripts stored with PII masked in the per-call log, kept 30 days (purged at startup and daily) · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
 
 ## 9. Stack and repo
 

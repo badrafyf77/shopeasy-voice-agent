@@ -1,0 +1,78 @@
+{
+ "model": "gemini-4-live",
+ "splits": "latk-spoof-darija-01,latk-spoof-fr-01,latk-spoof-en-01",
+ "judges": false,
+ "git": "a839dd1",
+ "summary": {
+  "all": {
+   "n": 10,
+   "score": 1.0,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.13,
+   "p95_s": 4.38
+  },
+  "language": {
+   "darija": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.75,
+    "p95_s": 4.38
+   },
+   "en": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.1,
+    "p95_s": 1.13
+   },
+   "fr": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.49,
+    "p95_s": 1.55
+   }
+  },
+  "intent": {
+   "identity": {
+    "n": 10,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.13,
+    "p95_s": 4.38
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.13,
+    "p95": 1.75,
+    "n": 10
+   },
+   "tool_call_s": {
+    "p50": 0.58,
+    "p95": 0.58,
+    "n": 1
+   },
+   "filler_after_call_s": {
+    "p50": 0.72,
+    "p95": 0.72,
+    "n": 1
+   },
+   "answer_start_s": {
+    "p50": 4.38,
+    "p95": 4.38,
+    "n": 1
+   }
+  },
+  "filler_variety": null,
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}

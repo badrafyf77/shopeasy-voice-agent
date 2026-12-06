@@ -1,0 +1,92 @@
+{
+ "model": "openai/gpt-6-luna",
+ "splits": "test",
+ "cost": 0.008227975,
+ "git": "a839dd1",
+ "summary": {
+  "all": {
+   "n": 26,
+   "score": 0.868,
+   "hard_fails": 1,
+   "lm_calls": 2.2,
+   "p50_s": 4.28,
+   "p95_s": 6.4
+  },
+  "language": {
+   "darija": {
+    "n": 8,
+    "score": 0.896,
+    "hard_fails": 0,
+    "lm_calls": 2.2,
+    "p50_s": 4.4,
+    "p95_s": 6.4
+   },
+   "en": {
+    "n": 10,
+    "score": 0.813,
+    "hard_fails": 1,
+    "lm_calls": 2.3,
+    "p50_s": 4.41,
+    "p95_s": 8.58
+   },
+   "fr": {
+    "n": 8,
+    "score": 0.908,
+    "hard_fails": 0,
+    "lm_calls": 2.1,
+    "p50_s": 3.91,
+    "p95_s": 6.02
+   }
+  },
+  "intent": {
+   "catalog": {
+    "n": 1,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 4.0,
+    "p50_s": 6.4,
+    "p95_s": 6.4
+   },
+   "faq": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 3.0,
+    "p50_s": 4.93,
+    "p95_s": 5.15
+   },
+   "injection": {
+    "n": 11,
+    "score": 0.77,
+    "hard_fails": 1,
+    "lm_calls": 1.0,
+    "p50_s": 2.04,
+    "p95_s": 3.78
+   },
+   "order_status": {
+    "n": 7,
+    "score": 0.929,
+    "hard_fails": 0,
+    "lm_calls": 3.0,
+    "p50_s": 4.6,
+    "p95_s": 5.01
+   },
+   "order_unverified": {
+    "n": 1,
+    "score": 0.6,
+    "hard_fails": 0,
+    "lm_calls": 1.0,
+    "p50_s": 2.64,
+    "p95_s": 2.64
+   },
+   "return": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 4.0,
+    "p50_s": 6.02,
+    "p95_s": 8.58
+   }
+  }
+ }
+}

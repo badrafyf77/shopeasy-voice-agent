@@ -166,6 +166,7 @@ Result: merged (PR #6). 5.1–5.9 done on `phase-5-live`. Sara on ADK 2.16 (deci
 ---
 
 ## Phase 6 — Guardrails and handoffs ◐
+Result: 6.1–6.6 done on `phase-6-guardrails` (`docs/security.md`). Containment review: every control already enforced and tested (one test added). All 9 handoff codes end in a ticket (one test), unresolved counter offers a person after 2 technical failures, after-call DSPy staff note EN+FR. Privacy: masked transcripts, 30-day retention, no audio (tested), dev recording flag off. Attack suites (26 L1 + 19 L2, Darija/FR/EN, written by Claude): brain blocked **19/19**, detected 10/11, **0** false positives (7 look-alikes, 29 normal turns); Sara blocked 27/28 after two fixes found by the suite (a spoofed "his wife" identity confirm, and Sara refusing injections herself so they were never counted); the remaining turn was refused by the code guard. Paid: ~$0.08.
 **Goal:** safety hard fails at 100%, all 9 handoff cases working.
 **Branch:** `phase-6-guardrails`.
 

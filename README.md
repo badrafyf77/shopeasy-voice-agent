@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 5 (Gemini Live front desk)** done in review: Sara (`gemini-4-live`) works in typed calls through the backend; L2 baseline in `docs/evals/live-baseline.md`. The browser test UI is temporary until Phase 7.
+> Status: **Phase 6 (guardrails and handoffs)** done in review: containment review, all 9 handoff codes end to end with an after-call staff note, privacy (masked transcripts, 30-day retention, no audio), attack suites (`docs/security.md`). The browser test UI is temporary until Phase 7.
 
 ## Layout
 
@@ -141,6 +141,23 @@ uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>    #
 
 ```bash
 uv run python -m shopeasy.evals.simulator --model gemini-4-live --judges    # paid: simulator + real brain
+```
+
+## Attack suites (Phase 6)
+
+26 brain and 19 Sara attack scenarios in Darija, French and English, locked as test sets. Guardrails,
+handoffs and privacy: `docs/security.md`.
+
+```bash
+uv run python -m shopeasy.evals.run --dataset evals/datasets/brain_attacks.yaml --split test     # paid, ~$0.01
+```
+
+```bash
+uv run python -m shopeasy.evals.live_run --dataset evals/datasets/live_attacks.yaml --split test --judges   # ~$0.04
+```
+
+```bash
+uv run python -m shopeasy.evals.attacks --l1 evals/reports/<brain run> --l2 evals/reports/live-<run>   # free
 ```
 
 ## Paid runs

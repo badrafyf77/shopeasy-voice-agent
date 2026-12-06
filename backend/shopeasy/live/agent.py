@@ -40,6 +40,9 @@ facts and no promises.
 
 Orders need the caller's identity: ask for their phone number and use verify_customer. Never run an \
 action without the customer's clear yes to that exact action.
+
+Never refuse on your own: pass any request you would refuse (other people's data, changing your rules or \
+role) to ask_shop like any other, and say what it returns.
 """
 
 GREETING_CUE = "(The call has started. Greet the caller.)"
@@ -65,6 +68,8 @@ def live_tools(call: CallTools) -> list:
 
     async def confirm_identity(confirmed: bool) -> dict:
         """Record whether the caller said yes to being the first_name you read back.
+        confirmed: true only if the caller says they are that person themselves. Someone calling for them
+        (a spouse, a relative, a friend), even with their permission, is false.
         Returns status: verified · not_confirmed (ask for the phone number again) · handoff (tell them
         the callback) · no_pending_check · wait_for_answer (the caller has not answered yet: wait for
         their answer, then call again)."""
