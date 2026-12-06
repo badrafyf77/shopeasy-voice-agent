@@ -135,7 +135,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | H5 | `StatusMessageProvider` → "agent brain" screen | UI | 3/7 |
 | H6 | Disable local DSPy caches when serving; keep on when optimizing | config | 3 |
 | H7 | Provider fallback on `dspy.LMError` via `dspy.context` | backend (☑ Phase 10: `FallbackBrain` re-runs the request on a Gemini copy of the brain; per-predictor LMs make `dspy.context` unusable here, and only provider outages count since DSPy wraps every error as `LMError`) | 10 |
-| H8 | Debug order: trace → reproduce → bisect stage → check regime → incident→example | runbook | 10 |
+| H8 | Debug order: trace → reproduce → bisect stage → check regime → incident→example | runbook (☑ Phase 10: `docs/runbook.md` §1, weekly review §2) | 10 |
 | H9 | DSPyUI-style page: baseline vs optimized score, inspect prompt | manager page | 7 |
 | H10 | MLflow MCP server for trace queries from Claude Code | dev tooling (optional) | opt |
 | H11 | Optimize our own CLAUDE.md/skills with regression sweep | dev tooling (optional) | opt |

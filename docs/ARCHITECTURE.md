@@ -55,7 +55,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ ShopBrain.acall(request_en, customer_words, language, call_state)
                ▼
-┌──────────── BRAIN: LangGraph graph inside a dspy.Module ("ShopBrain"), OpenAI models ─────────┐
+┌──── BRAIN: LangGraph graph inside a dspy.Module ("ShopBrain"), OpenAI (Gemini copy on outage) ┐
 │ supervisor [DSPy, native tool calling, tool_choice=required] → tool calls: ask_orders ·       │
 │            ask_returns_refunds · ask_faq · ask_catalog · ask_customer · hand_off(reason:      │
 │            Literal of the 9 codes) · report_injection(evidence)   (decision 0002)             │
