@@ -248,7 +248,7 @@ def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer
 
     call = SimpleNamespace(state=SimpleNamespace(language="darija"))
     named = _for_sara(call, {"status": "confirm_name", "first_name": "Salma"})
-    assert "wait for their answer" in named["next"] and named["reply_in"].startswith("Moroccan Darija")
+    assert "wait for their answer" in named["next"] and named["caller_language"].startswith("Moroccan Darija")
     offer = _for_sara(
         call, {"status": "answered", "say": "Shall I cancel it?", "next_action": "confirm_action"}
     )
