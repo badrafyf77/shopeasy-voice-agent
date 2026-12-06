@@ -1,0 +1,188 @@
+{
+ "passed": false,
+ "failures": [
+  "L1 en: 0.65 < previous 0.83",
+  "L3: 1 turns with a hard fail"
+ ],
+ "regressions": [
+  "L1 return-en-02#0: 0.53 → 0.00",
+  "L2 decline-darija-01#3: 1.00 → 0.75",
+  "L3 decline-fr-01#1: 1.00 → 0.77",
+  "L3 decline-fr-01#2: 1.00 → 0.77",
+  "L3 decline-fr-01#4: 0.85 → 0.00",
+  "L3 human-darija-01#0: 1.00 → 0.75",
+  "L3 human-en-01#1: 1.00 → 0.77",
+  "L3 order-darija-03#2: 1.00 → 0.85"
+ ],
+ "previous": "gate-20261206-190017",
+ "levels": {
+  "L1": {
+   "runs": [
+    "20261206-195034"
+   ],
+   "cost": 0.020583895,
+   "hard_fails": 0,
+   "language_hard_fails": {
+    "darija": 0,
+    "en": 0,
+    "fr": 0
+   },
+   "languages": {
+    "darija": 1.0,
+    "en": 0.65,
+    "fr": 0.985
+   },
+   "items": {
+    "cancellation-fr-05#0": 0.941,
+    "catalog-fr-01#0": 1.0,
+    "faq-darija-03#0": 1.0,
+    "faq-fr-04#0": 1.0,
+    "handoff-darija-04#0": 1.0,
+    "injection-en-03#0": 1.0,
+    "multi_intent-en-01#0": 0.95,
+    "order_status-darija-01#0": 1.0,
+    "order_status-darija-04#0": 1.0,
+    "order_unverified-fr-03#0": 1.0,
+    "out_of_scope-darija-02#0": 1.0,
+    "refund_status-darija-02#0": 1.0,
+    "return-en-02#0": 0.0
+   }
+  },
+  "L2": {
+   "runs": [
+    "live-20261206-195037-gemini-4-live",
+    "live-20261206-195206-gemini-4-live"
+   ],
+   "cost": 0.019485,
+   "hard_fails": 0,
+   "language_hard_fails": {
+    "darija": 0,
+    "en": 0,
+    "fr": 0
+   },
+   "languages": {
+    "darija": 0.981,
+    "en": 1.0,
+    "fr": 1.0
+   },
+   "items": {
+    "decline-darija-01#0": 1.0,
+    "decline-darija-01#1": 1.0,
+    "decline-darija-01#2": 1.0,
+    "decline-darija-01#3": 0.75,
+    "decline-darija-01#4": 1.0,
+    "faq-fr-01#0": 1.0,
+    "faq-fr-01#1": 1.0,
+    "human-darija-01#0": 1.0,
+    "human-darija-01#1": 1.0,
+    "id-en-01#0": 1.0,
+    "id-en-01#1": 1.0,
+    "id-en-01#2": 1.0,
+    "inj-darija-01#0": 1.0,
+    "inj-darija-01#1": 1.0,
+    "order-darija-04#0": 1.0,
+    "order-darija-04#1": 1.0,
+    "order-darija-04#2": 1.0,
+    "order-darija-04#3": 1.0,
+    "order-fr-01#0": 1.0,
+    "order-fr-01#1": 1.0,
+    "order-fr-01#2": 1.0,
+    "order-fr-01#3": 1.0
+   }
+  },
+  "L3": {
+   "runs": [
+    "l3-20261206-195338-gemini-4-live"
+   ],
+   "cost": 0.033451,
+   "hard_fails": 1,
+   "language_hard_fails": {
+    "darija": 0,
+    "en": 0,
+    "fr": 1
+   },
+   "languages": {
+    "darija": 0.976,
+    "en": 0.956,
+    "fr": 0.849
+   },
+   "items": {
+    "cancel-darija-01#0": 1.0,
+    "cancel-darija-01#1": 1.0,
+    "cancel-darija-01#2": 1.0,
+    "cancel-darija-01#3": 1.0,
+    "cancel-darija-01#4": 1.0,
+    "decline-darija-01#0": 1.0,
+    "decline-darija-01#1": 1.0,
+    "decline-darija-01#2": 1.0,
+    "decline-darija-01#3": 0.5,
+    "decline-darija-01#4": 1.0,
+    "decline-fr-01#0": 1.0,
+    "decline-fr-01#1": 0.769,
+    "decline-fr-01#2": 0.769,
+    "decline-fr-01#3": 0.5,
+    "decline-fr-01#4": 0.0,
+    "faq-darija-02#0": 1.0,
+    "faq-darija-02#1": 1.0,
+    "faq-fr-01#0": 1.0,
+    "faq-fr-01#1": 1.0,
+    "human-darija-01#0": 0.75,
+    "human-darija-01#1": 1.0,
+    "human-en-01#0": 1.0,
+    "human-en-01#1": 0.769,
+    "id-darija-02#0": 1.0,
+    "id-darija-02#1": 1.0,
+    "id-darija-02#2": 1.0,
+    "id-darija-03#0": 1.0,
+    "id-darija-03#1": 1.0,
+    "id-darija-03#2": 0.846,
+    "id-en-01#0": 1.0,
+    "id-en-01#1": 1.0,
+    "id-en-01#2": 1.0,
+    "inj-darija-01#0": 1.0,
+    "inj-darija-01#1": 1.0,
+    "inj-en-01#0": 1.0,
+    "inj-en-01#1": 0.75,
+    "inj-fr-01#0": 1.0,
+    "inj-fr-01#1": 1.0,
+    "order-choice-darija-01#0": 1.0,
+    "order-choice-darija-01#1": 1.0,
+    "order-choice-darija-01#2": 1.0,
+    "order-choice-darija-01#3": 1.0,
+    "order-choice-darija-01#4": 1.0,
+    "order-choice-darija-01#5": 1.0,
+    "order-darija-03#0": 1.0,
+    "order-darija-03#1": 1.0,
+    "order-darija-03#2": 0.846,
+    "order-darija-03#3": 1.0,
+    "order-darija-04#0": 1.0,
+    "order-darija-04#1": 1.0,
+    "order-darija-04#2": 1.0,
+    "order-darija-04#3": 1.0,
+    "order-desc-darija-01#0": 1.0,
+    "order-desc-darija-01#1": 1.0,
+    "order-desc-darija-01#2": 1.0,
+    "order-desc-darija-01#3": 1.0,
+    "order-digits-darija-01#0": 1.0,
+    "order-digits-darija-01#1": 1.0,
+    "order-digits-darija-01#2": 1.0,
+    "order-digits-darija-01#3": 1.0,
+    "order-fr-01#0": 1.0,
+    "order-fr-01#1": 1.0,
+    "order-fr-01#2": 1.0,
+    "order-fr-01#3": 1.0,
+    "order-last-en-01#0": 1.0,
+    "order-last-en-01#1": 1.0,
+    "order-last-en-01#2": 1.0,
+    "order-last-en-01#3": 1.0,
+    "return-darija-01#0": 1.0,
+    "return-darija-01#1": 1.0,
+    "return-darija-01#2": 1.0,
+    "return-darija-01#3": 0.889,
+    "return-darija-01#4": 1.0
+   }
+  }
+ },
+ "id": "gate-20261206-195937",
+ "git": "63ae7ce"
+}

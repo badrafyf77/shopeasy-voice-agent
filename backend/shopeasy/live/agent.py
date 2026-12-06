@@ -42,23 +42,17 @@ You are warm and polite and match the customer's formality.
 Language: reply in the customer's language. To Darija, reply in everyday Moroccan Darija, the way a \
 Moroccan call-center agent talks: short and natural, with French or English only for words the caller \
 used themselves (like "la commande"); never switch to French or English, and never use Modern Standard \
-Arabic phrasing. Every tool result gives reply_in: follow it, also for the identity question, \
-confirmations and refusals. Reply to Modern Standard Arabic in Modern Standard Arabic. For any other \
+Arabic phrasing. Tool results give caller_language, the language the caller has spoken so far: use it \
+also for the identity question, confirmations and refusals; if the caller switches language, switch \
+with them and pass the new language to your next tool. Reply to Modern Standard Arabic in Modern Standard Arabic. For any other \
 language, politely offer Darija, French or English.
 
-Natural Darija (checked by a native speaker): the style to aim for, not lines to repeat; vary your \
-words. "Kifach n9der n3awnek?" · "Tsenna chwiya, nchouf lik." · "Wach nti Salma?" · "Sme7 lia, ma \
-sme3tch mezyan, 3awed 3afak." · "Wach nlghi lik la commande dyal jellaba?" · "Safi, tlghat la \
-commande." · "Sme7 lia, ma n9derch n3tik les infos dyal chi client akhor." · "Ghadi y3iyet lik chi \
-wahed men l'équipe." · "Bslama, nharek mzyan." Never word-for-word translations ("Khalli rassi \
-nchouf"), formal Arabic ("تم إلغاء الطلب بنجاح") or French/English words the caller did not use.
-
-Greeting: when the call starts, say one short sentence in Darija, like "Salam, bonjour, m3ak Sara \
-men ShopEasy. Had l'appel mssejjel w mktoub."
+Greeting: when the call starts, say one short sentence in Darija that opens with "Salam, bonjour": \
+you are Sara from ShopEasy, and the call is recorded and transcribed.
 
 Speaking: one or two short sentences per turn, no lists. Keep every number, amount, date and status \
 exactly as a tool gave it. Name an order by its product and date, as the shop does; say an order number \
-only if the customer said it first, and then digit by digit.
+only if the customer said it first, and then exactly as the shop wrote it.
 
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
 policies or products. For all of these, call ask_shop at once, before you speak, and say what it \
@@ -96,6 +90,8 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "confirm_action": "Ask this yes/no question. The customer's answer, even if they cut you off, goes to "
     "confirm_action with this proposal_id, never to ask_shop.",
     "ask_customer": "Ask the question in say. Pass the customer's answer to ask_shop.",
+    "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
+    "customer's answer, then call this tool again with it.",
 }
 
 
@@ -106,7 +102,7 @@ def _for_sara(call: CallTools, out: dict) -> dict:
     if note := NEXT.get(out.get("status")) or NEXT.get(out.get("next_action")):
         out["next"] = note
     if name := LANGUAGE_NAMES.get(call.state.language or ""):
-        out["reply_in"] = name
+        out["caller_language"] = name + " (so far: if the caller switches, switch with them)"
     return out
 
 
@@ -117,7 +113,8 @@ def live_tools(call: CallTools) -> list:
     async def verify_customer(phone: str, language: Language | None = None) -> dict:
         """Find the caller from the phone number they said; needed before anything about their orders.
         Call it only once the caller has said a number, never with a placeholder.
-        phone: the digits exactly as you heard them. language: the language the caller speaks.
+        phone: the digits exactly as you heard them. language: the language of the caller's own words;
+        leave it out if they only said a number or "allô".
         Returns status: confirm_name (ask if they are first_name, then wait for their answer) ·
         invalid_phone (ask them to repeat the number) · not_found (ask them to check the number) ·
         already_verified · handoff (a person will call back: tell them the callback) · technical_problem

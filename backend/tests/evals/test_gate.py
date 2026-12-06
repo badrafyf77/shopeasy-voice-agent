@@ -70,3 +70,9 @@ def test_repeated_runs_are_averaged_and_a_failing_first_gate_is_still_the_baseli
     (tmp_path / "gate-1").mkdir()
     (tmp_path / "gate-1" / "gate.json").write_text(json.dumps(failed))
     assert not failed["passed"] and latest_passed(tmp_path)["id"] == "gate-1"
+    (tmp_path / "gate-2").mkdir()  # a second failed attempt does not replace the baseline
+    (tmp_path / "gate-2" / "gate.json").write_text(json.dumps(failed | {"id": "gate-2"}))
+    assert latest_passed(tmp_path)["id"] == "gate-1"
+    (tmp_path / "gate-3").mkdir()  # a passed gate does
+    (tmp_path / "gate-3" / "gate.json").write_text(json.dumps(failed | {"id": "gate-3", "passed": True}))
+    assert latest_passed(tmp_path)["id"] == "gate-3"

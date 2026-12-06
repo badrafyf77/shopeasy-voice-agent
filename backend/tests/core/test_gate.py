@@ -103,3 +103,9 @@ def test_a_leaked_chat_template_is_flagged_but_normal_words_are_not():
     assert "template_leak" in {f.kind for f in GATE.style_flags("ok <start_of_turn>model")}
     fine = "Your assistant will call you back. The model SE-100 is in stock."
     assert "template_leak" not in {f.kind for f in GATE.style_flags(fine)}
+
+
+def test_an_order_number_without_its_dash_is_not_an_id_card():
+    for text in ("Votre commande SE100010 reste avec vous.", "La commande SE-100003 est confirmée."):
+        assert not [f for f in GATE.style_flags(text) + GATE.mask(text)[1] if f.kind.startswith("pii")], text
+    assert "pii:MA_CIN" in {f.kind for f in GATE.mask("Your CIN BE123456 is on file.")[1]}

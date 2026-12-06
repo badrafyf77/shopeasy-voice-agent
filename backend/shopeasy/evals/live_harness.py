@@ -255,7 +255,7 @@ async def run_live_scenario(
     model: str | BaseLlm,
     *,
     settle_s: float = 3.0,
-    turn_timeout_s: float = 40.0,
+    turn_timeout_s: float = 20.0,  # a turn Sara never answers; 40 s made L3 runs slow (plan 10.5)
     limits: Limits | None = None,
     log_dir: Path | None = None,
     audio_dir: Path | None = None,

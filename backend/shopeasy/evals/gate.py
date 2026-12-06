@@ -7,7 +7,8 @@ L0 pytest · L1 brain on the locked test (with judges) · L2 Sara on the locked 
 L3 the spoken clips.
 It passes when pytest passes, no run errored, no level has a hard fail, and every level × language score is at
 least the previous gate's (minus TOLERANCE). Every item or turn that scored lower than in the previous gate is
-listed for your review. The previous gate is the latest passed `gate-*` report (else the latest one).
+listed for your review. The previous version is the latest passed `gate-*` report, else the first gate (the
+baseline): a failed attempt never becomes the reference, or each run would be judged against the last noisy one.
 """
 
 from __future__ import annotations
@@ -128,11 +129,10 @@ def report(gate: dict, previous: dict | None) -> str:
 
 
 def latest_passed(reports: Path) -> dict | None:
-    """The version to compare with: the latest passed gate, else the latest gate (so a first failing gate is
-    still a baseline for the regression list)."""
+    """The version to compare with: the latest passed gate, else the first gate (the baseline)."""
     gates = [json.loads(p.read_text()) for p in sorted(reports.glob("gate-*/gate.json"))]
     passed = [g for g in gates if g["passed"]]
-    return (passed or gates or [None])[-1]
+    return passed[-1] if passed else (gates or [None])[0]
 
 
 def _run(level: str) -> Path:
