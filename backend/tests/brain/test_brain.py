@@ -293,6 +293,13 @@ def test_merge_keeps_one_proposal_and_asks_only_without_one():
     assert answer.say == f"A. {SAY['verify_first']} Which one?" and answer.next_action == "ask_customer"
 
 
+def test_a_specialist_question_without_a_proposal_asks_the_customer():
+    asks = [{"job": 0, "say": "Are the shoes unused, in their box?", "facts": []}]
+    assert merge(Plan([]), asks)[0].next_action == "ask_customer"  # not something to confirm
+    tells = [{"job": 0, "say": "Your order arrives on 3 December.", "facts": []}]
+    assert merge(Plan([]), tells)[0].next_action == "none"
+
+
 # --- the module ----------------------------------------------------------------------------------------
 
 

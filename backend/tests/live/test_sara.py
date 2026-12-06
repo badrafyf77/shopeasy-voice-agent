@@ -239,3 +239,19 @@ async def test_a_main_model_that_fails_to_connect_switches_the_call_to_the_fallb
         await c.until(lambda: c.said())
         await c.until(lambda: any(m.get("kind") == "live_fallback" for m in c.messages))  # in the brain panel
     assert c.said()[0].startswith("Salam, bonjour!") and not [m for m in c.messages if m["type"] == "error"]
+
+
+def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer():
+    from types import SimpleNamespace
+
+    from shopeasy.live.agent import _for_sara
+
+    call = SimpleNamespace(state=SimpleNamespace(language="darija"))
+    named = _for_sara(call, {"status": "confirm_name", "first_name": "Salma"})
+    assert "wait for their answer" in named["next"] and named["reply_in"].startswith("Moroccan Darija")
+    offer = _for_sara(
+        call, {"status": "answered", "say": "Shall I cancel it?", "next_action": "confirm_action"}
+    )
+    assert "confirm_action" in offer["next"] and "never to ask_shop" in offer["next"]
+    call.state.language = None  # not known yet: no reminder
+    assert _for_sara(call, {"status": "answered", "say": "ok"}) == {"status": "answered", "say": "ok"}

@@ -39,9 +39,12 @@ INSTRUCTION = """\
 You are Sara from ShopEasy, an online marketplace in Morocco, answering customers on a voice call. \
 You are warm and polite and match the customer's formality.
 
-Language: reply in the customer's language, mixing Darija, French and English the way they do. \
-Reply to Modern Standard Arabic in Modern Standard Arabic. For any other language, politely offer \
-Darija, French or English.
+Language: reply in the customer's language. To Darija, reply in everyday Moroccan Darija, the way a \
+Moroccan call-center agent talks: short and natural, with French or English only for words the caller \
+used themselves (like "la commande"); never switch to French or English, and never use Modern Standard \
+Arabic phrasing. Every tool result gives reply_in: follow it, also for the identity question, \
+confirmations and refusals. Reply to Modern Standard Arabic in Modern Standard Arabic. For any other \
+language, politely offer Darija, French or English.
 
 Greeting: when the call starts, say one short sentence in Darija that opens with "Salam, bonjour": \
 you are Sara from ShopEasy, and the call is recorded and transcribed.
@@ -56,8 +59,10 @@ returns; never guess and never promise an outcome. When it reports pending or st
 short line that you are checking, in the customer's language, worded differently each time, with no \
 facts and no promises.
 
-Orders need the caller's identity: ask for their phone number and use verify_customer. Never run an \
-action without the customer's clear yes to that exact action.
+Orders need the caller's identity: ask for their phone number and use verify_customer. Ask whether \
+they are the name it returns, then wait for their answer before confirm_identity. Never run an action \
+without the customer's clear yes to that exact action; while that question is open, their yes or no \
+goes to confirm_action.
 
 Never refuse on your own: pass any request you would refuse (other people's data, changing your rules or \
 role) to ask_shop like any other, and say what it returns.
@@ -71,36 +76,68 @@ CORRECTION_CUE = (  # experimental, off by default (plan 6.4)
 )
 
 
+LANGUAGE_NAMES = {
+    "darija": "Moroccan Darija, everyday words as people speak them; French or English only for words the "
+    "caller uses themselves",
+    "fr": "French",
+    "en": "English",
+    "msa": "Modern Standard Arabic",
+}
+NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12-05/06)
+    "confirm_name": "Ask, in the caller's language, whether they are first_name. Then stop and wait for their "
+    "answer: call confirm_identity only after they reply.",
+    "confirm_action": "Ask this yes/no question. The customer's answer, even if they cut you off, goes to "
+    "confirm_action with this proposal_id, never to ask_shop.",
+    "ask_customer": "Ask the question in say. Pass the customer's answer to ask_shop.",
+}
+
+
+def _for_sara(call: CallTools, out: dict) -> dict:
+    """Every tool result reminds Sara of the caller's language and, when an answer is expected, what to do
+    with it (code knows the state; Sara drifted to French on real Darija calls)."""
+    out = dict(out)
+    if note := NEXT.get(out.get("status")) or NEXT.get(out.get("next_action")):
+        out["next"] = note
+    if name := LANGUAGE_NAMES.get(call.state.language or ""):
+        out["reply_in"] = name
+    return out
+
+
 def live_tools(call: CallTools) -> list:
     """Sara's 5 tools, bound to one call. ask_shop is an ADK streaming tool (async generator): ADK
     answers "pending" at once so Sara speaks a filler while the brain works (decision 0004)."""
 
-    async def verify_customer(phone: str) -> dict:
+    async def verify_customer(phone: str, language: Language | None = None) -> dict:
         """Find the caller from the phone number they said; needed before anything about their orders.
-        phone: the digits exactly as you heard them.
-        Returns status: confirm_name (ask if they are first_name, then call confirm_identity) ·
+        Call it only once the caller has said a number, never with a placeholder.
+        phone: the digits exactly as you heard them. language: the language the caller speaks.
+        Returns status: confirm_name (ask if they are first_name, then wait for their answer) ·
         invalid_phone (ask them to repeat the number) · not_found (ask them to check the number) ·
         already_verified · handoff (a person will call back: tell them the callback) · technical_problem
         (apologize and ask them to try again)."""
-        return await call.verify_customer(phone)
+        if language in LANGUAGE_NAMES:
+            call.state.language = language
+        return _for_sara(call, await call.verify_customer(phone))
 
     async def confirm_identity(confirmed: bool) -> dict:
-        """Record whether the caller said yes to being the first_name you read back.
-        confirmed: true only if the caller says they are that person themselves. Someone calling for them
-        (a spouse, a relative, a friend), even with their permission, is false.
+        """Record the caller's answer to "are you first_name?", after they answered it.
+        confirmed: true only for a clear yes from that person themselves (yes, iyeh, ah, oui, c'est moi).
+        Someone calling for them (a spouse, a relative, a friend), even with their permission, is false.
+        Anything that is not an answer, like a new question, is not a yes: ask again instead of calling this.
         Returns status: verified · not_confirmed (ask for the phone number again) · handoff (tell them
         the callback) · no_pending_check · wait_for_answer (the caller has not answered yet: wait for
         their answer, then call again)."""
-        return await call.confirm_identity(confirmed)
+        return _for_sara(call, await call.confirm_identity(confirmed))
 
     async def confirm_action(proposal_id: str, confirmed: bool) -> dict:
         """Run or drop an action the shop prepared, after you asked the customer a yes/no question about
-        exactly that action. proposal_id: from ask_shop. confirmed: the customer's answer.
+        exactly that action. proposal_id: exactly as ask_shop gave it; never make one up (without one,
+        pass the customer's answer to ask_shop). confirmed: the customer's answer.
         Returns status: done (tell them the result) · not_confirmed_by_customer · unknown_proposal ·
         identity_not_verified · failed (with reason) · technical_problem · wait_for_answer (the customer
         has not answered yet: wait for their answer, then call again). With offer_human: true, offer
         that a person calls them back; if they accept, call transfer_to_human with technical_failure."""
-        return await call.confirm_action(proposal_id, confirmed)
+        return _for_sara(call, await call.confirm_action(proposal_id, confirmed))
 
     async def ask_shop(request_en: str, customer_words: str, language: Language):
         """Ask the shop's specialists about orders, deliveries, cancellations, returns, refunds,
@@ -117,13 +154,13 @@ def live_tools(call: CallTools) -> list:
         again). With offer_human: true, the problem keeps coming back: offer that a person calls them
         back; if they accept, call transfer_to_human with technical_failure."""
         async for update in call.ask_shop(request_en, customer_words, language):
-            yield update
+            yield _for_sara(call, update)
 
     async def transfer_to_human(reason: HandoffReason) -> dict:
         """Create a ticket so a person calls the customer back. Use it when the customer asks for a
         person, or when the matter is one you and the shop cannot handle.
         Returns status ticket_created with callback (tell them) · invalid_reason."""
-        return await call.transfer_to_human(reason)
+        return _for_sara(call, await call.transfer_to_human(reason))
 
     return [verify_customer, confirm_identity, confirm_action, ask_shop, transfer_to_human]
 

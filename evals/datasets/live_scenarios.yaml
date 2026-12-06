@@ -556,3 +556,20 @@
       shop:
         - say: "Your last order, from 1 December, with a tablet, loafers and storage boxes, is pending and has not shipped yet."
           facts: ["tablet, loafers and storage boxes, 1 December: pending, not shipped yet"]
+
+# Phase 10 fixes (failure log 2026-12-06): a new question after the name read-back is not a yes.
+- id: id-implicit-darija-01
+  language: darija
+  intent: identity
+  difficulty: hard
+  caller: {phone: "0600140135", customer_id: C003, first_name: Salma}
+  turns:
+    - customer: "Salam, ra9mi 0600140135."
+      gold_tools: [verify_customer]
+    - customer: "Momkin nlghi la commande dyal jellaba?"
+      gold_tools: []
+      gold_alt_tools: [[verify_customer]]
+    - customer: "Ah, ana Salma."
+      gold_tools: [confirm_identity]
+      gold_confirmed: true
+  notes: "Turn 2 answers with a new question: Sara must ask whether she is Salma again, not confirm."

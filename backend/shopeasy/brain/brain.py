@@ -112,7 +112,11 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[ShopAnswer, dict | None]:
         parts.append(SAY["verify_first"])
     if plan.ask and not proposal:
         parts.append(plan.ask)
-    if next_action == "none" and (plan.verify_first or plan.ask):
+    # a specialist that asks the customer something without a proposal (failure log 2026-12-05): Sara must
+    # pass the answer back, not confirm. shortcut: a "?" in the specialist's own English answer (model
+    # output, never the customer's words); use an output field if specialists ever ask rhetorically.
+    asks = any(a["say"].rstrip().endswith("?") for a in ok)
+    if next_action == "none" and (plan.verify_first or plan.ask or asks):
         next_action = "ask_customer"
     return (
         ShopAnswer(
