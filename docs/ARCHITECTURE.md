@@ -168,8 +168,8 @@ As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · langua
 
 | Role | Model |
 |---|---|
-| Live | `gemini-4-live`; fallback `gemini-3.8-live` (L2 evals, decision 0005) |
-| Supervisor, specialists, reviewer | `gpt-6-luna` (reviewer → `gpt-6.1-terra` only if luna fails the refund tests) |
+| Live | `gemini-4-live`; fallback `gemini-3.8-live` (L2 evals, decision 0005), used when the main model fails before the call starts (`LiveCall`, Phase 10) |
+| Supervisor, specialists, reviewer | `gpt-6-luna`, reasoning effort low (decision 0007; reviewer → `gpt-6.1-terra` only if luna fails the refund tests). Provider fallback (book H7, Phase 10): on an OpenAI outage (server, rate limit, timeout, transport, auth, billing errors after DSPy's retries) `FallbackBrain` runs the request again on a copy of the brain with `gemini/gemini-3.8-flash`; the brain panel shows a `fallback` step |
 | Judges, customer simulator, synthetic data | `gpt-6.1-terra` |
 | GEPA reflection | `gpt-6.2-sol` |
 | Embeddings | `text-embedding-3-small` (corpus embedded once, cached) |

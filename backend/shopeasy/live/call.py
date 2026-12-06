@@ -47,10 +47,12 @@ class LiveCall:
         tick_s: float = 1.0,
         goodbye_grace_s: float = 10.0,
         correct_hard_flags: bool = False,
+        fallback_runner: Runner | None = None,
     ):
         self.tools, self.runner, self.run_config, self.user_id = tools, runner, run_config, user_id
         self.send, self.monitor, self.timer = send, monitor, timer
         self.tick_s, self.grace_s = tick_s, goodbye_grace_s
+        self.fallback_runner = fallback_runner  # the fallback Live model (decision 0005), plan 10.1
         self._ending: str | None = None
         self._ending_at = 0.0
         self._spoke_since_ending = False
@@ -115,23 +117,39 @@ class LiveCall:
             self.tools._emit("limit", {"kind": "correction_cue"}, security=True)
 
     async def _downstream(self, queue: LiveRequestQueue) -> None:
-        try:
-            async with contextlib.aclosing(
-                self.runner.run_live(
-                    user_id=self.user_id,
-                    session_id=self.call_id,
-                    live_request_queue=queue,
-                    run_config=self.run_config,
-                )
-            ) as events:
-                async for event in events:
-                    for message in event_to_browser_messages(event):
-                        await self.send(message)
-                        if self._on_message(message):
-                            return
-        except Exception as exc:  # noqa: BLE001 - surface model/session failures to the browser
-            log.exception("Live session failed for %s", self.call_id)
-            await self.send({"type": "error", "message": f"Live session failed: {type(exc).__name__}"})
+        """Runs the Live session. If the main model fails before the call has started (no event yet: model
+        unavailable, quota), the call switches once to the fallback model; later failures go to the browser
+        (GoAway is handled by session resumption, decision 0004)."""
+        runners = [r for r in (self.runner, self.fallback_runner) if r is not None]
+        for i, runner in enumerate(runners):
+            started = False
+            try:
+                async with contextlib.aclosing(
+                    runner.run_live(
+                        user_id=self.user_id,
+                        session_id=self.call_id,
+                        live_request_queue=queue,
+                        run_config=self.run_config,
+                    )
+                ) as events:
+                    async for event in events:
+                        started = True
+                        for message in event_to_browser_messages(event):
+                            await self.send(message)
+                            if self._on_message(message):
+                                return
+                return
+            except Exception as exc:  # noqa: BLE001 - surface model/session failures to the browser
+                if not started and i + 1 < len(runners):
+                    log.warning("Live model failed before the call started for %s; using the fallback model",
+                                self.call_id, exc_info=True)  # fmt: skip
+                    self.tools._emit("live_fallback", {"error": type(exc).__name__})
+                    # shortcut: the greeting cue is still queued when the connection itself failed (the usual
+                    # case); a failure after connecting but before any event would lose it (no greeting)
+                    continue
+                log.exception("Live session failed for %s", self.call_id)
+                await self.send({"type": "error", "message": f"Live session failed: {type(exc).__name__}"})
+                return
 
     def _on_message(self, message: dict) -> bool:
         """Monitor Sara's speech; True when a code-ended call has had its goodbye turn."""

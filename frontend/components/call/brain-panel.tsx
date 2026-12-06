@@ -16,7 +16,7 @@ const STEP_LABEL: Record<string, string> = {
   refund_reviewer: "Refund reviewer",
 };
 
-const NOTE_KINDS = new Set(["handoff", "limit"]);
+const NOTE_KINDS = new Set(["handoff", "limit", "live_fallback"]);
 
 /** What the code layer and the brain are doing behind Sara: current step, tool calls, guardrail flags. */
 export function BrainPanel({ events, step, live }: { events: CallEvent[]; step: string | null; live: boolean }) {
@@ -93,5 +93,6 @@ function describe(e: CallEvent): string {
   const d = e.data;
   if (e.kind === "handoff") return `${String(d.reason).replaceAll("_", " ")} · ticket ${String(d.ticket_id)}`;
   if (e.kind === "injection") return `attempt ${String(d.attempts)}${d.end_call ? " · ending the call" : ""}`;
+  if (e.kind === "live_fallback") return "main voice model down · fallback model";
   return String(d.kind ?? "").replaceAll("_", " ");
 }

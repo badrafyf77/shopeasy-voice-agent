@@ -1,7 +1,7 @@
 # ShopEasy Voice Support Agent — implementation plan
 
 Design: `docs/ARCHITECTURE.md`. Book techniques: `docs/book/TECHNIQUES.md` (its Phase column matches the phases below).
-Status: ☐ todo · ◐ in progress · ☑ done.
+Status: ☐ todo · ◐ in progress · ☑ done · ⏸ deferred.
 
 ## How we work
 
@@ -25,9 +25,9 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | 5 ☑ | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
 | 6 ☑ | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
 | 7 ☑ | Frontend | Next.js `/call` + `/manager` | none | review UI |
-| 8 ◐ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
-| 9 | Optimization | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
-| 10 | v1 finish | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
+| 8 ☑ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
+| 9 ⏸ | Optimization (deferred) | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
+| 10 ◐ | v1 finish | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 
 \*Free only if your Gemini key is on the free tier. We check this together before the first Live run.
 
@@ -206,8 +206,8 @@ Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn
 
 ---
 
-## Phase 8 — Audio evals (L3), latency, release gate ◐
-Result: 8.1–8.6 done on `phase-8-audio-evals`, in review (`docs/evals/l3-audio.md`). 36 Darija clips recorded by you + 16 TTS clips (free tier); L3 harness streams them in real time through the call's audio path (barge-in, digit capture, language rate, latency stages). Orders found by description (decision 0006), brain reasoning effort low (decision 0007), VAD start sensitivity high, "still working" update at 5 s. Final L3: 0.96, 0 hard fails, Darija digits 0.93, barge-in 2/2; latency targets not met (orders answer p50 6.5 s with the real brain's time; gaps listed for Phase 9). Release gate built; the first gate **fails** on one identity_skipped turn (Phase 9 example) and is the baseline. Paid: ~$0.40 OpenAI, Gemini free tier.
+## Phase 8 — Audio evals (L3), latency, release gate ☑
+Result: merged (PR #9). 8.1–8.6 done on `phase-8-audio-evals` (`docs/evals/l3-audio.md`). 36 Darija clips recorded by you + 16 TTS clips (free tier); L3 harness streams them in real time through the call's audio path (barge-in, digit capture, language rate, latency stages). Orders found by description (decision 0006), brain reasoning effort low (decision 0007), VAD start sensitivity high, "still working" update at 5 s. Final L3: 0.96, 0 hard fails, Darija digits 0.93, barge-in 2/2; latency targets not met (orders answer p50 6.5 s with the real brain's time; gaps listed for Phase 9). Release gate built; the first gate **fails** on one identity_skipped turn (Phase 9 example) and is the baseline. Paid: ~$0.40 OpenAI, Gemini free tier.
 **Goal:** prove Sara works with real voices and meets the latency targets.
 **Branch:** `phase-8-audio-evals`.
 
@@ -232,7 +232,8 @@ Found in the first spoken demo call (2026-12-06), to cover here:
 
 ---
 
-## Phase 9 — Optimization
+## Phase 9 — Optimization ⏸
+**Deferred (your call, 2026-12-06):** you will research how to build the evaluation and optimization datasets first, then run GEPA. Phase 10 went ahead without it, so v1 ships the unoptimized programs. Open items waiting for this phase (all in `docs/failures/README.md`): language drift on real voice (L3 Darija 0.79–1.00), `identity_skipped` (the gate's one hard fail), barge-in on a yes/no question, implicit identity yes, the brain's 3–5 sequential calls (latency), misheard order numbers.
 **Goal:** measurable gains on the locked test without breaking the gate.
 **Branch:** `phase-9-optimization`.
 
@@ -254,13 +255,13 @@ From the first spoken demo call (2026-12-06): 9.6 must target **Darija mirroring
 
 ---
 
-## Phase 10 — v1 finish
+## Phase 10 — v1 finish ◐
 **Goal:** a robust, documented, tagged v1.
 **Branch:** `phase-10-v1`.
 
 | ID | Task | Done when |
 |---|---|---|
-| 10.1 | Provider fallback for the brain (on `dspy.LMError` → a Gemini text model via `dspy.context`) and Live fallback model switch | failover tested with a fake error |
+| 10.1 | Provider fallback for the brain (on `dspy.LMError` → a Gemini text model via `dspy.context`) and Live fallback model switch. Done: `FallbackBrain` (`gemini/gemini-3.8-flash`), `LiveCall` switches to `gemini-3.8-live` when the main model fails before the call starts; both tested with fake errors | failover tested with a fake error |
 | 10.2 | L4 loop: monitor flags → failure log → dataset additions; a short review routine | routine documented |
 | 10.3 | **You re-label 15 items** (~15 min) for self-agreement; judges re-validated | agreement reported |
 | 10.4 | Docs: README (run, tests, evals, paid-run policy), debug runbook (book ch10 order), decision records, architecture diagram | docs complete |
