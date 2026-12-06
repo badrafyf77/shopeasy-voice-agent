@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
 from shopeasy.api.manager import require_admin
 from shopeasy.config import settings
+from shopeasy.evals.l3 import CLIPS, load_clips
 
 MAX_BYTES = 10 * 1024 * 1024  # ~5 min of 16 kHz mono 16-bit audio
 ClipName = Annotated[str, Path(pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")]
@@ -23,6 +24,21 @@ def require_dev_recording() -> None:
 
 
 router = APIRouter(prefix="/api/dev", dependencies=[Depends(require_dev_recording), Depends(require_admin)])
+
+
+@router.get("/clips")
+async def clips() -> dict:
+    """The L3 clips you record (plan 8.1), with the words to say and whether the file is there yet."""
+    if not CLIPS.exists():  # the Docker image has no eval datasets: record with the local backend
+        return {"clips": []}
+    return {
+        "clips": [
+            c.model_dump(include={"name", "text", "noisy"})
+            | {"recorded": (settings.audio_dir / f"{c.name}.wav").exists()}
+            for c in load_clips()
+            if c.source == "recorded"
+        ]
+    }
 
 
 @router.put("/recordings/{name}")

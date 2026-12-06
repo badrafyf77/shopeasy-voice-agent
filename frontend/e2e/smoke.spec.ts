@@ -136,3 +136,21 @@ test("the manager logs in and approves a refund", async ({ page }) => {
   await page.getByRole("tab", { name: "Eval scores" }).click();
   await expect(page.getByText("0.868")).toBeVisible();
 });
+
+test("the recording page lists the L3 clips and a click fills the clip name", async ({ page }) => {
+  await page.route(`${API}/api/dev/clips`, (r) =>
+    r.fulfill({
+      json: {
+        clips: [
+          { name: "order-darija-04-t0", text: "Ra9mi 0603216312.", noisy: true, recorded: true },
+          { name: "order-darija-04-t1", text: "Ah, Nadia.", noisy: false, recorded: false },
+        ],
+      },
+    }),
+  );
+  await page.goto("/dev/recording");
+  await expect(page.getByText("L3 clips: 1 of 2 recorded")).toBeVisible();
+  await expect(page.getByText("background noise")).toBeVisible();
+  await page.getByRole("button", { name: /Ah, Nadia/ }).click();
+  await expect(page.getByLabel("Clip name")).toHaveValue("order-darija-04-t1");
+});

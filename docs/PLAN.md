@@ -24,8 +24,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | 4 ☑ | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
 | 5 ☑ | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
 | 6 ☑ | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
-| 7 ◐ | Frontend | Next.js `/call` + `/manager` | none | review UI |
-| 8 | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* | ~30 min |
+| 7 ☑ | Frontend | Next.js `/call` + `/manager` | none | review UI |
+| 8 ◐ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* | ~30 min |
 | 9 | Optimization | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
 | 10 | v1 finish | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 
@@ -184,7 +184,8 @@ Result: merged (PR #7). 6.1–6.6 done on `phase-6-guardrails` (`docs/security.m
 
 ---
 
-## Phase 7 — Next.js frontend ◐
+## Phase 7 — Next.js frontend ☑
+Result: merged (PR #8).
 **Goal:** a nice demo in the browser.
 **Branch:** `phase-7-frontend`.
 
@@ -205,13 +206,13 @@ Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn
 
 ---
 
-## Phase 8 — Audio evals (L3), latency, release gate
+## Phase 8 — Audio evals (L3), latency, release gate ◐
 **Goal:** prove Sara works with real voices and meets the latency targets.
 **Branch:** `phase-8-audio-evals`.
 
 | ID | Task | Done when |
 |---|---|---|
-| 8.1 | **You record ~25 Darija clips** with code-switching (including phone and order numbers, some with background noise) in dev recording mode (~30 min); manifest committed, audio gitignored | clips + manifest |
+| 8.1 | **You record ~25 Darija clips** with code-switching (including phone and order numbers, some with background noise) in dev recording mode (~30 min); manifest committed, audio gitignored. Manifest: `evals/datasets/l3_clips.yaml` (the L2 scenarios spoken, one clip per turn, so gold answers are reused); `/dev/recording` lists the clips | clips + manifest |
 | 8.2 | French/English clips via `gemini-3.8-flash-tts` free tier (ask) | clips generated |
 | 8.3 | **L3 harness**: streams clips into the real backend through Live; full scenarios with timings | L3 report |
 | 8.4 | Latency profiling per stage → tuning (VAD, filler, models, max turns, prompt length) against the targets | targets met or gaps listed |
