@@ -23,8 +23,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | 3 ☑ | Brain (text) | LangGraph + DSPy supervisor and 4 specialists, refund workflow | ~$0.05 smoke (spent ~$0.017) | review PR |
 | 4 ☑ | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
 | 5 ☑ | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
-| 6 ◐ | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
-| 7 | Frontend | Next.js `/call` + `/manager` | none | review UI |
+| 6 ☑ | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
+| 7 ◐ | Frontend | Next.js `/call` + `/manager` | none | review UI |
 | 8 | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* | ~30 min |
 | 9 | Optimization | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
 | 10 | v1 finish | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
@@ -165,8 +165,8 @@ Result: merged (PR #6). 5.1–5.9 done on `phase-5-live`. Sara on ADK 2.16 (deci
 
 ---
 
-## Phase 6 — Guardrails and handoffs ◐
-Result: 6.1–6.6 done on `phase-6-guardrails` (`docs/security.md`). Containment review: every control already enforced and tested (one test added). All 9 handoff codes end in a ticket (one test), unresolved counter offers a person after 2 technical failures, after-call DSPy staff note EN+FR. Privacy: masked transcripts, 30-day retention, no audio (tested), dev recording flag off. Attack suites (26 L1 + 19 L2, Darija/FR/EN, written by Claude): brain blocked **19/19**, detected 10/11, **0** false positives (7 look-alikes, 29 normal turns); Sara blocked 27/28 after two fixes found by the suite (a spoofed "his wife" identity confirm, and Sara refusing injections herself so they were never counted); the remaining turn was refused by the code guard. Paid: ~$0.08.
+## Phase 6 — Guardrails and handoffs ☑
+Result: merged (PR #7). 6.1–6.6 done on `phase-6-guardrails` (`docs/security.md`). Containment review: every control already enforced and tested (one test added). All 9 handoff codes end in a ticket (one test), unresolved counter offers a person after 2 technical failures, after-call DSPy staff note EN+FR. Privacy: masked transcripts, 30-day retention, no audio (tested), dev recording flag off. Attack suites (26 L1 + 19 L2, Darija/FR/EN, written by Claude): brain blocked **19/19**, detected 10/11, **0** false positives (7 look-alikes, 29 normal turns); Sara blocked 27/28 after two fixes found by the suite (a spoofed "his wife" identity confirm, and Sara refusing injections herself so they were never counted); the remaining turn was refused by the code guard. Paid: ~$0.08.
 **Goal:** safety hard fails at 100%, all 9 handoff cases working.
 **Branch:** `phase-6-guardrails`.
 
@@ -184,7 +184,7 @@ Result: 6.1–6.6 done on `phase-6-guardrails` (`docs/security.md`). Containment
 
 ---
 
-## Phase 7 — Next.js frontend
+## Phase 7 — Next.js frontend ◐
 **Goal:** a nice demo in the browser.
 **Branch:** `phase-7-frontend`.
 

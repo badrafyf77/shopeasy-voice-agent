@@ -679,6 +679,33 @@ class Shop:
             self._audit(caller, "set_ticket_summary", ticket_id, {})
         return {"ticket_id": ticket_id}
 
+    def list_tickets(self, caller: Caller, status: str = "open") -> list[dict]:
+        """System only: the manager's handoff tickets, newest first."""
+        self._system(caller)
+        rows = self.conn.execute(
+            "SELECT id, call_id, customer_id, reason_code, summary, status, created_at FROM tickets "
+            "WHERE status = ? ORDER BY created_at DESC, id DESC",
+            (status,),
+        ).fetchall()
+        return [{"ticket_id": r["id"], **{k: r[k] for k in r.keys() if k != "id"}} for r in rows]
+
+    def list_notifications(self, caller: Caller, customer_id: str) -> list[dict]:
+        """System only: a customer's inbox for the demo page, newest first."""
+        self._system(caller)
+        rows = self.conn.execute(
+            "SELECT id, title, body, created_at, read FROM notifications WHERE customer_id = ? "
+            "ORDER BY created_at DESC, id DESC",
+            (customer_id,),
+        ).fetchall()
+        return [{**dict(r), "read": bool(r["read"])} for r in rows]
+
+    def demo_customers(self, caller: Caller) -> list[dict]:
+        """System only: the demo customers and what each can demo (derived from the data, never stale)."""
+        from shopeasy.shop.seed import scenario_manifest  # seed imports the rules, not this module
+
+        self._system(caller)
+        return scenario_manifest(self.conn)
+
     def add_notification(self, caller: Caller, customer_id: str, title: str, body: str) -> dict:
         self._system(caller)
         if not self.conn.execute("SELECT 1 FROM customers WHERE id = ?", (customer_id,)).fetchone():

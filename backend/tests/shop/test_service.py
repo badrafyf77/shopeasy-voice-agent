@@ -267,3 +267,24 @@ def test_every_write_is_audited(shop):
         ("anonymous", "create_ticket"),
     ]
     assert json.loads(rows[1]["details"])["order_status"] == "cancelled"
+
+
+def test_demo_and_manager_reads_are_system_only(shop):
+    sys = caller(call="manager", scopes={"read", "system"})
+    for read in (shop.demo_customers, shop.list_tickets):
+        assert err(read, caller("C001")) == "forbidden"
+    assert err(shop.list_notifications, caller("C001"), "C001") == "forbidden"
+
+    demo = shop.demo_customers(sys)
+    assert demo[0]["customer_id"] == "C001" and demo[0]["orders"] and demo[0]["situations"]
+
+    shop.create_ticket(caller("C002"), "payment_dispute", "charged twice")
+    [t] = shop.list_tickets(sys)
+    assert (t["reason_code"], t["customer_id"], t["status"]) == ("payment_dispute", "C002", "open")
+    assert shop.list_tickets(sys, status="closed") == []
+
+    shop.add_notification(sys, "C001", "Refund approved", "Your refund was approved.")
+    shop.add_notification(sys, "C001", "Refund paid", "Paid to your card.")
+    inbox = shop.list_notifications(sys, "C001")
+    assert [n["title"] for n in inbox] == ["Refund paid", "Refund approved"]  # newest first
+    assert shop.list_notifications(sys, "C002") == []
