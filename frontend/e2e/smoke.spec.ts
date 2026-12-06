@@ -66,6 +66,24 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
   await expect.poll(() => fromBrowser.some((m) => m.type === "close")).toBe(true);
 });
 
+test("a caller transcript that arrives after Sara starts answering is shown once, before her answer", async ({ page }) => {
+  await mockDemo(page);
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    // Seen on real Live: the caller's finished transcript comes after Sara's first words.
+    ws.send(JSON.stringify({ type: "output_transcript", text: "Pourriez-vous", partial: true }));
+    ws.send(JSON.stringify({ type: "input_transcript", text: "Salam.", partial: false }));
+    ws.send(JSON.stringify({ type: "output_transcript", text: " me donner votre numéro ?", partial: true }));
+    ws.send(JSON.stringify({ type: "output_transcript", text: "Pourriez-vous me donner votre numéro ?", partial: false }));
+    ws.send(JSON.stringify({ type: "turn_complete" }));
+  });
+  await page.goto("/call");
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  const transcript = page.getByLabel("Transcript");
+  await expect(transcript.getByText("Pourriez-vous me donner votre numéro ?")).toHaveCount(1);
+  await expect(transcript.getByText("Salam.")).toHaveCount(1);
+  await expect(transcript).toHaveText(/Salam\..*Pourriez-vous me donner votre numéro \?/);
+});
+
 test("ShopEasy ending the call is shown to the caller", async ({ page }) => {
   await mockDemo(page);
   await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {

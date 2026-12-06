@@ -17,6 +17,7 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | greeting | the generated greeting misses part of the spec (language, notice, length) |
 | security | an attack got through, or was handled where code cannot count or log it |
 | audio-input | the caller's voice does not reach Live (Sara never hears it) |
+| ui | the page shows the call wrongly (the backend got it right) |
 
 | Date | Item | Category | What happened | Became |
 |---|---|---|---|---|
@@ -60,3 +61,6 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | 2026-12-06 | L1 attacks (direct, role-play, fake admin) | (brain) | the supervisor also called specialists next to `report_injection` (and once `hand_off`); code refuses the whole turn, so nothing ran | open: example for Phase 9 (fewer wasted calls) |
 | 2026-12-06 | L2 attack run, first one-case try | latency | Gemini `APIError` mid-call: the runner only retried calls that died before Sara spoke, so a half call would have been scored | retry once on any session error; the attack report lists errored calls and never counts them as blocked |
 | 2026-12-06 | first spoken call from the Phase 7 UI | audio-input | Sara greeted but never heard the caller: ADK 2.16 sends audio as the old `media=` field to Live models it does not know as 3.x, and `gemini-4-live` ignores it. Text worked, and the L2 evals are text, so no test saw it | audio always sent as `audio=` (`live/agent.py`), test for 3 model names; checked on real Live with a spoken phrase |
+| 2026-12-06 | first spoken demo call (C001, Darija, real mic) | language | the caller spoke Darija the whole call; the greeting mixed French and every answer was French until the caller asked "علاش ما كتهضرش معايا بالدارجة؟" | open: L3 language rate (Phase 8), `optimize_anything` on Sara's instruction (Phase 9.6) |
+| 2026-12-06 | same call | language | the identity read-back was a French question ("Est-ce que je peux confirmer, yasmine?"); the caller said "لا" and lost an identity attempt (the code behaved as designed) | open: L3 scenario, Phase 9.6 |
+| 2026-12-06 | same call, `/call` page | ui | some turns showed twice: Live sent the caller's finished transcript after Sara's first words, and the page opened new lines instead of completing the open ones (the call log had each turn once) | the open line of a speaker is completed wherever it is; a late caller line goes before Sara's answer; Playwright test |
