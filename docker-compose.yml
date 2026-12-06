@@ -12,7 +12,9 @@ services:
       SHOPEASY_WORKFLOW_DB: /data/refund_workflows.db
       SHOPEASY_LOG_DIR: /data/logs
       SHOPEASY_AUDIO_DIR: /data/audio
-    volumes: [backend-data:/data]  # refunds waiting for a manager survive restarts
+      SHOPEASY_REPORTS_DIR: /reports
+    # refunds waiting for a manager survive restarts; eval reports are read by the manager page
+    volumes: [backend-data:/data, ./evals/reports:/reports:ro]
     ports: ["127.0.0.1:8000:8000"]
     networks: [default, internal]
     depends_on:

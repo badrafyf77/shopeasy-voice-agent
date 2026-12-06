@@ -165,7 +165,7 @@ async def test_dspy_tools_from_our_mcp_server(apps, tokens):
         tools = {t.name: dspy.Tool.from_mcp_tool(c, t) for t in (await c.list_tools()).tools}
         assert set(tools) == {
             "list_my_orders", "get_order", "track_delivery", "get_return_policy",
-            "search_faq", "search_products", "get_product", "find_customer_by_phone",
+            "search_faq", "search_products", "get_product", "find_customer_by_phone", "demo_customers",
         }  # fmt: skip
         assert "max_price_dh" in tools["search_products"].args
         orders = json.loads(await tools["list_my_orders"].acall())
@@ -196,3 +196,19 @@ async def test_identity_lookup_and_call_records_are_system_only(apps, tokens):
         "resolved",
         "2026-12-01T10:05:00",
     )
+
+
+async def test_page_reads_go_through_mcp_with_a_system_token(apps, tokens):
+    from tests.mcp_harness import harness_gateway
+
+    customer = tokens.issue("call-1", "C001")
+    assert error(await ro(apps, customer, "demo_customers")) == "forbidden"
+    assert error(await rw(apps, customer, "list_tickets")) == "forbidden"
+    assert error(await rw(apps, customer, "list_notifications", customer_id="C001")) == "forbidden"
+
+    gateway = harness_gateway(apps, tokens)
+    assert (await gateway.demo_customers())[0]["customer_id"] == "C001"
+    await gateway.create_ticket("call-1", "C001", "asks_for_human", "wants a person")
+    assert [t["reason_code"] for t in await gateway.list_tickets()] == ["asks_for_human"]
+    await gateway.notify("RF-1", "C001", "Refund approved", "Your refund is on its way.")
+    assert (await gateway.inbox("C001"))[0]["title"] == "Refund approved"

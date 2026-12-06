@@ -136,6 +136,18 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
         return {"refunds": call(shop.list_refunds, status)}
 
     @mcp.tool()
+    async def list_tickets(status: str = "open") -> dict:
+        """System only: handoff tickets with this status, newest first (the manager page)."""
+        return {"tickets": call(shop.list_tickets, status)}
+
+    @mcp.tool()
+    async def list_notifications(
+        customer_id: Annotated[str, Field(description="Customer id, e.g. C001.")],
+    ) -> dict:
+        """System only: a customer's inbox, newest first (the demo page)."""
+        return {"notifications": call(shop.list_notifications, customer_id)}
+
+    @mcp.tool()
     async def decide_refund(refund_id: RefundId, approve: bool, decided_by: str) -> dict:
         """System only: record the manager's decision on a pending refund."""
         return call(shop.decide_refund, refund_id, approve, decided_by)

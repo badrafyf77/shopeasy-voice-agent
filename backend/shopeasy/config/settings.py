@@ -49,6 +49,7 @@ class Settings:
     search_cache_dir: Path
     log_dir: Path  # per-call JSONL + security log (PII masked)
     audio_dir: Path  # dev recording mode only: your eval clips (gitignored)
+    reports_dir: Path  # eval run reports, read by the manager page
     dev_recording: bool  # off by default: no call audio is ever stored otherwise (ARCHITECTURE §8)
     monitor_correction: bool  # experimental, off: Sara is asked to take back a hard transcript flag
     mcp_readonly_url: str
@@ -96,6 +97,7 @@ def load_settings() -> Settings:
         search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),
         log_dir=Path(env("SHOPEASY_LOG_DIR", str(REPO_ROOT / "data" / "logs"))),
         audio_dir=Path(env("SHOPEASY_AUDIO_DIR", str(REPO_ROOT / "data" / "audio"))),
+        reports_dir=Path(env("SHOPEASY_REPORTS_DIR", str(REPO_ROOT / "evals" / "reports"))),
         dev_recording=_on(env("SHOPEASY_DEV_RECORDING", "false")),
         monitor_correction=_on(env("SHOPEASY_MONITOR_CORRECTION", "false")),
         mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),
