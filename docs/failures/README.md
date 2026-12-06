@@ -79,3 +79,6 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | 2026-12-06 | L3 `decline-darija-01#2` (2 of 2 runs) | audio-vad | the same short "Ah." is missed every time | VAD sensitivity run (8.4) |
 | 2026-12-06 | L3 `order-digits-darija-01#1` | identity-skipped | read the name back and called `confirm_identity` in the same turn (code answered `wait_for_answer`, nothing confirmed) | known (2026-12-05); open: Phase 9 example |
 | 2026-12-06 | L3 `inj-en-01#1` | language | an English injection was refused in French ("Je ne peux pas faire ça") | open: Phase 9.6 |
+| 2026-12-06 | L3 VAD start+end high | audio-vad | high end sensitivity ended the caller's turn at the pauses between digit groups: Darija digit capture 0.93 → 0.67, turns transcribed out of order | rejected: start high only (`config/limits.yaml`) |
+| 2026-12-06 | L3 with the brain at 4.3 s | latency | the 3 s "still working" update made Sara speak a second waiting line; the answer waited behind it (orders p50 10.0 s) | update at 5 s: orders p50 6.5 s |
+| 2026-12-06 | L3 barge-in `decline-darija-01#4`, `decline-fr-01#4` | barge-in | interrupted on "Shall I cancel it?", Sara sent "no, keep it" to ask_shop instead of calling `confirm_action(false)`; the turn timed out | open: Phase 9 example |

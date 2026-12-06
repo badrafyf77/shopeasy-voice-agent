@@ -20,4 +20,4 @@ The two default runs differ by 0.03 at the same code: that is the run-to-run noi
 ## Decision
 `SHOPEASY_BRAIN_REASONING=low` (the default in settings and `.env.example`; empty = the model's default).
 Phase 9 optimizes the brain with this setting. The remaining gap to the 3.5 s target is the number of sequential
-calls; see `docs/evals/latency.md`.
+calls; see `docs/evals/l3-audio.md`.
