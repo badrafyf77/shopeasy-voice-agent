@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 10 (v1 finish)** in progress: provider fallback (brain → Gemini, Live → fallback model), weekly call review, your 15 labels, runbook. Phase 9 (optimization) is deferred until the datasets are researched; v1 ships the unoptimized programs. Phase 8 (audio evals, latency, release gate) is merged.
+> Status: **v1.0** (Phase 10): the release gate passes against the Phase 8 baseline with zero hard fails. Provider fallbacks, weekly call review, runbook, fixes from the failure log. Phase 9 (GEPA optimization and better datasets) is planned for the next version.
 
 ## Layout
 
@@ -211,4 +211,4 @@ uv run python -m shopeasy.evals.attacks --l1 evals/reports/<brain run> --l2 eval
 
 Anything that spends API credits (Gemini Live, OpenAI, optimizers, LLM judges, embeddings) needs approval first. Each one comes with a cost estimate (see `docs/PLAN.md`).
 
-Costs so far: Phase 1 ~$0.001, Phase 3 ~$0.017, Phase 4 ~$0.79, Phase 5 ~$0.37, Phase 6 ~$0.08, Phase 8 ~$0.40 (about $1.66 in all) (OpenAI; Gemini Live and TTS on the free tier, which allows 10 TTS requests a day per model). Free by default: unit tests on fake models, rescoring saved runs (`--rescore`), the review sheet, the labeling tool.
+Costs so far: Phase 1 ~$0.001, Phase 3 ~$0.017, Phase 4 ~$0.79, Phase 5 ~$0.37, Phase 6 ~$0.08, Phase 8 ~$0.40, Phase 10 ~$0.55 (about $2.21 in all) (OpenAI; Gemini Live and TTS on the free tier, which allows 10 TTS requests a day per model). Free by default: unit tests on fake models, rescoring saved runs (`--rescore`), the review sheet, the labeling tool.

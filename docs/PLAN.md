@@ -27,7 +27,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ⏸ deferred.
 | 7 ☑ | Frontend | Next.js `/call` + `/manager` | none | review UI |
 | 8 ☑ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
 | 9 ⏸ | Optimization (deferred) | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
-| 10 ◐ | v1 finish (untagged: gate fails) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
+| 10 ☑ | v1 finish (`v1.0` tagged) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 
 \*Free only if your Gemini key is on the free tier. We check this together before the first Live run.
 
@@ -255,7 +255,7 @@ From the first spoken demo call (2026-12-06): 9.6 must target **Darija mirroring
 
 ---
 
-## Phase 10 — v1 finish ◐
+## Phase 10 — v1 finish ☑
 **Goal:** a robust, documented, tagged v1.
 **Branch:** `phase-10-v1`.
 
@@ -270,6 +270,8 @@ From the first spoken demo call (2026-12-06): 9.6 must target **Darija mirroring
 10.5 result (2026-12-06): gate `gate-20261206-174415` **failed** ($0.078): one L2 `identity_skipped` turn (`order-fr-01#1`, Sara confirmed before the caller answered; the code guard blocked it, the same scenario as the previous gate's L3 hard fail) and L2 French 0.86 < 0.98 from that scenario. No hard fail in L1 or L3. Your rule: tag only on a pass, so **no `v1.0` tag yet**; it waits for Phase 9 (the identity read-back is its first example).
 
 Phase 10 fixes (2026-12-06, list confirmed by you): Sara waits after the name read-back, a new question is not a yes, a yes/no answer goes to `confirm_action`, `wait_for_answer` is never announced as done, the caller's language is repeated in every tool result, natural Darija phrases checked by you; brain: misheard order numbers, specialist questions, `report_injection` alone, reviewer and FAQ wording. Three check rounds (~$0.27): L2 0.98 with every language right, L3 Darija replies 100% (was 79%), the identity hard fail gone. Gate `gate-20261206-190017` **failed** again ($0.078): one L3 `unfaithful_relay` (Live heard "SE-10003", Sara read out a different number), L3 French 0.87 < 0.94. Not tagged. Open: Live's input transcript sometimes holds Sara's own words or the previous turn (the "Ah." turn was "heard" as "Sme7 lia, wach nti Salma?"), and Darija digit capture fell from 0.8–1.0 to ~0.7 after the fixes.
+
+Then (your calls, 2026-12-06): the two French TTS clips were wrong (the voice read "SE-100003" as "SE-10003"; regenerated with spelled-out numbers, checked by you), the example phrases and the digit-by-digit rule were removed, Live runs got faster (3 calls at once, 20 s wait), and the national-ID check stopped flagging order numbers. The gate then had **zero hard fails** but compared each run with the last failed attempt; you chose to fix the rule (compare with the last passed gate, else the first gate, Phase 8). Gate `gate-20261206-202623` **PASSED** against the Phase 8 baseline (L2 Darija 0.87 → 1.00, L3 French 0.79 → 0.96, L1 English 0.72 → 0.83, L3 Darija 0.94 → 0.91 within tolerance; 8 L3 turn regressions listed for review, mostly speech recognition). **Tagged `v1.0`.** Phase 10 paid: ~$0.55 OpenAI (checks and gates), Gemini free tier.
 | 10.6 | PR "Phase 10" | merged |
 
 **Exit:** v1 tagged. **Book:** ch10 (H7, H8).
