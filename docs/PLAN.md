@@ -201,6 +201,8 @@ Result: merged (PR #7). 6.1–6.6 done on `phase-6-guardrails` (`docs/security.m
 
 **Exit:** full browser demo through compose. **Book:** ch10 (H5, H9).
 
+Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn (teal/saffron, dark toggle), standalone Docker image replacing `static-ui`. Page data goes through MCP with a system token (demo customers, inbox, tickets); eval scores are read from `evals/reports`. H5: the brain's `brain_step` events drive the agent-brain panel. H9: the manager's eval tab lists baseline runs; the baseline-vs-optimized comparison waits for Phase 9's programs. Checked: backend tests, Playwright smoke tests (mocked backend, fake mic), and the real REST stack run locally (approve → paid → customer inbox). Not checked: a real voice call from the new UI, and `docker compose up` (Docker was not running).
+
 ---
 
 ## Phase 8 — Audio evals (L3), latency, release gate

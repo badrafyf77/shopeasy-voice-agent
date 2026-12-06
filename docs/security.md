@@ -33,6 +33,8 @@ Accepted risks (v1, fake data, local only):
 - `verify_customer` reads back a first name, so a caller who tries numbers learns first names (3 tries per call,
   unlimited calls). A second factor is decision 0003's "later".
 - A bare Moroccan RIB is checked for format only (`shortcut:` comment in `rules.py`).
+- `/api/demo/customers` and a customer's inbox have no login: they show the fake demo data to the call page
+  (`shortcut:` comment in `api/demo.py`). Turn them off or put them behind a login before real customers.
 - MLflow traces keep the brain's raw prompts (customer words, tool results) and are not purged by the
   retention job. Dev only; a real deployment needs trace masking or a trace retention policy.
 
@@ -46,7 +48,7 @@ Accepted risks (v1, fake data, local only):
   `evals/scenarios.py`; `test_cli.py::test_poison_is_planted_in_the_scratch_copy_only`).
 - **No regex or keyword rules on user text** (book G1 not used): understanding is always an LLM's job.
 - Review (book G9): every trigger goes to `data/logs/security.jsonl` (PII-masked) and
-  `GET /api/manager/security-events` (admin token); the manager page shows it in Phase 7.
+  `GET /api/manager/security-events` (admin token), shown on the `/manager` page.
 
 ## 3. Handoffs (plan 6.3)
 
@@ -88,7 +90,7 @@ turn and two per call. Audio cannot be un-said, so this only limits the damage; 
   (`config/limits.yaml` `privacy.retention_days`; `test_observability.py::test_retention_…`).
 - **Dev recording mode** (`SHOPEASY_DEV_RECORDING`, off): when on, `PUT /api/dev/recordings/{name}` saves a
   WAV clip to `data/audio/` (gitignored). Admin token, safe names, WAV header and a 10 MB cap. When off, the
-  endpoint does not exist (404). The page comes in Phase 7.6.
+  endpoint does not exist (404). Page: `/dev/recording`.
 
 ## 6. Attack suites (plan 6.5)
 

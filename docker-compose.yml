@@ -67,14 +67,12 @@ services:
       timeout: 3s
       retries: 10
 
-  # Temporary static test UI (replaced by the Next.js frontend in Phase 7).
-  static-ui:
-    image: shopeasy-backend:dev  # same image as backend, built once
-    pull_policy: never
-    command: ["uvicorn", "shopeasy.api.static_ui:app", "--host", "0.0.0.0", "--port", "8080"]
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+  # The Next.js pages: /call, /manager, /dev/recording. The browser calls the backend on 127.0.0.1:8000.
+  frontend:
+    build: { context: ./frontend, dockerfile: ../docker/frontend.Dockerfile }
+    image: shopeasy-frontend:dev
     ports: ["127.0.0.1:8080:8080"]
+    depends_on: [backend]
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.18.0

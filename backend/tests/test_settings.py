@@ -8,7 +8,6 @@ def test_defaults_bind_to_loopback_and_load_limits():
         s = load_settings()
 
     assert (s.backend_host, s.backend_port) == ("127.0.0.1", 8000)
-    assert s.live_ws_url == "ws://127.0.0.1:8000/live"
     assert s.brain_model == "openai/gpt-6-luna"
     assert s.limits["brain"]["specialist_react_turns"] == 4
 
@@ -23,8 +22,7 @@ def test_env_overrides_win():
     with patch.dict("os.environ", env, clear=True):
         s = load_settings()
 
-    assert s.backend_host == "0.0.0.0"
-    assert s.live_ws_url == "ws://127.0.0.1:9000/live"
+    assert (s.backend_host, s.backend_port) == ("0.0.0.0", 9000)
     assert s.allowed_origins == ("http://a.test", "http://b.test")
     assert s.openai_api_key == "sk-test-not-real"
 

@@ -40,9 +40,6 @@ class Settings:
     mlflow_tracking_uri: str
     backend_host: str
     backend_port: int
-    frontend_host: str
-    frontend_port: int
-    live_ws_url: str
     allowed_origins: tuple[str, ...]
     db_path: Path
     workflow_db_path: Path  # LangGraph checkpoints of the durable refund workflow (backend only)
@@ -88,9 +85,6 @@ def load_settings() -> Settings:
         mlflow_tracking_uri=env("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"),
         backend_host=backend_host,
         backend_port=backend_port,
-        frontend_host=env("SHOPEASY_FRONTEND_HOST", "127.0.0.1"),
-        frontend_port=int(env("SHOPEASY_FRONTEND_PORT", "8080")),
-        live_ws_url=env("SHOPEASY_LIVE_WS_URL", f"ws://127.0.0.1:{backend_port}/live"),
         allowed_origins=_csv(env("SHOPEASY_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080")),
         db_path=Path(env("SHOPEASY_DB_PATH", str(REPO_ROOT / "data" / "shop.db"))),
         workflow_db_path=Path(env("SHOPEASY_WORKFLOW_DB", str(REPO_ROOT / "data" / "refund_workflows.db"))),
