@@ -13,11 +13,12 @@ import wave
 from pathlib import Path
 
 import numpy as np
+import yaml
 from google import genai
 from google.genai import types
 
 from shopeasy.config import load_settings
-from shopeasy.evals.l3 import load_clips
+from shopeasy.evals.l3 import CLIPS, load_clips
 
 VOICES = ("Puck", "Leda", "Charon", "Aoede")  # callers' voices (Sara speaks with Kore), one per scenario
 
@@ -65,12 +66,15 @@ def generate(client, model: str, audio_dir: Path, force: bool = False, pause_s: 
     audio_dir.mkdir(parents=True, exist_ok=True)
     clips = [c for c in load_clips() if c.source == "tts"]
     voice = {s: VOICES[i % len(VOICES)] for i, s in enumerate(dict.fromkeys(c.scenario for c in clips))}
+    spoken = yaml.safe_load(CLIPS.read_text()).get("tts_text") or {}  # numbers spelled out for the voice
     made = []
     for c in clips:
         path = audio_dir / f"{c.name}.wav"
         if path.exists() and not force:
             continue
-        pcm = _speak_patiently(client, model, c.text, voice[c.scenario])  # before the file: no empty clips
+        pcm = _speak_patiently(
+            client, model, spoken.get(c.name, c.text), voice[c.scenario]
+        )  # before the file: no empty clips
         with wave.open(str(path), "wb") as w:
             w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
             w.writeframes(pcm)

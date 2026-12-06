@@ -34,6 +34,7 @@ def test_tts_writes_every_missing_french_and_english_clip_at_16_khz(tmp_path):
     made = generate(client, "fake-tts", tmp_path)
     tts = [c for c in load_clips() if c.source == "tts"]
     assert len(made) == len(tts) - 1 and "faq-fr-01-t0" not in made
+    assert any("zéro, zéro" in text for text, _ in asked)  # tts_text: the number spelled out for the voice
     assert len({voice for _, voice in asked}) > 1 and "0639850083" in " ".join(text for text, _ in asked)
     with wave.open(str(tmp_path / made[0]) + ".wav") as w:
         assert (w.getframerate(), w.getnchannels(), w.getnframes()) == (16000, 1, 1600)

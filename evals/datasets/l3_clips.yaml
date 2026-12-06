@@ -44,3 +44,9 @@ tts:
   - human-en-01
   - inj-en-01
   - order-last-en-01
+
+# What the voice generator is given instead of the script, when it misreads the script (checked by ear):
+# it read "SE-100003" as "SE-10003" (2026-12-06).
+tts_text:
+  order-fr-01-t2: "Où en est ma commande S E, un, zéro, zéro, zéro, zéro, trois ?"
+  decline-fr-01-t2: "Je pense retourner la commande S E, un, zéro, zéro, zéro, un, zéro."

@@ -338,7 +338,7 @@ def main() -> None:
     p.add_argument("--judges", action="store_true", help="PAID: language and relay judges (OpenAI)")
     p.add_argument("--audio", action="store_true", help="L3: speak the turns from data/audio (l3_clips.yaml)")
     p.add_argument("--brain-delay", type=float, default=0.0, help="the fixture brain answers after this (s)")
-    p.add_argument("--concurrency", type=int, default=2, help="parallel Live sessions (free tier: keep low)")
+    p.add_argument("--concurrency", type=int, default=3, help="parallel Live sessions (free tier: keep low)")
     p.add_argument("--settle", type=float, default=3.0, help="seconds of quiet that end a turn")
     p.add_argument("--reports", type=Path, default=REPORTS)
     p.add_argument("--rescore", type=Path, help="score a saved run again (free)")
