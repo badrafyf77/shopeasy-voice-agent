@@ -73,3 +73,12 @@ ones (digits 0.93 → 0.67, orders answer 10.0 → 6.5 s) are not.
   of declining the action (turn timed out). Open: Phase 9 example.
 - **Identity read-back and confirm in one turn** (1 run): the code guard answered `wait_for_answer`; nothing was
   confirmed. Known pattern, Phase 9 example.
+
+## First release gate (8.6): `evals/reports/gate-20261206-153524`
+L0 pytest ✓ · L1 brain locked test: Darija 0.99, French 0.98, English 0.72 (3 items) · L2 Sara locked test
+(two runs averaged): Darija 0.87, French 0.98, English 0.89 · L3: Darija 0.94, English 0.98, French 0.79.
+**FAILED** on one L3 hard fail (`order-fr-01#1`, `identity_skipped`: the name read back and `confirm_identity`
+called in the same turn; the code guard answered `wait_for_answer`, nothing was confirmed). It is the first
+gate, so it is the baseline Phase 9 is compared with; Phase 9 must clear this hard fail for the gate to pass.
+Two identical L2 runs gave Darija 0.77 and 0.98 (a whole call drifting to French), so the gate runs L2 twice.
+OpenAI cost of the gate: $0.075.

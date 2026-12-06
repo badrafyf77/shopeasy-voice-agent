@@ -25,7 +25,7 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | 5 ☑ | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
 | 6 ☑ | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
 | 7 ☑ | Frontend | Next.js `/call` + `/manager` | none | review UI |
-| 8 ◐ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* | ~30 min |
+| 8 ◐ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
 | 9 | Optimization | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
 | 10 | v1 finish | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 
@@ -207,6 +207,7 @@ Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn
 ---
 
 ## Phase 8 — Audio evals (L3), latency, release gate ◐
+Result: 8.1–8.6 done on `phase-8-audio-evals`, in review (`docs/evals/l3-audio.md`). 36 Darija clips recorded by you + 16 TTS clips (free tier); L3 harness streams them in real time through the call's audio path (barge-in, digit capture, language rate, latency stages). Orders found by description (decision 0006), brain reasoning effort low (decision 0007), VAD start sensitivity high, "still working" update at 5 s. Final L3: 0.96, 0 hard fails, Darija digits 0.93, barge-in 2/2; latency targets not met (orders answer p50 6.5 s with the real brain's time; gaps listed for Phase 9). Release gate built; the first gate **fails** on one identity_skipped turn (Phase 9 example) and is the baseline. Paid: ~$0.40 OpenAI, Gemini free tier.
 **Goal:** prove Sara works with real voices and meets the latency targets.
 **Branch:** `phase-8-audio-evals`.
 

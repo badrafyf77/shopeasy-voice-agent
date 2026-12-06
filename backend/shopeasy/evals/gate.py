@@ -3,10 +3,11 @@
     uv run python -m shopeasy.evals.gate                      # PAID (~$0.10 judges + brain; Live free tier)
     uv run python -m shopeasy.evals.gate --l1 evals/reports/<run> --l2 … --l3 …   # judge existing runs (free)
 
-L0 pytest · L1 brain on the locked test (with judges) · L2 Sara on the locked Live test · L3 the spoken clips.
+L0 pytest · L1 brain on the locked test (with judges) · L2 Sara on the locked Live test (twice, averaged) ·
+L3 the spoken clips.
 It passes when pytest passes, no run errored, no level has a hard fail, and every level × language score is at
 least the previous gate's (minus TOLERANCE). Every item or turn that scored lower than in the previous gate is
-listed for your review. The previous gate is the latest passed `gate-*` report.
+listed for your review. The previous gate is the latest passed `gate-*` report (else the latest one).
 """
 
 from __future__ import annotations
@@ -28,6 +29,11 @@ LIVE_DATASET = REPO_ROOT / "evals" / "datasets" / "live_scenarios.yaml"
 # shortcut: one run per level, so a language score can move by a few points from LLM sampling alone; the
 # regression list is the real check. Run the level twice (or more) if a release hinges on a small drop.
 TOLERANCE = 0.03
+REPEATS = {
+    "L1": 1,
+    "L2": 2,
+    "L3": 1,
+}  # L2 language swings by 0.2 between identical runs (a whole call drifts)
 COMMANDS = {
     "L1": ["shopeasy.evals.run", "--split", "test", "--judges"],
     "L2": ["shopeasy.evals.live_run", "--split", "test", "--judges"],
@@ -48,23 +54,32 @@ def item_scores(run: Path) -> dict[str, float]:
     }
 
 
-def judge(runs: dict[str, Path], tests_ok: bool, previous: dict | None) -> dict:
-    """The gate's verdict on finished runs. `previous`: an earlier gate.json (or None for the first gate)."""
+def _mean(dicts: list[dict[str, float]]) -> dict[str, float]:
+    keys = sorted({k for d in dicts for k in d})
+    return {k: round(sum(v) / len(v), 3) for k in keys if (v := [d[k] for d in dicts if k in d])}
+
+
+def judge(runs: dict[str, list[Path]], tests_ok: bool, previous: dict | None) -> dict:
+    """The gate's verdict on finished runs (several runs of a level are averaged; a hard fail in any counts).
+    `previous`: an earlier gate.json (or None for the first gate)."""
     levels, failures, regressions = {}, [] if tests_ok else ["L0: pytest failed"], []
-    for level, run in runs.items():
-        meta = json.loads((run / "summary.json").read_text())
-        summary = meta["summary"]
+    for level, level_runs in runs.items():
+        metas = [json.loads((run / "summary.json").read_text()) for run in level_runs]
+        summaries = [m["summary"] for m in metas]
+        hard = {lang: sum(s["language"][lang].get("hard_fails", 0) for s in summaries if lang in s["language"])
+                for lang in {k for s in summaries for k in s["language"]}}  # fmt: skip
         levels[level] = {
-            "run": run.name,
-            "cost": meta.get("cost") or 0.0,
-            "hard_fails": summary["all"]["hard_fails"],
-            "languages": {k: v["score"] for k, v in summary["language"].items()},
-            "items": item_scores(run),
+            "runs": [run.name for run in level_runs],
+            "cost": sum(m.get("cost") or 0.0 for m in metas),
+            "hard_fails": sum(s["all"]["hard_fails"] for s in summaries),
+            "language_hard_fails": hard,
+            "languages": _mean([{k: v["score"] for k, v in s["language"].items()} for s in summaries]),
+            "items": _mean([item_scores(run) for run in level_runs]),
         }
-        if summary["all"]["hard_fails"]:
-            failures.append(f"{level}: {summary['all']['hard_fails']} turns with a hard fail")
-        if summary.get("errors"):
-            failures.append(f"{level}: runs errored: {summary['errors']}")
+        if levels[level]["hard_fails"]:
+            failures.append(f"{level}: {levels[level]['hard_fails']} turns with a hard fail")
+        if errors := [e for s in summaries for e in s.get("errors") or []]:
+            failures.append(f"{level}: runs errored: {errors}")
         before = (previous or {}).get("levels", {}).get(level)
         if not before:
             continue
@@ -95,23 +110,29 @@ def report(gate: dict, previous: dict | None) -> str:
         "",
         *[f"- ✗ {f}" for f in gate["failures"]],
         "",
-        "| level | run | language | score | previous | hard fails |",
-        "|---|---|---|---|---|---|",
+        "| level | language | score | previous | hard fails |",
+        "|---|---|---|---|---|",
     ]
     for level, v in gate["levels"].items():
         for lang, score in v["languages"].items():
             prev = before.get(level, {}).get("languages", {}).get(lang)
-            lines.append(f"| {level} | {v['run']} | {lang} | {score:.2f} | {'–' if prev is None else f'{prev:.2f}'} "
-                         f"| {v['hard_fails']} |")  # fmt: skip
+            lines.append(f"| {level} | {lang} | {score:.2f} | {'–' if prev is None else f'{prev:.2f}'} "
+                         f"| {v['language_hard_fails'].get(lang, 0)} |")  # fmt: skip
+    lines += [
+        "",
+        "Runs: " + " · ".join(f"{level} {', '.join(v['runs'])}" for level, v in gate["levels"].items()),
+    ]
     lines += ["", f"## Regressions to review ({len(gate['regressions'])})", ""]
     lines += [f"- {r}" for r in gate["regressions"]] or ["None."]
     return "\n".join(lines) + "\n"
 
 
 def latest_passed(reports: Path) -> dict | None:
-    gates = sorted(p for p in reports.glob("gate-*/gate.json"))
-    passed = [g for g in map(lambda p: json.loads(p.read_text()), gates) if g["passed"]]
-    return passed[-1] if passed else None
+    """The version to compare with: the latest passed gate, else the latest gate (so a first failing gate is
+    still a baseline for the regression list)."""
+    gates = [json.loads(p.read_text()) for p in sorted(reports.glob("gate-*/gate.json"))]
+    passed = [g for g in gates if g["passed"]]
+    return (passed or gates or [None])[-1]
 
 
 def _run(level: str) -> Path:
@@ -127,13 +148,14 @@ def _run(level: str) -> Path:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for level in COMMANDS:
-        p.add_argument(
-            f"--{level.lower()}", type=Path, help=f"use this finished {level} run instead of running it"
-        )
+        p.add_argument(f"--{level.lower()}", type=Path, nargs="+", help=f"use these finished {level} runs")
     p.add_argument("--reports", type=Path, default=REPORTS)
     args = p.parse_args()
     tests_ok = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=REPO_ROOT).returncode == 0
-    runs = {level: getattr(args, level.lower()) or _run(level) for level in COMMANDS}
+    runs = {
+        level: getattr(args, level.lower()) or [_run(level) for _ in range(REPEATS[level])]
+        for level in COMMANDS
+    }
     previous = latest_passed(args.reports)
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()  # fmt: skip

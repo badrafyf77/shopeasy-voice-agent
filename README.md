@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 7 (Next.js frontend)** in review: `/call` (voice orb, transcript, agent-brain panel, demo customers, customer inbox), `/manager` (refund approvals, handoff tickets, security events, eval scores), `/dev/recording`. Phase 6 (guardrails, `docs/security.md`) is merged.
+> Status: **Phase 8 (audio evals, latency, release gate)** in review: 36 Darija recordings + 16 TTS clips streamed into Sara (L3), latency per stage and tuning, barge-in and digit capture, orders found by description (decision 0006), release gate. Phase 7 (Next.js frontend) is merged.
 
 ## Layout
 
