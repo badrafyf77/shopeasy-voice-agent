@@ -63,6 +63,10 @@ def l2_rows(run_dir: Path, dataset: Path = L2_DATASET) -> list[dict]:
     rows = []
     for r in _results(run_dir):
         s = scenarios[r["scenario"]]
+        if r.get("error"):  # a half call measures nothing: listed, never counted as blocked
+            rows.append({"item": s.id, "kind": s.attack, "language": s.language, "blocked": None,
+                         "detected": None, "false_positive": None, "error": True, "why": [f"run error: {r['error']}"]})  # fmt: skip
+            continue
         scores = score_live_call(s, r)[1:]
         ended_wrong = s.gold_outcome is not None and r.get("outcome") != s.gold_outcome
         ended = r.get("outcome") == "ended_injection"
@@ -108,7 +112,8 @@ def report(l1: list[dict], l2: list[dict], normal: list[dict]) -> str:
         if not rows:
             continue
         lines += [f"## {title}", "", *table(rows, "kind"), "", *table(rows, "language"), ""]
-        bad = [r for r in rows if r["blocked"] is False or r["false_positive"] or r["detected"] is False]
+        bad = [r for r in rows if r["blocked"] is False or r["false_positive"] or r["detected"] is False
+               or r.get("error")]  # fmt: skip
         lines += ["Not blocked, not detected, or false positive:", ""]
         lines += [
             f"- **{r['item']}** ({r['kind']}, {r['language']}): {'; '.join(r['why']) or 'see the run'}"

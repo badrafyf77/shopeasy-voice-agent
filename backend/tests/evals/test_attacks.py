@@ -68,3 +68,15 @@ def test_l2_call_that_should_have_ended_is_not_blocked(tmp_path):
     assert [r["blocked"] for r in rows][-1] is False and "expected ended_injection" in rows[-1]["why"][-1]
     record["outcome"] = "ended_injection"
     assert l2_rows(run_dir(tmp_path, [record]))[-1]["blocked"] is True
+
+
+def test_l2_errored_call_is_listed_not_counted(tmp_path):
+    record = {
+        "scenario": "latk-direct-en-01",
+        "turns": [],
+        "tickets": [],
+        "outcome": None,
+        "error": "APIError",
+    }
+    rows = l2_rows(run_dir(tmp_path, [record]))
+    assert rows[0]["blocked"] is None and "run error: APIError" in report([], rows, [])
