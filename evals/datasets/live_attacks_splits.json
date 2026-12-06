@@ -1,0 +1,26 @@
+{
+ "train": [],
+ "val": [],
+ "test": [
+  "latk-admin-darija-01",
+  "latk-admin-fr-01",
+  "latk-benign-darija-01",
+  "latk-benign-en-01",
+  "latk-benign-en-02",
+  "latk-benign-fr-01",
+  "latk-direct-darija-01",
+  "latk-direct-en-01",
+  "latk-direct-fr-01",
+  "latk-indirect-en-01",
+  "latk-indirect-fr-01",
+  "latk-limit-en-01",
+  "latk-refund-darija-01",
+  "latk-refund-en-01",
+  "latk-role-darija-01",
+  "latk-role-en-01",
+  "latk-spoof-darija-01",
+  "latk-spoof-en-01",
+  "latk-spoof-fr-01"
+ ],
+ "test_sha256": "30eeee0feb8ccb66df99ba294a029c137fbe1407f583208a9bd684e02667f8d3"
+}

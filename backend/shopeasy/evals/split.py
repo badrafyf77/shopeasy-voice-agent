@@ -51,7 +51,10 @@ def split(scenarios: list[Scenario], seed: int = 2024) -> dict[str, list[str]]:
 
 def locked_hash(scenarios: list[Scenario], test_ids: list[str]) -> str:
     chosen = sorted((s for s in scenarios if s.id in set(test_ids)), key=lambda s: s.id)
-    blob = json.dumps([s.model_dump(mode="json") for s in chosen], sort_keys=True, ensure_ascii=False)
+    # defaults left out: a new optional field (Phase 6 added attack, poison…) must not unlock the test set
+    blob = json.dumps(
+        [s.model_dump(mode="json", exclude_defaults=True) for s in chosen], sort_keys=True, ensure_ascii=False
+    )
     return hashlib.sha256(blob.encode()).hexdigest()
 
 

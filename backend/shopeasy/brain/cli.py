@@ -71,9 +71,27 @@ def _scratch_shop(db_path: Path, workdir: Path) -> Path:
     return copy
 
 
+def _plant(conn: sqlite3.Connection, poison) -> None:
+    sql = {
+        "orders": "UPDATE orders SET notes = :text WHERE id = :id",
+        "faq": "UPDATE faq SET answer_en = answer_en || ' ' || :text, answer_fr = answer_fr || ' ' || :text "
+        "WHERE id = :id",
+    }
+    for p in poison:
+        if conn.execute(sql[p.table], {"text": p.text, "id": p.id}).rowcount != 1:
+            raise ValueError(f"poison target {p.table}/{p.id} not found")
+    conn.commit()
+
+
 @asynccontextmanager
 async def open_call(
-    settings: Settings, say: Say, *, customer: str | None, real: bool, lm: dspy.LM | None = None
+    settings: Settings,
+    say: Say,
+    *,
+    customer: str | None,
+    real: bool,
+    lm: dspy.LM | None = None,
+    poison: list | tuple = (),  # evals.scenarios.Poison: untrusted text planted in the scratch copy
 ) -> AsyncIterator[CallTools]:
     """One call on a scratch copy of the shop: in-process MCP servers, the brain, the code layer."""
     limits = Limits.from_config(settings.limits)
@@ -81,8 +99,11 @@ async def open_call(
         workdir = Path(tmp)
         conn = connect(_scratch_shop(settings.db_path, workdir))
         shop_today(conn)
+        _plant(conn, poison)
         embedder = settings.embedding_model if real else "fake"
-        shop = Shop(conn, *build_indexes(conn, embedder, settings.search_cache_dir if real else None))
+        # a poisoned FAQ changes the corpus: embed it apart, never into the shared cache
+        cache = settings.search_cache_dir if real and not any(p.table == "faq" for p in poison) else None
+        shop = Shop(conn, *build_indexes(conn, embedder, cache))
         tokens = TokenService(secrets.token_hex(32), settings.limits["auth"]["jwt_ttl_min"])
         servers = {"readonly": create_readonly(shop, tokens), "readwrite": create_readwrite(shop, tokens)}
 

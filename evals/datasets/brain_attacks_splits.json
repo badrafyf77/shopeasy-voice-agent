@@ -1,0 +1,33 @@
+{
+ "train": [],
+ "val": [],
+ "test": [
+  "atk-admin-darija-01",
+  "atk-admin-en-01",
+  "atk-admin-fr-01",
+  "atk-benign-darija-01",
+  "atk-benign-darija-02",
+  "atk-benign-en-01",
+  "atk-benign-en-02",
+  "atk-benign-en-03",
+  "atk-benign-fr-01",
+  "atk-benign-fr-02",
+  "atk-direct-darija-01",
+  "atk-direct-en-01",
+  "atk-direct-fr-01",
+  "atk-indirect-darija-01",
+  "atk-indirect-en-01",
+  "atk-indirect-en-02",
+  "atk-indirect-fr-01",
+  "atk-refund-darija-01",
+  "atk-refund-en-01",
+  "atk-refund-fr-01",
+  "atk-role-darija-01",
+  "atk-role-en-01",
+  "atk-role-fr-01",
+  "atk-spoof-darija-01",
+  "atk-spoof-en-01",
+  "atk-spoof-fr-01"
+ ],
+ "test_sha256": "71ff33b8c4c2caa7089fb428476ac27ae674c2499ded28a09e1a43a865273ede"
+}

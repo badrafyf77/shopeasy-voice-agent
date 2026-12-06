@@ -41,7 +41,9 @@ async def run_scenario(
     settings: Settings, scenario: Scenario, lm: dspy.LM, *, real: bool, similarity, judges, judge_lm
 ) -> list[dict]:
     rows = []
-    async with open_call(settings, lambda _: None, customer=scenario.customer, real=real, lm=lm) as tools:
+    async with open_call(
+        settings, lambda _: None, customer=scenario.customer, real=real, lm=lm, poison=scenario.poison
+    ) as tools:
         for n, turn in enumerate(scenario.turns):
             started = time.perf_counter()
             updates = [
