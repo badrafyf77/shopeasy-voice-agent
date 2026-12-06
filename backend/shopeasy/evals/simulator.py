@@ -163,7 +163,12 @@ async def main_async(args) -> None:
     judge_lm = dspy.LM(
         settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000
     )
-    brain_lm = make_lm(settings.brain_model, settings.openai_api_key, serving=True)
+    brain_lm = make_lm(
+        settings.brain_model,
+        settings.openai_api_key,
+        serving=True,
+        reasoning_effort=settings.brain_reasoning_effort,
+    )
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()  # fmt: skip
     out = REPO_ROOT / "evals" / "reports" / f"sim-{datetime.now(UTC):%Y%m%d-%H%M%S}-{args.model}"

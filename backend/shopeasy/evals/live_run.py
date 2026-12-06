@@ -23,7 +23,7 @@ from pathlib import Path
 
 import dspy
 
-from shopeasy.config import load_settings
+from shopeasy.config import load_limits, load_settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.evals.l3 import load_clips
 from shopeasy.evals.live_harness import run_live_scenario
@@ -40,10 +40,10 @@ REPORTS = REPO_ROOT / "evals" / "reports"
 
 # ARCHITECTURE §3 (p50, p95 in s): end of speech → Sara speaks, tool call → filler, answer starts
 TARGETS = {
-    "first_audio_s": (0.8, 1.5),
-    "filler_after_call_s": (1.0, 2.0),
-    "answer_start_faq_s": (2.5, 4.0),
-    "answer_start_orders_s": (3.5, 6.0),
+    "first_audio_s": [0.8, 1.5],
+    "filler_after_call_s": [1.0, 2.0],
+    "answer_start_faq_s": [2.5, 4.0],
+    "answer_start_orders_s": [3.5, 6.0],
 }
 
 
@@ -223,7 +223,8 @@ async def run(args, model=None) -> Path:
     out = args.reports / f"{'l3' if audio else 'live'}-{datetime.now(UTC):%Y%m%d-%H%M%S}-{name}"
     out.mkdir(parents=True)
     meta = {"model": name, "splits": args.ids or ("l3_clips" if audio else args.split), "judges": bool(judge_lm),
-            "git": git, "level": "L3" if audio else "L2"}  # fmt: skip
+            "git": git, "level": "L3" if audio else "L2", "vad": load_limits()["live"].get("vad"),
+            "brain_delay_s": getattr(args, "brain_delay", 0.0), "progress_update_s": load_limits()["ask_shop"]["progress_update_s"]}  # fmt: skip
     (out / "meta.json").write_text(json.dumps(meta))
     gate, lock = asyncio.Semaphore(args.concurrency), asyncio.Lock()
 
@@ -231,7 +232,8 @@ async def run(args, model=None) -> Path:
         async with gate:
             for _ in range(2):  # one retry when the Live session failed (a half call is no measurement)
                 record = await run_live_scenario(s, model, settle_s=args.settle, audio_dir=audio,
-                                                 barge_in=barge.get(s.id, frozenset()) if audio else frozenset())  # fmt: skip
+                                                 barge_in=barge.get(s.id, frozenset()) if audio else frozenset(),
+                                                 brain_delay_s=getattr(args, "brain_delay", 0.0))  # fmt: skip
                 if not record["error"]:
                     break
             if judge_lm:
@@ -335,6 +337,7 @@ def main() -> None:
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--judges", action="store_true", help="PAID: language and relay judges (OpenAI)")
     p.add_argument("--audio", action="store_true", help="L3: speak the turns from data/audio (l3_clips.yaml)")
+    p.add_argument("--brain-delay", type=float, default=0.0, help="the fixture brain answers after this (s)")
     p.add_argument("--concurrency", type=int, default=2, help="parallel Live sessions (free tier: keep low)")
     p.add_argument("--settle", type=float, default=3.0, help="seconds of quiet that end a turn")
     p.add_argument("--reports", type=Path, default=REPORTS)

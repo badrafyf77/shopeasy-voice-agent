@@ -160,6 +160,20 @@ Each turn's clip is streamed in real time into Sara through the browser's audio 
 uv run python -m shopeasy.evals.live_run --audio --judges    # Live free tier + judges (paid, cents)
 ```
 
+Live's voice detection is set in `config/limits.yaml` (`live.vad`); the brain's reasoning effort with `SHOPEASY_BRAIN_REASONING` (decision 0007).
+
+## Release gate (Phase 8)
+
+Runs pytest, the brain's locked test, Sara's locked test and the spoken clips, then compares each level and language with the last passed gate and lists every item that scored lower (`evals/reports/gate-*/report.md`). Exit code 1 = do not ship.
+
+```bash
+uv run python -m shopeasy.evals.gate    # paid: ~$0.10 OpenAI (brain + judges), Live on the free tier
+```
+
+```bash
+uv run python -m shopeasy.evals.gate --l1 evals/reports/<run> --l2 evals/reports/live-<run> --l3 evals/reports/l3-<run>    # judge finished runs
+```
+
 ## Attack suites (Phase 6)
 
 26 brain and 19 Sara attack scenarios in Darija, French and English, locked as test sets. Guardrails,

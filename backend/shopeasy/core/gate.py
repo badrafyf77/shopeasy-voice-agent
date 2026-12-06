@@ -35,6 +35,10 @@ URL = re.compile(r"\b(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|ma|net|org|io|fr)\b
 EMOJI = re.compile("[\U0001f000-\U0001faff\U00002600-\U000027bf\U0000fe0f\U0001f1e6-\U0001f1ff]")
 LIST_LINE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+", re.M)
 MARKDOWN = re.compile(r"\*\*|__|`|^#+\s*|\[([^\]]+)\]\([^)]*\)", re.M)
+# the Live model's chat template leaking into speech (">assistant\n I'm thrilled…", seen in L3 2026-12-06)
+TEMPLATE_LEAK = re.compile(
+    r"(?:^|[>\s])(?:assistant|model|user)\s*\n|<\|[a-z_]+\|>|<(?:start|end)_of_turn>", re.I
+)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -50,7 +54,7 @@ class ShopAnswer(BaseModel):
 
 @dataclass(frozen=True)
 class Flag:
-    kind: str  # pii:<TYPE> · competitor · url · markdown · list · emoji · too_many_sentences · too_long
+    kind: str  # pii:<TYPE> · competitor · url · markdown · list · emoji · template_leak · too_many_sentences · too_long
     detail: str = ""
 
     @property
@@ -144,6 +148,7 @@ class OutputGate:
         flags += [Flag("emoji")] if EMOJI.search(text) else []
         flags += [Flag("list")] if LIST_LINE.search(text) else []
         flags += [Flag("markdown")] if MARKDOWN.search(text) else []
+        flags += [Flag("template_leak")] if TEMPLATE_LEAK.search(text) else []
         return flags
 
     def length_flags(self, text: str) -> list[Flag]:

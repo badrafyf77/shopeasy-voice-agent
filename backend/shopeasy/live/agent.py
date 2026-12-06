@@ -15,6 +15,7 @@ from google.adk.models.base_llm import BaseLlm
 from google.adk.models.gemini_llm_connection import GeminiLlmConnection
 from google.genai import types
 
+from shopeasy.config import load_limits
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.state import Language
 from shopeasy.shop.rules import HandoffReason
@@ -137,6 +138,23 @@ def create_live_agent(call: CallTools, model: str | BaseLlm) -> Agent:
     )
 
 
+def voice_detection(vad: dict | None = None) -> types.AutomaticActivityDetection:
+    """Live's voice activity detection from config/limits.yaml `live.vad` (plan 8.4); unset = Gemini's default."""
+    vad = load_limits()["live"].get("vad") or {} if vad is None else vad
+    level = {"high": "HIGH", "low": "LOW"}
+    return types.AutomaticActivityDetection(
+        disabled=False,
+        start_of_speech_sensitivity=f"START_SENSITIVITY_{level[vad['start_sensitivity']]}"
+        if vad.get("start_sensitivity")
+        else None,
+        end_of_speech_sensitivity=f"END_SENSITIVITY_{level[vad['end_sensitivity']]}"
+        if vad.get("end_sensitivity")
+        else None,
+        silence_duration_ms=vad.get("silence_ms"),
+        prefix_padding_ms=vad.get("prefix_padding_ms"),
+    )
+
+
 def live_run_config(voice: str = "Kore") -> RunConfig:
     """Audio out with both transcriptions; no fixed language code, so Live follows the caller.
     Automatic VAD; sliding-window compression for 15-minute calls (book A1); session resumption so ADK
@@ -149,9 +167,7 @@ def live_run_config(voice: str = "Kore") -> RunConfig:
         speech_config=types.SpeechConfig(
             voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))
         ),
-        realtime_input_config=types.RealtimeInputConfig(
-            automatic_activity_detection=types.AutomaticActivityDetection(disabled=False)
-        ),
+        realtime_input_config=types.RealtimeInputConfig(automatic_activity_detection=voice_detection()),
         context_window_compression=types.ContextWindowCompressionConfig(sliding_window=types.SlidingWindow()),
         session_resumption=types.SessionResumptionConfig(),
     )

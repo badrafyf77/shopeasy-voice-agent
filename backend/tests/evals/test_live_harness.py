@@ -2,6 +2,7 @@
 
 import json
 
+import pytest
 from shopeasy.evals.live_harness import run_live_scenario
 from shopeasy.evals.live_metrics import score_live_call
 from shopeasy.evals.live_scenarios import LiveScenario
@@ -116,9 +117,11 @@ async def test_a_turn_with_monitor_flags_still_ends_on_settle_not_timeout():
     assert flags and all(t["complete"] for t in record["turns"])
 
 
-async def test_l3_streams_each_clip_then_silence_and_sara_answers_what_she_heard(tmp_path):
+@pytest.mark.parametrize("barge_in", [frozenset(), frozenset({3})])
+async def test_l3_streams_each_clip_then_silence_and_sara_answers_what_she_heard(tmp_path, barge_in):
     """L3: turn i's clip is a constant tone of value i+1; the fake hears it, and at the first silence after
-    it reports the words as Live does (one finished input transcript) and answers them like typed text."""
+    it reports the words as Live does (one finished input transcript) and answers them like typed text.
+    With barge-in, the last answer is spoken while Sara still talks: the fake reports the interruption."""
     import struct
     import wave
 
@@ -136,8 +139,9 @@ async def test_l3_streams_each_clip_then_silence_and_sara_answers_what_she_heard
     def hear(blob):
         value = struct.unpack_from("<h", blob.data)[0]
         if value:
+            first = not heard or heard[-1] != value
             heard.append(value)
-            return []
+            return [LlmResponse(interrupted=True)] if first and value - 1 in barge_in else []
         if not heard or heard[-1] == 0:
             return []
         words = SCENARIO.turns[heard[-1] - 1].customer
@@ -152,7 +156,13 @@ async def test_l3_streams_each_clip_then_silence_and_sara_answers_what_she_heard
 
     model.hear = hear
     record = await run_live_scenario(
-        SCENARIO, model, settle_s=0.15, turn_timeout_s=5, audio_dir=tmp_path, mic_chunk_s=0.01
+        SCENARIO,
+        model,
+        settle_s=0.15,
+        turn_timeout_s=5,
+        audio_dir=tmp_path,
+        mic_chunk_s=0.01,
+        barge_in=barge_in,
     )
     assert record["error"] is None and all(t["complete"] for t in record["turns"])
     assert [t.get("clip") for t in record["turns"]] == [None, *(f"{SCENARIO.id}-t{i}" for i in range(4))]
@@ -161,6 +171,9 @@ async def test_l3_streams_each_clip_then_silence_and_sara_answers_what_she_heard
     scores = score_live_call(SCENARIO, record)
     assert [s.overall for s in scores] == [1.0] * 5, [s.problems for s in scores]
     assert all(s.timings["first_audio_s"] >= 0 for s in scores[1:])  # measured from the end of speech
+    assert [t.get("barge_in", False) for t in record["turns"]] == [False, False, False, False, bool(barge_in)]
+    if barge_in:
+        assert 0 <= scores[4].timings["stopped_s"] < 0.5
 
 
 def test_speech_end_ignores_the_silence_before_stop_was_pressed():

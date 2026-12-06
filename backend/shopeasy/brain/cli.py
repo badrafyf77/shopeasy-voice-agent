@@ -117,7 +117,12 @@ async def open_call(
         brain = ShopBrain(limits, settings.limits["output_gate"]["max_words"])
         if lm is None:
             lm = (
-                make_lm(settings.brain_model, settings.openai_api_key, serving=False)
+                make_lm(
+                    settings.brain_model,
+                    settings.openai_api_key,
+                    serving=False,
+                    reasoning_effort=settings.brain_reasoning_effort,
+                )
                 if real
                 else scripted_lm(demo_respond)[0]
             )

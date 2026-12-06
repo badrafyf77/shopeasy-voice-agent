@@ -323,6 +323,13 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
     if program_path.exists():
         brain.load(program_path)
     # one model for every predictor today (ARCHITECTURE §7); set_lm per predictor to split later (B6)
-    brain.set_lm(make_lm(settings.brain_model, settings.openai_api_key, serving=serving))
+    brain.set_lm(
+        make_lm(
+            settings.brain_model,
+            settings.openai_api_key,
+            serving=serving,
+            reasoning_effort=settings.brain_reasoning_effort,
+        )
+    )
     check_native_tool_calling(brain)
     return brain

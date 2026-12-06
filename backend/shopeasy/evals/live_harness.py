@@ -45,12 +45,14 @@ NOTHING_MORE = ShopAnswer(say="The shop has nothing more to add on that.")
 class FixtureBrain:
     """Returns the current turn's fixture answers in order (an extra ask_shop gets NOTHING_MORE)."""
 
-    def __init__(self):
+    def __init__(self, delay_s: float = 0.0):
         self.queue: list[ShopFixture] = []
         self.calls: list[dict] = []
+        self.delay_s = delay_s  # the real brain's time (L1 p50), for end-to-end latency in L3
 
     async def acall(self, **kw) -> dspy.Prediction:
         self.calls.append({k: kw[k] for k in ("request_en", "customer_words", "language", "call_state")})
+        await asyncio.sleep(self.delay_s)
         kw["on_step"]("fixture")
         f = self.queue.pop(0) if self.queue else None
         answer = ShopAnswer(**f.model_dump(include=set(ShopAnswer.model_fields))) if f else NOTHING_MORE
@@ -259,6 +261,7 @@ async def run_live_scenario(
     audio_dir: Path | None = None,
     mic_chunk_s: float = 0.1,
     barge_in: frozenset[int] = frozenset(),
+    brain_delay_s: float = 0.0,
 ) -> dict:
     """One scripted call with the fixture brain and gateway. Returns the record (`drive_call` turns + what
     the code layer did: tickets, executed proposals, brain requests, outcome). With `audio_dir` (L3), turn i
@@ -270,7 +273,7 @@ async def run_live_scenario(
         observer = Observer(EventBus(), log_dir or Path(tmp), mask=lambda s: gate.mask(s)[0])
         store = CallStore(_persist)
         state = await store.start(f"l2-{scenario.id}")
-        brain, gateway = FixtureBrain(), FixtureGateway(scenario.caller)
+        brain, gateway = FixtureBrain(brain_delay_s), FixtureGateway(scenario.caller)
         tools = CallTools(state, store, gateway, limits, observer, brain=brain, gate=gate)
         script = iter(enumerate(scenario.turns))
 
