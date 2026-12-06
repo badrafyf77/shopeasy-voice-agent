@@ -7,7 +7,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +73,26 @@ class Observer:
                 f.write(line)
         self.bus.publish(event)
         return event
+
+
+def purge_expired(log_dir: Path, days: int, now: datetime | None = None) -> int:
+    """Retention (ARCHITECTURE §8): delete call logs older than `days` and drop older security-log lines.
+    Returns how many call logs were deleted."""
+    cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
+    deleted = 0
+    for path in Path(log_dir, "calls").glob("*.jsonl"):
+        if datetime.fromtimestamp(path.stat().st_mtime, UTC) < cutoff:  # mtime = the call's last event
+            path.unlink()
+            deleted += 1
+    security = Path(log_dir, "security.jsonl")
+    if security.exists():
+        lines = security.read_text().splitlines(keepends=True)
+        kept = [line for line in lines if Event.model_validate_json(line).at >= cutoff]
+        if len(kept) < len(lines):
+            tmp = security.with_suffix(".tmp")
+            tmp.write_text("".join(kept))
+            tmp.replace(security)  # atomic: a crash never leaves a half-written log
+    return deleted
 
 
 def _safe(call_id: str) -> str:

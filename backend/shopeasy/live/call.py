@@ -87,8 +87,17 @@ class LiveCall:
 
     def customer_text(self, queue: LiveRequestQueue, text: str) -> None:
         """The customer typed something: it counts as their answer (decision 0004), then goes to Sara."""
-        self.tools.note_customer_turn()
+        self.customer_typed(text)
         cue(queue, text)
+
+    def customer_typed(self, text: str) -> None:
+        self.tools.note_customer_turn()
+        self._transcript("customer", text)
+
+    def _transcript(self, role: str, text: str) -> None:
+        """Finished turns go to the call log, PII-masked by the observer and kept 30 days (ARCHITECTURE §8).
+        Audio is never stored."""
+        self.tools._emit("transcript", {"role": role, "text": text})
 
     def _end(self, reason: str) -> None:
         if not self._ending:
@@ -129,6 +138,9 @@ class LiveCall:
         kind = message["type"]
         if kind == "input_transcript" and not message["partial"]:  # a spoken customer turn, transcribed
             self.tools.note_customer_turn()
+            self._transcript("customer", message["text"])
+        if kind == "output_transcript" and not message["partial"]:
+            self._transcript("sara", message["text"])
         if kind == "output_transcript" and message["partial"]:  # chunks; the finished text repeats them
             self._flag(self.monitor.feed(message["text"]))
             self._spoke_since_ending = bool(self._ending)
@@ -168,4 +180,5 @@ class LiveCall:
         async with observer.bus.subscribe(self.call_id) as events:
             while True:
                 e = await events.get()
-                await self.send({"type": "call_event", "kind": e.kind, "data": e.data})
+                if e.kind != "transcript":  # the browser already has the live transcripts
+                    await self.send({"type": "call_event", "kind": e.kind, "data": e.data})

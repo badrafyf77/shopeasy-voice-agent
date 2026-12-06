@@ -58,3 +58,30 @@ def test_spans_are_noops_until_tracing_is_enabled(tmp_path):
         assert trace.data.spans[0].attributes["status"] == "verified"
     finally:
         events.disable_tracing()
+
+
+def test_retention_deletes_old_call_logs_and_old_security_lines(tmp_path):
+    import os
+    from datetime import UTC, datetime, timedelta
+
+    from shopeasy.observability.events import Event, purge_expired
+
+    now = datetime(2026, 12, 31, tzinfo=UTC)
+    calls = tmp_path / "calls"
+    calls.mkdir()
+    old, fresh = calls / "old.jsonl", calls / "fresh.jsonl"
+    old.write_text("{}\n"), fresh.write_text("{}\n")
+    os.utime(old, ((now - timedelta(days=31)).timestamp(),) * 2)
+    os.utime(fresh, ((now - timedelta(days=29)).timestamp(),) * 2)
+    lines = [
+        Event(call_id=c, kind="injection", at=now - timedelta(days=d)).model_dump_json()
+        for c, d in (("a", 40), ("b", 2))
+    ]
+    (tmp_path / "security.jsonl").write_text("\n".join(lines) + "\n")
+
+    assert purge_expired(tmp_path, 30, now=now) == 1
+    assert not old.exists() and fresh.exists()
+    assert [
+        Event.model_validate_json(x).call_id for x in (tmp_path / "security.jsonl").read_text().splitlines()
+    ] == ["b"]
+    assert purge_expired(tmp_path / "missing", 30, now=now) == 0  # nothing to purge is fine
