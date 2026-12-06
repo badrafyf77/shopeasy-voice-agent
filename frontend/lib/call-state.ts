@@ -38,13 +38,20 @@ export function mergeText(current: string, next: string, partial: boolean): stri
   return current + next;
 }
 
+/** Live may send the caller's finished words after Sara has started answering: complete the open line of
+ * that speaker wherever it is, and put a late caller line before Sara's open answer (they spoke first). */
 function upsert(lines: Line[], role: Line["role"], text: string, partial: boolean): Line[] {
-  const last = lines.at(-1);
-  if (last && last.role === role && !last.final) {
-    return [...lines.slice(0, -1), { ...last, text: mergeText(last.text, text, partial), final: !partial }];
+  const open = lines.findLastIndex((l) => l.role === role && !l.final);
+  if (open >= 0) {
+    const line = lines[open];
+    const merged = { ...line, text: mergeText(line.text, text, partial), final: !partial };
+    return lines.map((l, i) => (i === open ? merged : l));
   }
   if (!text) return lines;
-  return [...lines, { id: nextId++, role, text, final: !partial }];
+  const line = { id: nextId++, role, text, final: !partial };
+  const last = lines.at(-1);
+  if (role === "caller" && last?.role === "sara" && !last.final) return [...lines.slice(0, -1), line, last];
+  return [...lines, line];
 }
 
 function finishAll(lines: Line[]): Line[] {

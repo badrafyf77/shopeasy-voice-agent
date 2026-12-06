@@ -70,7 +70,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.gateway = gateway
     app.state.brain = build_brain(settings, serving=True)  # refuses LMs without native tool calls
     app.state.summarizer = TicketSummarizer()
-    app.state.summarizer.set_lm(make_lm(settings.brain_model, settings.openai_api_key, serving=True))
+    app.state.summarizer.set_lm(
+        make_lm(
+            settings.brain_model,
+            settings.openai_api_key,
+            serving=True,
+            reasoning_effort=settings.brain_reasoning_effort,
+        )
+    )
     rt = Runtime()
     rt.session_service = InMemorySessionService()
     rt.store = CallStore(gateway.record_call)

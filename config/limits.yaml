@@ -5,8 +5,13 @@ brain:
   llm_calls_per_call: 40
 live:
   answer_wait_s: 2         # a confirm before the customer answered waits this long for their words
+  vad:                     # Live's voice detection (plan 8.4); a missing key = Gemini's default
+    start_sensitivity: high    # high | low; high hears a short "Ah." (docs/evals/l3-audio.md)
+    end_sensitivity: null      # high | low; high cut callers off between digit groups
+    silence_ms: null           # silence that ends the caller's turn
+    prefix_padding_ms: null
 ask_shop:
-  progress_update_s: 3    # "still working" update to Live after this
+  progress_update_s: 5    # "still working" update to Live after this (3 s made answers wait, plan 8.4)
   timeout_s: 12           # then apology + handoff ticket
 call:
   warning_min: 13

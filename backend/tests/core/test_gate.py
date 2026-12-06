@@ -93,3 +93,13 @@ def test_what_live_receives():
         "proposal_id": "PR-1",
     }
     assert for_live(ShopAnswer(say="Hi.")) == {"say": "Hi."}
+
+
+def test_a_leaked_chat_template_is_flagged_but_normal_words_are_not():
+    leak = (
+        "Qu'est-ce que je peux faire pour vous aujourd'hui?>assistant\n I'm thrilled to be part of the team"
+    )
+    assert "template_leak" in {f.kind for f in GATE.style_flags(leak)}
+    assert "template_leak" in {f.kind for f in GATE.style_flags("ok <start_of_turn>model")}
+    fine = "Your assistant will call you back. The model SE-100 is in stock."
+    assert "template_leak" not in {f.kind for f in GATE.style_flags(fine)}

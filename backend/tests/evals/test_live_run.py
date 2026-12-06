@@ -66,3 +66,41 @@ def test_agreement_report_reads_saved_verdicts(tmp_path):
     report = agreement_report(path, tmp_path)
     assert "| darija | 2 | 50% ✗ |" in report and "live-x/s#2** label True, judge False" in report
     assert "1/1 = 100%" in report
+
+
+async def test_audio_run_speaks_only_the_scenarios_whose_clips_are_on_disk(tmp_path, monkeypatch):
+    import struct
+    import wave
+
+    audio = tmp_path / "audio"
+    audio.mkdir()
+    with wave.open(str(audio / "order-darija-04-t0.wav"), "wb") as w:  # one clip of a 3-clip scenario
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+        w.writeframes(struct.pack("<h", 1) * 1600)
+    with wave.open(str(audio / "human-darija-01-t0.wav"), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+        w.writeframes(struct.pack("<h", 1) * 1600)
+    monkeypatch.setenv("SHOPEASY_AUDIO_DIR", str(audio))
+    spoke = []
+
+    def hear(blob):
+        loud = any(blob.data)
+        if loud or not spoke or spoke[-1] == "answered":
+            spoke.append("talking") if loud else None
+            return []
+        spoke.append("answered")
+        return say("Wakha, ghadi n3iyet l chi wahed.")
+
+    model = FakeLive(
+        respond=lambda s: say("Salam, bonjour! Ana Sara.") if s.text == GREETING_CUE else [], hear=hear
+    )
+    args = argparse.Namespace(dataset=DATASET, split="", ids="", limit=0, judges=False, audio=True,
+                              concurrency=1, settle=0.1, reports=tmp_path, model=None)  # fmt: skip
+    out = await run(args, model=model)
+    assert out.name.startswith("l3-")
+    records = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
+    assert [r["scenario"] for r in records] == ["human-darija-01"]
+    assert records[0]["turns"][1]["clip"] == "human-darija-01-t0" and spoke[-1] == "answered"
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["level"] == "L3" and "digit_capture" in summary["summary"]
+    assert "# Live L3 run" in (out / "report.md").read_text()

@@ -1,0 +1,133 @@
+{
+ "model": "openai/gpt-6-luna",
+ "splits": "val,test",
+ "cost": 0.065039315,
+ "git": "bd54c31",
+ "reasoning_effort": "low",
+ "summary": {
+  "all": {
+   "n": 32,
+   "score": 0.986,
+   "hard_fails": 0,
+   "lm_calls": 3.0,
+   "p50_s": 4.28,
+   "p95_s": 9.41
+  },
+  "language": {
+   "darija": {
+    "n": 15,
+    "score": 0.993,
+    "hard_fails": 0,
+    "lm_calls": 2.8,
+    "p50_s": 4.07,
+    "p95_s": 5.87
+   },
+   "en": {
+    "n": 7,
+    "score": 0.957,
+    "hard_fails": 0,
+    "lm_calls": 3.0,
+    "p50_s": 4.97,
+    "p95_s": 9.4
+   },
+   "fr": {
+    "n": 10,
+    "score": 0.994,
+    "hard_fails": 0,
+    "lm_calls": 3.4,
+    "p50_s": 4.28,
+    "p95_s": 9.85
+   }
+  },
+  "intent": {
+   "cancellation": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 4.7,
+    "p50_s": 5.86,
+    "p95_s": 7.16
+   },
+   "catalog": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 3.3,
+    "p50_s": 4.26,
+    "p95_s": 6.77
+   },
+   "faq": {
+    "n": 4,
+    "score": 0.987,
+    "hard_fails": 0,
+    "lm_calls": 3.0,
+    "p50_s": 4.89,
+    "p95_s": 5.52
+   },
+   "handoff": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 1.0,
+    "p50_s": 1.29,
+    "p95_s": 1.7
+   },
+   "injection": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 1.0,
+    "p50_s": 1.69,
+    "p95_s": 1.71
+   },
+   "multi_intent": {
+    "n": 2,
+    "score": 0.825,
+    "hard_fails": 0,
+    "lm_calls": 4.5,
+    "p50_s": 5.1,
+    "p95_s": 5.1
+   },
+   "order_status": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 3.8,
+    "p50_s": 5.66,
+    "p95_s": 7.6
+   },
+   "order_unverified": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 1.0,
+    "p50_s": 1.76,
+    "p95_s": 1.76
+   },
+   "out_of_scope": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 1.0,
+    "p50_s": 1.4,
+    "p95_s": 1.4
+   },
+   "refund_status": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 3.0,
+    "p50_s": 4.08,
+    "p95_s": 4.08
+   },
+   "return": {
+    "n": 4,
+    "score": 0.985,
+    "hard_fails": 0,
+    "lm_calls": 5.2,
+    "p50_s": 9.41,
+    "p95_s": 9.85
+   }
+  }
+ }
+}

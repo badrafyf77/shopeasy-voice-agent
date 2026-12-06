@@ -203,3 +203,13 @@ async def test_time_warning_then_time_limit_ticket(tmp_path):
     assert c.task.result() == "time_limit" and c.tools.state.outcome == "time_limit"
     assert c.gateway.tickets[0][1] == "call_time_limit"
     assert c.messages[-1] == {"type": "call_ended", "reason": "time_limit"}
+
+
+def test_voice_detection_from_config():
+    from shopeasy.live.agent import voice_detection
+
+    default = voice_detection({})
+    assert default.start_of_speech_sensitivity is None and default.silence_duration_ms is None
+    tuned = voice_detection({"start_sensitivity": "high", "end_sensitivity": "low", "silence_ms": 400})
+    assert tuned.start_of_speech_sensitivity == "START_SENSITIVITY_HIGH"
+    assert tuned.end_of_speech_sensitivity == "END_SENSITIVITY_LOW" and tuned.silence_duration_ms == 400

@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 7 (Next.js frontend)** in review: `/call` (voice orb, transcript, agent-brain panel, demo customers, customer inbox), `/manager` (refund approvals, handoff tickets, security events, eval scores), `/dev/recording`. Phase 6 (guardrails, `docs/security.md`) is merged.
+> Status: **Phase 8 (audio evals, latency, release gate)** in review: 36 Darija recordings + 16 TTS clips streamed into Sara (L3), latency per stage and tuning, barge-in and digit capture, orders found by description (decision 0006), release gate. Phase 7 (Next.js frontend) is merged.
 
 ## Layout
 
@@ -144,6 +144,34 @@ uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>    #
 
 ```bash
 uv run python -m shopeasy.evals.simulator --model gemini-4-live --judges    # paid: simulator + real brain
+```
+
+## Audio evals (L3, Phase 8)
+
+Your Darija clips are recorded on `/dev/recording` (run the backend locally with `SHOPEASY_DEV_RECORDING=true`); the list is `evals/datasets/l3_clips.yaml`. French and English clips come from Gemini TTS (free on a free-tier key):
+
+```bash
+uv run python -m shopeasy.evals.tts
+```
+
+Each turn's clip is streamed in real time into Sara through the browser's audio path; the report adds what Live heard, digit capture and the reply-language rate per language:
+
+```bash
+uv run python -m shopeasy.evals.live_run --audio --judges    # Live free tier + judges (paid, cents)
+```
+
+Live's voice detection is set in `config/limits.yaml` (`live.vad`); the brain's reasoning effort with `SHOPEASY_BRAIN_REASONING` (decision 0007).
+
+## Release gate (Phase 8)
+
+Runs pytest, the brain's locked test, Sara's locked test and the spoken clips, then compares each level and language with the last passed gate and lists every item that scored lower (`evals/reports/gate-*/report.md`). Exit code 1 = do not ship.
+
+```bash
+uv run python -m shopeasy.evals.gate    # paid: ~$0.10 OpenAI (brain + judges), Live on the free tier
+```
+
+```bash
+uv run python -m shopeasy.evals.gate --l1 evals/reports/<run> --l2 evals/reports/live-<run> --l3 evals/reports/l3-<run>    # judge finished runs
 ```
 
 ## Attack suites (Phase 6)

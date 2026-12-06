@@ -34,6 +34,7 @@ class Settings:
     live_model: str
     fallback_live_model: str
     brain_model: str
+    brain_reasoning_effort: str | None  # e.g. low; None = the model's default (latency, plan 8.4)
     judge_model: str
     reflection_model: str
     embedding_model: str
@@ -79,6 +80,7 @@ def load_settings() -> Settings:
         live_model=env("SHOPEASY_LIVE_MODEL", "gemini-4-live"),  # picked by L2 evals (decision 0005)
         fallback_live_model=env("SHOPEASY_FALLBACK_LIVE_MODEL", "gemini-3.8-live"),
         brain_model=env("SHOPEASY_BRAIN_MODEL", "openai/gpt-6-luna"),
+        brain_reasoning_effort=env("SHOPEASY_BRAIN_REASONING", "low") or None,  # decision 0007
         judge_model=env("SHOPEASY_JUDGE_MODEL", "openai/gpt-6.1-terra"),
         reflection_model=env("SHOPEASY_REFLECTION_MODEL", "openai/gpt-6.2-sol"),
         embedding_model=env("SHOPEASY_EMBEDDING_MODEL", "openai/text-embedding-3-small"),

@@ -24,8 +24,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | 4 ☑ | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
 | 5 ☑ | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
 | 6 ☑ | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
-| 7 ◐ | Frontend | Next.js `/call` + `/manager` | none | review UI |
-| 8 | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* | ~30 min |
+| 7 ☑ | Frontend | Next.js `/call` + `/manager` | none | review UI |
+| 8 ◐ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
 | 9 | Optimization | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
 | 10 | v1 finish | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 
@@ -184,7 +184,8 @@ Result: merged (PR #7). 6.1–6.6 done on `phase-6-guardrails` (`docs/security.m
 
 ---
 
-## Phase 7 — Next.js frontend ◐
+## Phase 7 — Next.js frontend ☑
+Result: merged (PR #8).
 **Goal:** a nice demo in the browser.
 **Branch:** `phase-7-frontend`.
 
@@ -205,21 +206,29 @@ Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn
 
 ---
 
-## Phase 8 — Audio evals (L3), latency, release gate
+## Phase 8 — Audio evals (L3), latency, release gate ◐
+Result: 8.1–8.6 done on `phase-8-audio-evals`, in review (`docs/evals/l3-audio.md`). 36 Darija clips recorded by you + 16 TTS clips (free tier); L3 harness streams them in real time through the call's audio path (barge-in, digit capture, language rate, latency stages). Orders found by description (decision 0006), brain reasoning effort low (decision 0007), VAD start sensitivity high, "still working" update at 5 s. Final L3: 0.96, 0 hard fails, Darija digits 0.93, barge-in 2/2; latency targets not met (orders answer p50 6.5 s with the real brain's time; gaps listed for Phase 9). Release gate built; the first gate **fails** on one identity_skipped turn (Phase 9 example) and is the baseline. Paid: ~$0.40 OpenAI, Gemini free tier.
 **Goal:** prove Sara works with real voices and meets the latency targets.
 **Branch:** `phase-8-audio-evals`.
 
 | ID | Task | Done when |
 |---|---|---|
-| 8.1 | **You record ~25 Darija clips** with code-switching (including phone and order numbers, some with background noise) in dev recording mode (~30 min); manifest committed, audio gitignored | clips + manifest |
-| 8.2 | French/English clips via `gemini-3.8-flash-tts` free tier (ask) | clips generated |
-| 8.3 | **L3 harness**: streams clips into the real backend through Live; full scenarios with timings | L3 report |
-| 8.4 | Latency profiling per stage → tuning (VAD, filler, models, max turns, prompt length) against the targets | targets met or gaps listed |
-| 8.5 | Barge-in/interruption scenarios; digit-capture accuracy | report |
-| 8.6 | **Release gate script**: runs L0–L3, per-language report, hard-fail check, regression list vs the previous version | gate runs end to end |
+| 8.1 | **You record ~25 Darija clips** with code-switching (including phone and order numbers, some with background noise) in dev recording mode (~30 min); manifest committed, audio gitignored. Manifest: `evals/datasets/l3_clips.yaml` (the L2 scenarios spoken, one clip per turn, so gold answers are reused); `/dev/recording` lists the clips | clips + manifest |
+| 8.2 | French/English clips via `gemini-3.8-flash-tts` free tier (ask). Script ready: `shopeasy.evals.tts` (16 clips) | clips generated |
+| 8.3 | **L3 harness**: streams clips into the real backend through Live; full scenarios with timings. Built: `live_run --audio` (fake-Live tests), `digits` part, language rate per language. 36 Darija clips recorded (phone numbers said digit by digit, in pairs and mixed) | L3 report |
+| 8.4 | Latency profiling per stage → tuning (VAD, filler, models, max turns, prompt length) against the targets. Done: stages in the report; VAD start high, update at 5 s, brain reasoning low (decision 0007); gaps listed in `docs/evals/l3-audio.md` (brain calls, Live reaction) | targets met or gaps listed |
+| 8.5 | Barge-in/interruption scenarios; digit-capture accuracy. Done: 2 barge-in turns (stopped 2/2, 0.2–1.0 s), digits Darija 0.93 | report |
+| 8.6 | **Release gate script**: runs L0–L3, per-language report, hard-fail check, regression list vs the previous version. Built: `shopeasy.evals.gate` | gate runs end to end |
 | 8.7 | PR "Phase 8" | merged |
 
 **Exit:** L3 report and a working release gate. **Book:** ch5 (D12, D13), ch10.
+
+Found in the first spoken demo call (2026-12-06), to cover here:
+- **Voice never reached Sara** (ADK sent audio as `media=`; fixed on this branch). L3 must stream real audio through the backend, since the text-only L2 runs missed it.
+- **Language drift on real voice:** the caller spoke Darija the whole call (Arabic script in the transcript), Sara answered in French until the caller complained, and even the greeting mixed French in ("had l'appel est enregistré"). L3 reports the reply-language rate per language; the fix itself is 9.6.
+- **Identity read-back question in French** ("Est-ce que je peux confirmer, yasmine?"): the caller answered "لا" and lost an attempt. Add an L3 scenario where the read-back must be in the caller's language and clearly a yes/no question.
+- **Order numbers:** customers rarely know them (your feedback while recording). Orders are now found by description and spoken as product and date (decision 0006); 11 more Darija clips to record.
+- **The caller's words appear only after they stop:** `gemini-4-live` sends one finished input transcript per turn, no partials. No second STT (your call): the call page shows a "…" bubble while the caller speaks, from the mic level (done).
 
 ---
 
@@ -240,6 +249,8 @@ Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn
 | 9.9 | PR "Phase 9" | merged |
 
 **Exit:** optimized v1 passing the gate. **Book:** ch6, ch11 (E2–E10, D8, D9, A3, B6).
+
+From the first spoken demo call (2026-12-06): 9.6 must target **Darija mirroring on real voice** (greeting included) as its main objective, using the Phase 8 L3 language numbers, and add the demo call's turns (Darija in, French out) as optimization examples, not test cases.
 
 ---
 

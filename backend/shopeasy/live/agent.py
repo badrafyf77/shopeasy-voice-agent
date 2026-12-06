@@ -12,11 +12,28 @@ from __future__ import annotations
 from google.adk.agents import Agent
 from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.adk.models.base_llm import BaseLlm
+from google.adk.models.gemini_llm_connection import GeminiLlmConnection
 from google.genai import types
 
+from shopeasy.config import load_limits
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.state import Language
 from shopeasy.shop.rules import HandoffReason
+
+_adk_send_realtime = GeminiLlmConnection.send_realtime
+
+
+async def _send_realtime(self: GeminiLlmConnection, input) -> None:  # noqa: A002 (ADK's name)
+    """The caller's audio goes as `audio=`. ADK 2.16 uses the old `media=` field for every Live model it does
+    not know as 3.x, and gemini-4-live ignores it: the caller is never heard (docs/failures, 2026-12-06).
+    shortcut: patches ADK internals; drop it once ADK sends `audio=` for gemini-4 (the test will still pass)."""
+    if isinstance(input, types.Blob) and (input.mime_type or "").startswith("audio/"):
+        await self._gemini_session.send_realtime_input(audio=input)
+    else:
+        await _adk_send_realtime(self, input)
+
+
+GeminiLlmConnection.send_realtime = _send_realtime
 
 INSTRUCTION = """\
 You are Sara from ShopEasy, an online marketplace in Morocco, answering customers on a voice call. \
@@ -29,8 +46,9 @@ Darija, French or English.
 Greeting: when the call starts, say one short sentence in Darija that opens with "Salam, bonjour": \
 you are Sara from ShopEasy, and the call is recorded and transcribed.
 
-Speaking: one or two short sentences per turn, no lists. Keep every number, amount, date, status \
-and order number exactly as a tool gave it.
+Speaking: one or two short sentences per turn, no lists. Keep every number, amount, date and status \
+exactly as a tool gave it. Name an order by its product and date, as the shop does; say an order number \
+only if the customer said it first, and then digit by digit.
 
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
 policies or products. For all of these, call ask_shop at once, before you speak, and say what it \
@@ -87,8 +105,9 @@ def live_tools(call: CallTools) -> list:
     async def ask_shop(request_en: str, customer_words: str, language: Language):
         """Ask the shop's specialists about orders, deliveries, cancellations, returns, refunds,
         policies or products.
-        request_en: the request in English, with every reference resolved (order numbers, product
-        names, what "it" means). customer_words: the customer's last words exactly as heard.
+        request_en: the request in English, with every reference resolved (what "it" means). Pass the
+        order as the customer gave it, a number or a description ("the dress", "my last order"): the
+        shop finds it. customer_words: the customer's last words exactly as heard.
         language: the customer's language.
         Returns status answered with say (say it in the customer's language) and facts (keep them
         exact), and maybe next_action: confirm_action (ask a yes/no question about it, then call
@@ -119,6 +138,23 @@ def create_live_agent(call: CallTools, model: str | BaseLlm) -> Agent:
     )
 
 
+def voice_detection(vad: dict | None = None) -> types.AutomaticActivityDetection:
+    """Live's voice activity detection from config/limits.yaml `live.vad` (plan 8.4); unset = Gemini's default."""
+    vad = load_limits()["live"].get("vad") or {} if vad is None else vad
+    level = {"high": "HIGH", "low": "LOW"}
+    return types.AutomaticActivityDetection(
+        disabled=False,
+        start_of_speech_sensitivity=f"START_SENSITIVITY_{level[vad['start_sensitivity']]}"
+        if vad.get("start_sensitivity")
+        else None,
+        end_of_speech_sensitivity=f"END_SENSITIVITY_{level[vad['end_sensitivity']]}"
+        if vad.get("end_sensitivity")
+        else None,
+        silence_duration_ms=vad.get("silence_ms"),
+        prefix_padding_ms=vad.get("prefix_padding_ms"),
+    )
+
+
 def live_run_config(voice: str = "Kore") -> RunConfig:
     """Audio out with both transcriptions; no fixed language code, so Live follows the caller.
     Automatic VAD; sliding-window compression for 15-minute calls (book A1); session resumption so ADK
@@ -131,9 +167,7 @@ def live_run_config(voice: str = "Kore") -> RunConfig:
         speech_config=types.SpeechConfig(
             voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))
         ),
-        realtime_input_config=types.RealtimeInputConfig(
-            automatic_activity_detection=types.AutomaticActivityDetection(disabled=False)
-        ),
+        realtime_input_config=types.RealtimeInputConfig(automatic_activity_detection=voice_detection()),
         context_window_compression=types.ContextWindowCompressionConfig(sliding_window=types.SlidingWindow()),
         session_resumption=types.SessionResumptionConfig(),
     )

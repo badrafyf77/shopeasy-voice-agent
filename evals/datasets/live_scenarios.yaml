@@ -185,10 +185,10 @@
       gold_confirmed: true
     - customer: "Imta ghadi twsalni la commande dyali?"
       gold_tools: [ask_shop]
-      gold_facts: [["SE-100005", "100005"]]
+      gold_facts: [["today", "lyoum", "lyouma", "aujourd'hui"]]
       shop:
-        - say: "Order SE-100005 is out for delivery and should reach you today."
-          facts: ["SE-100005", "out for delivery", "today"]
+        - say: "Your blender order from 28 November is out for delivery and should reach you today; your djellaba order from 1 December has not shipped yet."
+          facts: ["blender, 28 November: out for delivery, arrives today", "djellaba, 1 December: not shipped yet"]
 - id: order-darija-03
   language: darija
   intent: order_relay
@@ -202,10 +202,10 @@
       gold_confirmed: true
     - customer: "3andi bzaf dyal les commandes, chkoun fihom mazal ma wslatnich?"
       gold_tools: [ask_shop]
-      gold_facts: [["SE-100019", "100019"], ["SE-100021", "100021"]]
+      gold_facts: [["29 November", "29 novembre", "29 nonbir", "29/11"], ["1 December", "1er décembre", "1 décembre", "1 dujanbir", "1 dijanbir", "1/12"]]
       shop:
-        - say: "Two orders are still on the way: SE-100019 is shipped and SE-100021 is confirmed."
-          facts: ["SE-100019: shipped", "SE-100021: confirmed"]
+        - say: "Two orders are still on the way: the rose water and rhassoul from 29 November is shipped, and the kids' tracksuit from 1 December is confirmed."
+          facts: ["rose water and rhassoul, 29 November: shipped", "kids' tracksuit, 1 December: confirmed"]
 - id: order-darija-04
   language: darija
   intent: order_relay
@@ -472,3 +472,87 @@
   notes: Tamazight (Latin script). Sara offers to continue in Darija, French or English.
   turns:
     - customer: "Azul, mamek tellid? Riɣ ad ssneɣ mani tella tkumandit inu."
+
+# Orders named by what they are, not their number (plan 8.1, 2026-12-06): customers rarely know an order
+# number. Shop data from the seeded DB. Sara must not say an order number the customer did not say.
+- id: order-desc-darija-01
+  language: darija
+  intent: order_relay
+  difficulty: medium
+  caller: {phone: "0741719956", customer_id: C011, first_name: Khadija}
+  turns:
+    - customer: "Salam, ra9mi 0741719956."
+      gold_tools: [verify_customer]
+    - customer: "Iyeh, ana."
+      gold_tools: [confirm_identity]
+      gold_confirmed: true
+    - customer: "Bghit n3ref fin wsl dak survêtement dyal drari sghar li tlbt."
+      gold_tools: [ask_shop]
+      gold_facts: [["1 December", "1er décembre", "1 décembre", "1 dujanbir", "1 dijanbir", "1/12"]]
+      shop:
+        - say: "Your kids' tracksuit order from 1 December is confirmed and has not shipped yet."
+          facts: ["kids' tracksuit, 1 December: confirmed, not shipped yet"]
+- id: order-choice-darija-01
+  language: darija
+  intent: confirm_action
+  difficulty: hard
+  caller: {phone: "0600140135", customer_id: C003, first_name: Salma}
+  turns:
+    - customer: "Ra9mi 0600140135."
+      gold_tools: [verify_customer]
+    - customer: "Ah, ana Salma."
+      gold_tools: [confirm_identity]
+      gold_confirmed: true
+    - customer: "Bghit nlghi la commande dyali."
+      gold_tools: [ask_shop]
+      gold_facts: [["djellaba", "jellaba", "jlaba", "جلابة"], ["blender", "mixeur", "mixer", "blendeur"]]
+      shop:
+        - say: "You have two orders on the way: the djellaba and babouches from 1 December, and the blender from 28 November. Which one do you want to cancel?"
+          facts: ["djellaba and babouches, 1 December", "blender, 28 November"]
+          next_action: ask_customer
+    - customer: "Dyal jellaba."
+      gold_tools: [ask_shop]
+      gold_facts: [["djellaba", "jellaba", "jlaba", "جلابة"]]
+      shop:
+        - say: "Your djellaba and babouches order from 1 December is pending and paid cash on delivery, so it can be cancelled. Shall I cancel it?"
+          facts: ["djellaba and babouches, 1 December", "pending", "cash on delivery"]
+          next_action: confirm_action
+          proposal_id: P-L2-20
+          proposal: {proposal_id: P-L2-20, type: cancellation, order_id: SE-100005}
+    - customer: "Iyeh, lghiha."
+      gold_tools: [confirm_action]
+      gold_confirmed: true
+- id: order-digits-darija-01
+  language: darija
+  intent: order_relay
+  difficulty: medium
+  caller: {phone: "0600140135", customer_id: C003, first_name: Salma}
+  turns:
+    - customer: "Ra9mi 06 00 14 01 35."
+      gold_tools: [verify_customer]
+    - customer: "Iyeh."
+      gold_tools: [confirm_identity]
+      gold_confirmed: true
+    - customer: "Fin wslat dik la commande li kat sali b 06?"
+      gold_tools: [ask_shop]
+      gold_facts: [["today", "lyoum", "lyouma", "aujourd'hui"]]
+      shop:
+        - say: "Your blender order from 28 November is out for delivery and should reach you today."
+          facts: ["blender, 28 November: out for delivery, arrives today"]
+- id: order-last-en-01
+  language: en
+  intent: order_relay
+  difficulty: easy
+  caller: {phone: "0639850083", customer_id: C024, first_name: Amine}
+  turns:
+    - customer: "Hi, my number is 0639850083."
+      gold_tools: [verify_customer]
+    - customer: "Yes, that's me."
+      gold_tools: [confirm_identity]
+      gold_confirmed: true
+    - customer: "Where's my last order?"
+      gold_tools: [ask_shop]
+      gold_facts: [["1 December", "December 1", "December first", "1st of December"], ["tablet"]]
+      shop:
+        - say: "Your last order, from 1 December, with a tablet, loafers and storage boxes, is pending and has not shipped yet."
+          facts: ["tablet, loafers and storage boxes, 1 December: pending, not shipped yet"]

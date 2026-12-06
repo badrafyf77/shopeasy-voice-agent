@@ -67,7 +67,12 @@ async def run(out_path: Path, only: list[str]) -> None:
         enable_tracing(settings.mlflow_tracking_uri, "shopeasy-smoke")
     except Exception as e:
         print(f"MLflow tracing off: {e}")
-    lm = make_lm(settings.brain_model, settings.openai_api_key, serving=True)  # no cache: real calls
+    lm = make_lm(
+        settings.brain_model,
+        settings.openai_api_key,
+        serving=True,
+        reasoning_effort=settings.brain_reasoning_effort,
+    )  # no cache: real calls
     rows = []
     cases = [c for c in CASES if not only or c[0] in only]
     for case_id, customer, language, request_en, words, expect in cases:

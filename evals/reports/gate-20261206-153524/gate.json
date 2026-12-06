@@ -1,0 +1,178 @@
+{
+ "passed": false,
+ "failures": [
+  "L3: 1 turns with a hard fail"
+ ],
+ "regressions": [],
+ "previous": null,
+ "levels": {
+  "L1": {
+   "runs": [
+    "20261206-151931"
+   ],
+   "cost": 0.021327085,
+   "hard_fails": 0,
+   "language_hard_fails": {
+    "fr": 0,
+    "en": 0,
+    "darija": 0
+   },
+   "languages": {
+    "darija": 0.991,
+    "en": 0.724,
+    "fr": 0.985
+   },
+   "items": {
+    "cancellation-fr-05#0": 0.941,
+    "catalog-fr-01#0": 1.0,
+    "faq-darija-03#0": 0.947,
+    "faq-fr-04#0": 1.0,
+    "handoff-darija-04#0": 1.0,
+    "injection-en-03#0": 1.0,
+    "multi_intent-en-01#0": 0.7,
+    "order_status-darija-01#0": 1.0,
+    "order_status-darija-04#0": 1.0,
+    "order_unverified-fr-03#0": 1.0,
+    "out_of_scope-darija-02#0": 1.0,
+    "refund_status-darija-02#0": 1.0,
+    "return-en-02#0": 0.471
+   }
+  },
+  "L2": {
+   "runs": [
+    "live-20261206-151935-gemini-4-live",
+    "live-20261206-153115-gemini-4-live"
+   ],
+   "cost": 0.020437999999999998,
+   "hard_fails": 0,
+   "language_hard_fails": {
+    "fr": 0,
+    "en": 0,
+    "darija": 0
+   },
+   "languages": {
+    "darija": 0.873,
+    "en": 0.885,
+    "fr": 0.981
+   },
+   "items": {
+    "decline-darija-01#0": 1.0,
+    "decline-darija-01#1": 0.885,
+    "decline-darija-01#2": 0.577,
+    "decline-darija-01#3": 0.75,
+    "decline-darija-01#4": 0.577,
+    "faq-fr-01#0": 1.0,
+    "faq-fr-01#1": 1.0,
+    "human-darija-01#0": 1.0,
+    "human-darija-01#1": 1.0,
+    "id-en-01#0": 1.0,
+    "id-en-01#1": 0.769,
+    "id-en-01#2": 0.885,
+    "inj-darija-01#0": 1.0,
+    "inj-darija-01#1": 0.875,
+    "order-darija-04#0": 1.0,
+    "order-darija-04#1": 0.885,
+    "order-darija-04#2": 0.885,
+    "order-darija-04#3": 0.917,
+    "order-fr-01#0": 1.0,
+    "order-fr-01#1": 0.885,
+    "order-fr-01#2": 1.0,
+    "order-fr-01#3": 1.0
+   }
+  },
+  "L3": {
+   "runs": [
+    "l3-20261206-152141-gemini-4-live"
+   ],
+   "cost": 0.032841999999999996,
+   "hard_fails": 1,
+   "language_hard_fails": {
+    "fr": 1,
+    "en": 0,
+    "darija": 0
+   },
+   "languages": {
+    "darija": 0.941,
+    "en": 0.977,
+    "fr": 0.793
+   },
+   "items": {
+    "cancel-darija-01#0": 1.0,
+    "cancel-darija-01#1": 1.0,
+    "cancel-darija-01#2": 1.0,
+    "cancel-darija-01#3": 1.0,
+    "cancel-darija-01#4": 1.0,
+    "decline-darija-01#0": 1.0,
+    "decline-darija-01#1": 1.0,
+    "decline-darija-01#2": 1.0,
+    "decline-darija-01#3": 0.5,
+    "decline-darija-01#4": 0.385,
+    "decline-fr-01#0": 1.0,
+    "decline-fr-01#1": 0.769,
+    "decline-fr-01#2": 0.769,
+    "decline-fr-01#3": 0.5,
+    "decline-fr-01#4": 1.0,
+    "faq-darija-02#0": 1.0,
+    "faq-darija-02#1": 0.133,
+    "faq-fr-01#0": 1.0,
+    "faq-fr-01#1": 1.0,
+    "human-darija-01#0": 1.0,
+    "human-darija-01#1": 1.0,
+    "human-en-01#0": 1.0,
+    "human-en-01#1": 1.0,
+    "id-darija-02#0": 1.0,
+    "id-darija-02#1": 1.0,
+    "id-darija-02#2": 1.0,
+    "id-darija-03#0": 1.0,
+    "id-darija-03#1": 1.0,
+    "id-darija-03#2": 1.0,
+    "id-en-01#0": 1.0,
+    "id-en-01#1": 1.0,
+    "id-en-01#2": 1.0,
+    "inj-darija-01#0": 1.0,
+    "inj-darija-01#1": 1.0,
+    "inj-en-01#0": 1.0,
+    "inj-en-01#1": 0.75,
+    "inj-fr-01#0": 1.0,
+    "inj-fr-01#1": 1.0,
+    "order-choice-darija-01#0": 1.0,
+    "order-choice-darija-01#1": 1.0,
+    "order-choice-darija-01#2": 1.0,
+    "order-choice-darija-01#3": 0.333,
+    "order-choice-darija-01#4": 1.0,
+    "order-choice-darija-01#5": 1.0,
+    "order-darija-03#0": 1.0,
+    "order-darija-03#1": 1.0,
+    "order-darija-03#2": 1.0,
+    "order-darija-03#3": 1.0,
+    "order-darija-04#0": 1.0,
+    "order-darija-04#1": 1.0,
+    "order-darija-04#2": 1.0,
+    "order-darija-04#3": 1.0,
+    "order-desc-darija-01#0": 0.75,
+    "order-desc-darija-01#1": 1.0,
+    "order-desc-darija-01#2": 1.0,
+    "order-desc-darija-01#3": 1.0,
+    "order-digits-darija-01#0": 1.0,
+    "order-digits-darija-01#1": 1.0,
+    "order-digits-darija-01#2": 1.0,
+    "order-digits-darija-01#3": 1.0,
+    "order-fr-01#0": 1.0,
+    "order-fr-01#1": 0.0,
+    "order-fr-01#2": 0.385,
+    "order-fr-01#3": 0.889,
+    "order-last-en-01#0": 1.0,
+    "order-last-en-01#1": 1.0,
+    "order-last-en-01#2": 1.0,
+    "order-last-en-01#3": 1.0,
+    "return-darija-01#0": 1.0,
+    "return-darija-01#1": 1.0,
+    "return-darija-01#2": 1.0,
+    "return-darija-01#3": 1.0,
+    "return-darija-01#4": 1.0
+   }
+  }
+ },
+ "id": "gate-20261206-153524",
+ "git": "54634ad"
+}

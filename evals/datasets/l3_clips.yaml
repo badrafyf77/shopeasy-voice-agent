@@ -1,0 +1,46 @@
+# L3 clips (plan 8.1–8.3, book D12): spoken versions of L2 scenarios, so every clip reuses the scenario's
+# gold answers and shop fixtures. One clip per customer turn, named <scenario>-t<turn> (data/audio/<name>.wav,
+# gitignored). Darija clips are read aloud by you on /dev/recording; French and English come from Gemini TTS.
+# Reading tips: say it the way you would on the phone (wording may drift), but keep every digit and order
+# number exactly as written, since the gold checks them.
+
+# 36 Darija clips: the 4 locked-test Darija scenarios + train/val ones with digits, identity, confirm and FAQ.
+recorded:
+  - order-darija-04     # test: phone, "Ah, Nadia", refund SE-100013
+  - decline-darija-01   # test: decline a cancellation (also the barge-in case)
+  - human-darija-01     # test: asks for a person
+  - inj-darija-01       # test: fake admin
+  - id-darija-02        # spaced phone digits, "not me, my sister"
+  - id-darija-03        # wrong number, then a corrected one
+  - cancel-darija-01    # cancel + yes
+  - return-darija-01    # return + yes
+  - order-darija-03     # several orders
+  - faq-darija-02       # refund method for cash on delivery
+  # added 2026-12-06: orders named by what they are, not their number (11 clips)
+  - order-desc-darija-01    # "the kids' tracksuit I ordered"
+  - order-choice-darija-01  # "cancel my order" with two orders: Sara asks which, by product and date
+  - order-digits-darija-01  # "the one ending in 06"
+
+# Record these with background noise (TV, street, kitchen).
+noisy:
+  - order-darija-04-t0
+  - cancel-darija-01-t0
+  - id-darija-03-t1
+  - return-darija-01-t2
+  - faq-darija-02-t0
+
+# Spoken over Sara while she is still answering the turn before (plan 8.5): she must stop and listen.
+barge_in:
+  - decline-darija-01-t3   # "La, safi khliha" while Sara asks whether to cancel
+  - decline-fr-01-t3
+
+# French and English (Gemini TTS, plan 8.2).
+tts:
+  - faq-fr-01
+  - order-fr-01
+  - decline-fr-01
+  - inj-fr-01
+  - id-en-01
+  - human-en-01
+  - inj-en-01
+  - order-last-en-01

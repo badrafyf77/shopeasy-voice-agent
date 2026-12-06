@@ -122,9 +122,9 @@ class Shop:
 
     def list_my_orders(self, caller: Caller) -> list[dict]:
         rows = self.conn.execute(
-            "SELECT o.*, (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS n_items, "
-            "(SELECT p.name FROM order_items i JOIN products p ON p.id = i.product_id WHERE i.order_id = o.id "
-            " ORDER BY i.id LIMIT 1) AS first_item FROM orders o WHERE o.customer_id = ? ORDER BY o.ordered_on DESC",
+            "SELECT o.*, (SELECT GROUP_CONCAT(name, char(31)) FROM (SELECT p.name FROM order_items i "
+            "JOIN products p ON p.id = i.product_id WHERE i.order_id = o.id ORDER BY i.id)) AS item_names "
+            "FROM orders o WHERE o.customer_id = ? ORDER BY o.ordered_on DESC",
             (self._customer(caller),),
         ).fetchall()
         return [
@@ -134,8 +134,7 @@ class Shop:
                 "status": r["status"],
                 "payment_method": r["payment_method"],
                 "total_dh": r["total_dh"],
-                "items": r["n_items"],
-                "first_item": r["first_item"],
+                "items": r["item_names"].split("\x1f") if r["item_names"] else [],  # to match "the dress"
             }
             for r in rows
         ]

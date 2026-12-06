@@ -147,7 +147,12 @@ async def run(args) -> Path:
     chosen = [s for s in scenarios if s.id in wanted][: args.limit or None]
     real = not args.fake
     lm = (
-        make_lm(settings.brain_model, settings.openai_api_key, serving=True)
+        make_lm(
+            settings.brain_model,
+            settings.openai_api_key,
+            serving=True,
+            reasoning_effort=settings.brain_reasoning_effort,
+        )
         if real
         else scripted_lm(demo_respond)[0]
     )
@@ -195,7 +200,8 @@ async def run(args) -> Path:
         ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=REPO_ROOT
     ).stdout.strip()
     run_id = datetime.now(UTC).strftime("%Y%m%d-%H%M%S") + ("-fake" if args.fake else "")
-    meta = {"model": settings.brain_model if real else "fake", "splits": args.split, "cost": cost, "git": git}
+    meta = {"model": settings.brain_model if real else "fake", "splits": args.split, "cost": cost, "git": git,
+            "reasoning_effort": settings.brain_reasoning_effort}  # fmt: skip
     out = args.reports / run_id
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.jsonl").write_text(
