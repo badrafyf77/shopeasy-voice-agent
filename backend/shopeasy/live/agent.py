@@ -12,11 +12,27 @@ from __future__ import annotations
 from google.adk.agents import Agent
 from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.adk.models.base_llm import BaseLlm
+from google.adk.models.gemini_llm_connection import GeminiLlmConnection
 from google.genai import types
 
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.state import Language
 from shopeasy.shop.rules import HandoffReason
+
+_adk_send_realtime = GeminiLlmConnection.send_realtime
+
+
+async def _send_realtime(self: GeminiLlmConnection, input) -> None:  # noqa: A002 (ADK's name)
+    """The caller's audio goes as `audio=`. ADK 2.16 uses the old `media=` field for every Live model it does
+    not know as 3.x, and gemini-4-live ignores it: the caller is never heard (docs/failures, 2026-12-06).
+    shortcut: patches ADK internals; drop it once ADK sends `audio=` for gemini-4 (the test will still pass)."""
+    if isinstance(input, types.Blob) and (input.mime_type or "").startswith("audio/"):
+        await self._gemini_session.send_realtime_input(audio=input)
+    else:
+        await _adk_send_realtime(self, input)
+
+
+GeminiLlmConnection.send_realtime = _send_realtime
 
 INSTRUCTION = """\
 You are Sara from ShopEasy, an online marketplace in Morocco, answering customers on a voice call. \
