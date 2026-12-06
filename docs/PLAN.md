@@ -268,6 +268,8 @@ From the first spoken demo call (2026-12-06): 9.6 must target **Darija mirroring
 | 10.5 | PAID (ask, ~$1): final release-gate run; tag `v1.0` | tag pushed |
 
 10.5 result (2026-12-06): gate `gate-20261206-174415` **failed** ($0.078): one L2 `identity_skipped` turn (`order-fr-01#1`, Sara confirmed before the caller answered; the code guard blocked it, the same scenario as the previous gate's L3 hard fail) and L2 French 0.86 < 0.98 from that scenario. No hard fail in L1 or L3. Your rule: tag only on a pass, so **no `v1.0` tag yet**; it waits for Phase 9 (the identity read-back is its first example).
+
+Phase 10 fixes (2026-12-06, list confirmed by you): Sara waits after the name read-back, a new question is not a yes, a yes/no answer goes to `confirm_action`, `wait_for_answer` is never announced as done, the caller's language is repeated in every tool result, natural Darija phrases checked by you; brain: misheard order numbers, specialist questions, `report_injection` alone, reviewer and FAQ wording. Three check rounds (~$0.27): L2 0.98 with every language right, L3 Darija replies 100% (was 79%), the identity hard fail gone. Gate `gate-20261206-190017` **failed** again ($0.078): one L3 `unfaithful_relay` (Live heard "SE-10003", Sara read out a different number), L3 French 0.87 < 0.94. Not tagged. Open: Live's input transcript sometimes holds Sara's own words or the previous turn (the "Ah." turn was "heard" as "Sme7 lia, wach nti Salma?"), and Darija digit capture fell from 0.8–1.0 to ~0.7 after the fixes.
 | 10.6 | PR "Phase 10" | merged |
 
 **Exit:** v1 tagged. **Book:** ch10 (H7, H8).

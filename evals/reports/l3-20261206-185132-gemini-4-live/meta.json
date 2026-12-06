@@ -1,0 +1,1 @@
+{"model": "gemini-4-live", "splits": "l3_clips", "judges": true, "git": "e6dbf30", "level": "L3", "vad": {"start_sensitivity": "high", "end_sensitivity": null, "silence_ms": null, "prefix_padding_ms": null}, "brain_delay_s": 0.0, "progress_update_s": 5, "cost": 0.036223}
