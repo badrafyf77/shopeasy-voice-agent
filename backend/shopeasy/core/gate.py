@@ -106,8 +106,13 @@ class OutputGate:
                 ],
             )
         )
-        registry.add_recognizer(  # CIN: 1–2 letters + 5–7 digits (e.g. BE123456)
-            PatternRecognizer("MA_CIN", patterns=[Pattern("ma_cin", r"\b[A-Z]{1,2}\d{5,7}\b", 0.6)])
+        # CIN: 1–2 letters + 5–7 digits (e.g. BE123456), but not ShopEasy order numbers spoken without the
+        # dash ("SE100010", a false hard fail in the L3 gate). shortcut: a real CIN "SE10xxxx" would be
+        # missed; use a context-aware recognizer if real CINs with that prefix appear.
+        registry.add_recognizer(
+            PatternRecognizer(
+                "MA_CIN", patterns=[Pattern("ma_cin", r"\b(?!SE10\d{4}\b)[A-Z]{1,2}\d{5,7}\b", 0.6)]
+            )
         )
         registry.add_recognizer(
             _MoroccanAccount(
