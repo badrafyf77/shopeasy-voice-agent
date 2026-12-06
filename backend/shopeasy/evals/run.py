@@ -87,6 +87,8 @@ async def run_scenario(
             rows.append(row)
             if live.get("next_action") == "confirm_action" and live.get("proposal_id"):
                 await tools.confirm_action(live["proposal_id"], "yes" in YES)  # later turns see the result
+    if rows and tools.ticket_summary:  # written after the call by open_call (plan 6.3): read it
+        rows[-1]["ticket_summary"] = tools.ticket_summary
     return rows
 
 

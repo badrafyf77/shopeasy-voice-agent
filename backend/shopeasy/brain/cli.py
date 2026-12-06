@@ -24,6 +24,7 @@ import dspy
 from shopeasy.brain.brain import ShopBrain
 from shopeasy.brain.fake_lm import demo_respond, scripted_lm
 from shopeasy.brain.lm import check_native_tool_calling, make_lm
+from shopeasy.brain.summary import TicketSummarizer
 from shopeasy.config import Settings, load_settings
 from shopeasy.core.gate import OutputGate
 from shopeasy.core.gateway import ShopGateway
@@ -101,6 +102,8 @@ async def open_call(
             )
         brain.set_lm(lm)
         check_native_tool_calling(brain)
+        summarizer = TicketSummarizer()
+        summarizer.set_lm(lm)
 
         store = CallStore(gateway.record_call)
         state = await store.start("cli-" + secrets.token_hex(3))
@@ -114,6 +117,7 @@ async def open_call(
                 brain=brain,
                 gate=OutputGate.from_limits(settings.limits, known_names=[]),
                 refunds=refunds,
+                summarizer=summarizer,
             )
             if customer:
                 phone = conn.execute("SELECT phone FROM customers WHERE id = ?", (customer,)).fetchone()
@@ -124,6 +128,7 @@ async def open_call(
                 say(f"(verified as {(await tools.confirm_identity(True))['first_name']}, {customer})")
             yield tools
             await store.end(state.call_id, "resolved")
+            await tools.finish()
 
 
 YES = ("y", "yes", "oui", "ah", "iyeh")

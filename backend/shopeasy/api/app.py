@@ -21,7 +21,8 @@ from pydantic import ValidationError
 from shopeasy.api import manager
 from shopeasy.api.messages import AudioMessage, ControlMessage, TextMessage, browser_message
 from shopeasy.brain.brain import build_brain
-from shopeasy.brain.lm import configure_serving_cache
+from shopeasy.brain.lm import configure_serving_cache, make_lm
+from shopeasy.brain.summary import TicketSummarizer
 from shopeasy.config import settings
 from shopeasy.core.gate import OutputGate
 from shopeasy.core.gateway import ShopGateway
@@ -67,6 +68,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     gateway = ShopGateway(settings.mcp_readonly_url, settings.mcp_readwrite_url, token_service(settings))
     app.state.gateway = gateway
     app.state.brain = build_brain(settings, serving=True)  # refuses LMs without native tool calls
+    app.state.summarizer = TicketSummarizer()
+    app.state.summarizer.set_lm(make_lm(settings.brain_model, settings.openai_api_key, serving=True))
     rt = Runtime()
     rt.session_service = InMemorySessionService()
     rt.store = CallStore(gateway.record_call)
@@ -117,6 +120,7 @@ async def live(websocket: WebSocket) -> None:
         brain=websocket.app.state.brain,
         gate=rt.gate,
         refunds=websocket.app.state.refunds,
+        summarizer=websocket.app.state.summarizer,
     )
     runner = Runner(
         app_name=APP_NAME,
@@ -154,6 +158,7 @@ async def live(websocket: WebSocket) -> None:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await rt.store.end(state.call_id, "hung_up")
+        await tools.finish()  # the staff note for a handoff ticket, once the caller is gone
         await rt.session_service.delete_session(app_name=APP_NAME, user_id=user_id, session_id=state.call_id)
         with contextlib.suppress(Exception):
             await websocket.close()

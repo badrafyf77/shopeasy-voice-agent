@@ -21,6 +21,7 @@ from shopeasy.core.limits import (
     brain_budget_left,
     charge_brain_calls,
     on_injection_attempt,
+    on_unresolved,
     with_progress_and_timeout,
 )
 from shopeasy.core.state import CallState, CallStore, Language, ProposalRef
@@ -42,6 +43,7 @@ class CallTools:
         brain=None,  # ShopBrain (Phase 3); optional so identity/action tools work without it
         gate: OutputGate | None = None,
         refunds=None,  # RefundWorkflow
+        summarizer=None,  # TicketSummarizer: the staff note, written after the call
     ):
         self.state, self.store, self.gateway, self.limits, self.observer = (
             state,
@@ -50,8 +52,9 @@ class CallTools:
             limits,
             observer,
         )
-        self.brain, self.gate, self.refunds = brain, gate, refunds
+        self.brain, self.gate, self.refunds, self.summarizer = brain, gate, refunds, summarizer
         self._callback: str | None = None
+        self._reason: str | None = None  # the ticket's reason code
         self._doing = "idle"
         # customer turns seen (typed or transcribed): a confirm needs one after the question (decision 0004)
         self._turns, self._turn_seen = 0, asyncio.Event()
@@ -59,6 +62,8 @@ class CallTools:
         self._offered_at: dict[str, int] = {}
         self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
         self.last_flags: tuple = ()
+        self.exchanges: list[dict] = []  # what the shop was asked and answered: input of the staff summary
+        self.ticket_summary: str | None = None
 
     def _emit(self, kind: str, data: dict, security: bool = False) -> None:
         if self.observer:
@@ -163,10 +168,13 @@ class CallTools:
             except Exception as e:  # transport failure: the outcome is unknown, keep the proposal
                 log.warning("execute_proposal failed: %s", e)
                 self.state.open_proposals[ref.proposal_id] = ref  # still pending: the customer can retry
-                return self._done("confirm_action", started, {"status": "technical_problem"})
+                return self._done(
+                    "confirm_action", started, self._unresolved({"status": "technical_problem"})
+                )
         self.state.active_order_id = ref.order_id
         await self._start_refund_workflow(result)
         out = {"status": "done", **{k: v for k, v in result.items() if k != "proposal_id"}}
+        self.exchanges.append({"action": ref.type, "order_id": ref.order_id, "result": "done"})
         return self._done("confirm_action", started, out)
 
     async def _start_refund_workflow(self, result: dict) -> None:
@@ -215,7 +223,7 @@ class CallTools:
                 )
         except Exception:
             log.exception("brain failed")
-            return {"status": "technical_problem"}
+            return self._unresolved({"status": "technical_problem"})
         charge_brain_calls(s, self.limits, pred.lm_calls)
         end_call = False
         if pred.injection:
@@ -235,10 +243,23 @@ class CallTools:
         for flag in checked.flags:
             self._emit("gate_flag", {"kind": flag.kind, "hard": flag.hard}, security=flag.hard)
         out = {"status": "answered", **for_live(checked.answer)}
+        self.exchanges.append(
+            {"request": request_en, "answer": checked.answer.say, "next_action": checked.answer.next_action}
+        )
+        if getattr(pred, "failed", False):
+            out = self._unresolved(out)
         if checked.answer.next_action == "handoff":  # the ticket comes from code, not from Live's next move
             out |= await self._ticket(checked.answer.handoff_reason or "technical_failure")
         if end_call:
             out["end_call"] = True
+        return out
+
+    def _unresolved(self, out: dict) -> dict:
+        """A technical failure left the customer without an answer. After the limit (2), Sara offers a
+        person (ARCHITECTURE §1: technical failure after a retry), unless a ticket already exists."""
+        if on_unresolved(self.state, self.limits) == "offer_human" and self.state.ticket_id is None:
+            self._emit("limit", {"kind": "unresolved", "attempts": self.state.counters.unresolved_attempts})
+            return out | {"offer_human": True}
         return out
 
     # --- handoff ----------------------------------------------------------------------------------
@@ -264,14 +285,35 @@ class CallTools:
                 log.error("ticket creation failed: %s", e)
                 return {"ticket_id": None, "ticket_error": True}
             self.state.ticket_id, self.state.outcome = t["ticket_id"], "handoff"
+            self._reason = reason
             self._emit("handoff", {"reason": reason, "ticket_id": t["ticket_id"]})
             await self.store.save(self.state)
             self._callback = t["callback"]
         return {"ticket_id": self.state.ticket_id, "callback": self._callback}
 
-    def _summary(self, reason: str) -> str:
-        # shortcut: template summary; Phase 6 replaces it with a DSPy summary in FR/EN for the staff.
+    async def finish(self) -> None:
+        """After the call: replace the ticket's template summary with the staff note (EN + FR, masked).
+        On failure the template stays."""
         s = self.state
+        if s.ticket_id is None or self.summarizer is None:
+            return
+        try:
+            note = await self.summarizer.acall(
+                reason=self._reason or "technical_failure",
+                call_state=s.for_prompt() | {"counters": s.counters.model_dump()},
+                exchanges=self.exchanges[-10:],
+            )
+            if self.gate:
+                note = self.gate.mask(note)[0]
+            await self.gateway.set_ticket_summary(s.call_id, s.ticket_id, note)
+            self.ticket_summary = note
+        except Exception as e:  # the template summary is still on the ticket
+            log.warning("ticket summary failed for %s: %s", s.call_id, e)
+
+    def _summary(self, reason: str) -> str:
+        # the summary until the call ends; then `finish()` writes the DSPy staff note (EN + FR)
+        s = self.state
+        last = next((e["request"] for e in reversed(self.exchanges) if "request" in e), None)
         who = (
             f"verified customer {s.customer_id} ({s.identity.first_name})"
             if s.customer_id
@@ -279,5 +321,5 @@ class CallTools:
         )
         return (
             f"Reason: {reason}. Caller: {who}. Language: {s.language or 'unknown'}. "
-            f"Goal: {s.goal or 'not stated'}. Active order: {s.active_order_id or 'none'}."
+            f"Goal: {s.goal or last or 'not stated'}. Active order: {s.active_order_id or 'none'}."
         )

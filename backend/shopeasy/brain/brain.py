@@ -300,6 +300,8 @@ class ShopBrain(dspy.Module):
             if proposal
             else None,
             injection=plan.injection,
+            # every specialist failed (errors or budget): the customer got no answer, code counts it
+            failed=plan.final is None and all(a.get("failed") for a in out["answers"]),
             calls=out["calls"],
             answers=out["answers"],
             steps=steps,

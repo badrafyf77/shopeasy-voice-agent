@@ -71,7 +71,8 @@ def live_tools(call: CallTools) -> list:
         exactly that action. proposal_id: from ask_shop. confirmed: the customer's answer.
         Returns status: done (tell them the result) · not_confirmed_by_customer · unknown_proposal ·
         identity_not_verified · failed (with reason) · technical_problem · wait_for_answer (the customer
-        has not answered yet: wait for their answer, then call again)."""
+        has not answered yet: wait for their answer, then call again). With offer_human: true, offer
+        that a person calls them back; if they accept, call transfer_to_human with technical_failure."""
         return await call.confirm_action(proposal_id, confirmed)
 
     async def ask_shop(request_en: str, customer_words: str, language: Language):
@@ -85,7 +86,8 @@ def live_tools(call: CallTools) -> list:
         confirm_action with proposal_id) · ask_customer (ask the question in say) · handoff (ticket_id:
         tell them the callback). Other statuses: still_working (say one more short waiting line) ·
         timeout (apologize and tell them the callback) · technical_problem (apologize, offer to try
-        again)."""
+        again). With offer_human: true, the problem keeps coming back: offer that a person calls them
+        back; if they accept, call transfer_to_human with technical_failure."""
         async for update in call.ask_shop(request_en, customer_words, language):
             yield update
 

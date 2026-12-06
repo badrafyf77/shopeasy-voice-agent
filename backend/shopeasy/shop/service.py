@@ -664,6 +664,21 @@ class Shop:
             self._audit(caller, "create_ticket", tid, {"reason_code": reason_code})
         return {"ticket_id": tid, "callback": CALLBACK_PROMISE}
 
+    def set_ticket_summary(self, caller: Caller, ticket_id: str, summary: str) -> dict:
+        """System only, and only for a ticket of the token's own call: the after-call staff summary."""
+        self._system(caller)
+        if not summary.strip():
+            raise ShopError("empty_summary", "Write a short summary for the staff.")
+        with self._transaction():
+            cur = self.conn.execute(
+                "UPDATE tickets SET summary = ? WHERE id = ? AND call_id = ?",
+                (summary.strip()[:2000], ticket_id, caller.call_id),
+            )
+            if cur.rowcount == 0:
+                raise ShopError("ticket_not_found", f"No ticket {ticket_id} for this call.")
+            self._audit(caller, "set_ticket_summary", ticket_id, {})
+        return {"ticket_id": ticket_id}
+
     def add_notification(self, caller: Caller, customer_id: str, title: str, body: str) -> dict:
         self._system(caller)
         if not self.conn.execute("SELECT 1 FROM customers WHERE id = ?", (customer_id,)).fetchone():

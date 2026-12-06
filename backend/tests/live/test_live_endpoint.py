@@ -31,6 +31,7 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
     )
     app = app_module.app
     app.state.gateway, app.state.brain, app.state.refunds = FakeGateway(), FakeBrain(), None
+    app.state.summarizer = None
 
     with TestClient(app).websocket_connect("/live") as ws:  # no lifespan: the runtime above is used
         while not ((m := ws.receive_json())["type"] == "output_transcript" and not m["partial"]):

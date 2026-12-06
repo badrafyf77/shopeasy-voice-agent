@@ -106,6 +106,11 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
         return call(shop.create_ticket, reason_code, summary)
 
     @mcp.tool()
+    async def set_ticket_summary(ticket_id: str, summary: str) -> dict:
+        """System only: replace the summary of a ticket from the token's call (after-call staff note)."""
+        return call(shop.set_ticket_summary, ticket_id, summary)
+
+    @mcp.tool()
     async def add_notification(
         customer_id: Annotated[str, Field(description="Customer id, e.g. C001.")],
         title: str,

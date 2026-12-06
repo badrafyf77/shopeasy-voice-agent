@@ -17,6 +17,7 @@ from shopeasy.core.live_tools import CallTools
 from shopeasy.core.refunds import open_refund_workflow
 from shopeasy.core.state import CallStore, ProposalRef
 from shopeasy.observability.events import EventBus, Observer
+from shopeasy.shop.rules import HANDOFF_REASONS
 from shopeasy.shop.service import Caller
 
 from tests.mcp_harness import harness_gateway
@@ -402,3 +403,97 @@ async def test_an_action_confirmed_before_the_customer_answered_stays_open(setup
     assert "PR-AAAA1111" in tools.state.open_proposals and setup[1].executed == []
     tools.note_customer_turn()
     assert (await tools.confirm_action("PR-AAAA1111", True))["status"] == "done"
+
+
+# --- unresolved counter, staff summary, every handoff reason (plan 6.3) ---------------------------
+
+
+async def test_second_technical_failure_offers_a_person(setup):
+    class Broken:
+        async def acall(self, **kw):
+            raise RuntimeError("boom")
+
+    tools = tools_with(setup, Broken())
+    first, second = (await updates(tools))[0], (await updates(tools))[0]
+    assert first == {"status": "technical_problem"}
+    assert second == {"status": "technical_problem", "offer_human": True}
+    assert tools.state.counters.unresolved_attempts == 2
+
+
+async def test_a_brain_answer_with_every_specialist_failed_counts_as_unresolved(setup):
+    class AllFailed(FakeBrain):
+        async def acall(self, **kw):
+            pred = await super().acall(**kw)
+            pred.failed = True
+            return pred
+
+    tools = tools_with(setup, AllFailed(ShopAnswer(say="Sorry, I couldn't get that information.")))
+    outs = [(await updates(tools))[0] for _ in range(2)]
+    assert [o.get("offer_human", False) for o in outs] == [False, True]
+    ok = tools_with(setup, FakeBrain())  # a good answer does not count
+    assert "offer_human" not in (await updates(ok))[0]
+
+
+class FakeSummarizer:
+    def __init__(self, note="EN: Salma, phone 0612345678, wants a person.\nFR: Salma veut une personne."):
+        self.note, self.calls = note, []
+
+    async def acall(self, **kw):
+        self.calls.append(kw)
+        if isinstance(self.note, Exception):
+            raise self.note
+        return self.note
+
+
+async def test_finish_writes_a_masked_staff_note_on_the_ticket(setup):
+    tools, gw, _, tmp_path = setup
+    written = []
+
+    async def set_ticket_summary(call_id, ticket_id, summary):
+        written.append((ticket_id, summary))
+        return {"ticket_id": ticket_id}
+
+    gw.set_ticket_summary = set_ticket_summary
+    answer = ShopAnswer(say="A colleague will call.", next_action="handoff", handoff_reason="payment_dispute")
+    summarizer = FakeSummarizer()
+    t = CallTools(
+        tools.state, tools.store, gw, LIMITS, brain=FakeBrain(answer), gate=GATE, summarizer=summarizer
+    )
+    await updates(t, request="I was charged twice")
+    assert "Goal: I was charged twice" in gw.tickets[0][2]  # the template, during the call
+    await t.finish()
+    [kw] = summarizer.calls
+    assert kw["reason"] == "payment_dispute" and kw["exchanges"][0]["request"] == "I was charged twice"
+    assert written[0][0] == "TK-1" and "0612345678" not in written[0][1] and t.ticket_summary
+
+    broken = CallTools(tools.state, tools.store, gw, LIMITS, summarizer=FakeSummarizer(RuntimeError("down")))
+    await broken.finish()  # no crash; the template stays
+    no_ticket = FakeSummarizer()
+    tools.state.ticket_id = None
+    await CallTools(tools.state, tools.store, gw, LIMITS, summarizer=no_ticket).finish()
+    assert no_ticket.calls == []
+
+
+@pytest.mark.parametrize("reason", HANDOFF_REASONS)
+async def test_every_handoff_reason_ends_in_a_ticket_in_the_shop(reason, apps, tokens):
+    """ARCHITECTURE §1's 9 codes, each through the path that raises it, into the real shop."""
+    gateway = harness_gateway(apps, tokens)
+    store = CallStore(gateway.record_call)
+    state = await store.start(f"call-{reason}")
+    limits = dataclasses.replace(LIMITS, ask_shop_progress_update_s=0.05, ask_shop_timeout_s=0.2)
+
+    def tools(brain=None):
+        return CallTools(state, store, gateway, limits, brain=brain, gate=GATE)
+
+    if reason == "identity_failed":  # 3 unknown numbers
+        out = [await tools().verify_customer("0600000001") for _ in range(3)][-1]
+    elif reason == "technical_failure":  # the brain is too slow
+        out = (await updates(tools(FakeBrain(delay=5))))[-1]
+    elif reason == "call_time_limit":  # what LiveCall does at 15 minutes (tests/live/test_sara.py)
+        out = await tools().transfer_to_human(reason)
+    else:  # the brain's supervisor hands off (brain evals check it picks the right code)
+        answer = ShopAnswer(say="A colleague will call you.", next_action="handoff", handoff_reason=reason)
+        out = (await updates(tools(FakeBrain(answer))))[-1]
+    assert out["ticket_id"] and out["callback"]
+    row = apps["shop"].conn.execute("SELECT reason_code FROM tickets WHERE id = ?", (out["ticket_id"],))
+    assert row.fetchone()[0] == reason and state.outcome == "handoff"

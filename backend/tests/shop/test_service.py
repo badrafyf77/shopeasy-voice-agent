@@ -211,6 +211,9 @@ def test_refund_proposals_are_checked_against_the_order(shop):
         == "amount_exceeds_refundable"
     )
     assert err(shop.propose_refund, caller("C004"), tv, "store_credit", "test") == "method_not_allowed"
+    assert err(shop.propose_refund, caller("C004"), tv, "card", "test", amount_dh=0) == (
+        "amount_exceeds_refundable"
+    )
     p = shop.propose_refund(caller("C004"), tv, "card", "screen arrived cracked", amount_dh=500)
     done = shop.execute_proposal(caller("C004", write=[tv]), p["proposal_id"], True)
     assert done["refund_status"] == "pending_approval"
@@ -228,6 +231,18 @@ def test_tickets_work_for_unverified_callers_with_a_valid_reason(shop):
     t = shop.create_ticket(caller(), "identity_failed", "Caller could not confirm identity 3 times.")
     assert t["ticket_id"].startswith("TK-") and "24 hours" in t["callback"]
     assert err(shop.create_ticket, caller(), "because", "x") == "invalid_reason_code"
+
+
+def test_ticket_summary_is_system_only_and_for_the_tokens_own_call(shop):
+    t = shop.create_ticket(caller("C001"), "asks_for_human", "template")
+    system = caller(scopes={"system"})
+    assert err(shop.set_ticket_summary, caller("C001"), t["ticket_id"], "EN: x") == "forbidden"
+    assert err(shop.set_ticket_summary, caller(scopes={"system"}, call="call-2"), t["ticket_id"], "x") == (
+        "ticket_not_found"
+    )
+    shop.set_ticket_summary(system, t["ticket_id"], "EN: wants a person\nFR: veut une personne")
+    row = shop.conn.execute("SELECT summary FROM tickets WHERE id = ?", (t["ticket_id"],)).fetchone()
+    assert row[0].startswith("EN: wants a person")
     assert err(shop.create_ticket, caller("C001"), "asks_for_human", "  ") == "empty_summary"
 
 

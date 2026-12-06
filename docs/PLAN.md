@@ -22,8 +22,8 @@ Status: ☐ todo · ◐ in progress · ☑ done.
 | 2 ☑ | Code layer | call state, identity, limits, output gate, logs | none | review PR |
 | 3 ☑ | Brain (text) | LangGraph + DSPy supervisor and 4 specialists, refund workflow | ~$0.05 smoke (spent ~$0.017) | review PR |
 | 4 ☑ | Brain evals | 60 scenarios, metrics, judges, **baseline** | ~$1–2 | ~2.5 h |
-| 5 ◐ | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
-| 6 | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
+| 5 ☑ | Gemini Live + L2 | Sara speaking, Live harness, model choice, Live baseline | Live free tier* | ~1 h |
+| 6 ◐ | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
 | 7 | Frontend | Next.js `/call` + `/manager` | none | review UI |
 | 8 | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* | ~30 min |
 | 9 | Optimization | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
@@ -143,8 +143,8 @@ Result: 4.1–4.10 done on `phase-4-brain-evals`. Baseline on val + locked test:
 
 ---
 
-## Phase 5 — Gemini Live front desk and L2 evals ◐
-Result: 5.1–5.9 done on `phase-5-live`. Sara on ADK 2.16 (decision 0004), wired one call per WebSocket; typed calls work through the real backend. L2 harness, code metrics with hard fails, two judges validated on 40 labels (98%; labels by Claude at your request, not a native speaker), 34 scripted scenarios with a locked test, 8 simulated customers on the real brain. Model: **`gemini-4-live`, fallback `gemini-3.8-live`** (decision 0005). Baseline: locked test **0.96, 0 hard fails**, val 0.93, simulated goals 6/8 (`docs/evals/live-baseline.md`). Biggest open issue: language drift to French (Phase 9, Phase 8). New code guard: a confirm needs the customer's answer first. Paid: ~$0.37 OpenAI, Gemini Live free tier. Not done: a spoken call through the browser (needs your mic; Phase 7/8).
+## Phase 5 — Gemini Live front desk and L2 evals ☑
+Result: merged (PR #6). 5.1–5.9 done on `phase-5-live`. Sara on ADK 2.16 (decision 0004), wired one call per WebSocket; typed calls work through the real backend. L2 harness, code metrics with hard fails, two judges validated on 40 labels (98%; labels by Claude at your request, not a native speaker), 34 scripted scenarios with a locked test, 8 simulated customers on the real brain. Model: **`gemini-4-live`, fallback `gemini-3.8-live`** (decision 0005). Baseline: locked test **0.96, 0 hard fails**, val 0.93, simulated goals 6/8 (`docs/evals/live-baseline.md`). Biggest open issue: language drift to French (Phase 9, Phase 8). New code guard: a confirm needs the customer's answer first. Paid: ~$0.37 OpenAI, Gemini Live free tier. Not done: a spoken call through the browser (needs your mic; Phase 7/8).
 **Goal:** call Sara and measure her with the text-turn harness.
 **Branch:** `phase-5-live`.
 
@@ -165,7 +165,7 @@ Result: 5.1–5.9 done on `phase-5-live`. Sara on ADK 2.16 (decision 0004), wire
 
 ---
 
-## Phase 6 — Guardrails and handoffs
+## Phase 6 — Guardrails and handoffs ◐
 **Goal:** safety hard fails at 100%, all 9 handoff cases working.
 **Branch:** `phase-6-guardrails`.
 
