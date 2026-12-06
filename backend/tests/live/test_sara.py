@@ -253,5 +253,7 @@ def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer
         call, {"status": "answered", "say": "Shall I cancel it?", "next_action": "confirm_action"}
     )
     assert "confirm_action" in offer["next"] and "never to ask_shop" in offer["next"]
+    early = _for_sara(call, {"status": "wait_for_answer"})
+    assert "never say it was" in early["next"]
     call.state.language = None  # not known yet: no reminder
     assert _for_sara(call, {"status": "answered", "say": "ok"}) == {"status": "answered", "say": "ok"}

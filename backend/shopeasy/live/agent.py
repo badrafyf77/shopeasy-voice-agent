@@ -97,6 +97,8 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "confirm_action": "Ask this yes/no question. The customer's answer, even if they cut you off, goes to "
     "confirm_action with this proposal_id, never to ask_shop.",
     "ask_customer": "Ask the question in say. Pass the customer's answer to ask_shop.",
+    "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
+    "customer's answer, then call this tool again with it.",
 }
 
 
@@ -118,7 +120,8 @@ def live_tools(call: CallTools) -> list:
     async def verify_customer(phone: str, language: Language | None = None) -> dict:
         """Find the caller from the phone number they said; needed before anything about their orders.
         Call it only once the caller has said a number, never with a placeholder.
-        phone: the digits exactly as you heard them. language: the language the caller speaks.
+        phone: the digits exactly as you heard them. language: the language of the caller's own words;
+        leave it out if they only said a number or "allô".
         Returns status: confirm_name (ask if they are first_name, then wait for their answer) ·
         invalid_phone (ask them to repeat the number) · not_found (ask them to check the number) ·
         already_verified · handoff (a person will call back: tell them the callback) · technical_problem
