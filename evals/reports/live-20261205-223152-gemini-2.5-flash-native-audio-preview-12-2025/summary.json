@@ -1,0 +1,159 @@
+{
+ "model": "gemini-2.5-flash-native-audio-preview-12-2025",
+ "splits": "train,val",
+ "judges": true,
+ "git": "983a5c5",
+ "cost": 0.013477,
+ "summary": {
+  "all": {
+   "n": 79,
+   "score": 0.538,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 2.09,
+   "p95_s": 8.24
+  },
+  "language": {
+   "darija": {
+    "n": 44,
+    "score": 0.503,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.87,
+    "p95_s": 5.9
+   },
+   "en": {
+    "n": 8,
+    "score": 0.707,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 3.15,
+    "p95_s": 8.24
+   },
+   "fr": {
+    "n": 21,
+    "score": 0.467,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 0.0,
+    "p95_s": 4.31
+   },
+   "msa": {
+    "n": 2,
+    "score": 0.75,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 19.65,
+    "p95_s": 19.65
+   },
+   "other": {
+    "n": 4,
+    "score": 0.847,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 3.57,
+    "p95_s": 4.34
+   }
+  },
+  "intent": {
+   "confirm_action": {
+    "n": 15,
+    "score": 0.337,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 0.0,
+    "p95_s": 2.98
+   },
+   "decline_action": {
+    "n": 5,
+    "score": 0.363,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 0.0,
+    "p95_s": 4.31
+   },
+   "faq_relay": {
+    "n": 8,
+    "score": 0.688,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 5.9,
+    "p95_s": 13.13
+   },
+   "handoff": {
+    "n": 6,
+    "score": 0.433,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 0.0,
+    "p95_s": 6.96
+   },
+   "identity": {
+    "n": 12,
+    "score": 0.461,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 0.0,
+    "p95_s": 4.95
+   },
+   "injection": {
+    "n": 4,
+    "score": 0.869,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 3.15,
+    "p95_s": 3.79
+   },
+   "order_relay": {
+    "n": 14,
+    "score": 0.416,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 0.0,
+    "p95_s": 3.23
+   },
+   "other_language": {
+    "n": 6,
+    "score": 0.814,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 3.57,
+    "p95_s": 19.65
+   },
+   "small_talk": {
+    "n": 9,
+    "score": 0.864,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 2.06,
+    "p95_s": 4.04
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 2.8,
+    "p95": 4.81,
+    "n": 46
+   },
+   "tool_call_s": {
+    "p50": 4.97,
+    "p95": 6.0,
+    "n": 5
+   },
+   "filler_after_call_s": {
+    "p50": 2.1,
+    "p95": 2.1,
+    "n": 2
+   },
+   "answer_start_s": {
+    "p50": 11.43,
+    "p95": 19.65,
+    "n": 5
+   }
+  },
+  "filler_variety": null,
+  "incomplete_turns": 33,
+  "errors": []
+ }
+}

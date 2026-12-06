@@ -1,4 +1,4 @@
-"""Settings from the environment (.env, then .env.local) plus `config/limits.yaml`."""
+"""Settings from the environment (which wins), then .env.local, then .env; plus `config/limits.yaml`."""
 
 from __future__ import annotations
 
@@ -13,8 +13,15 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_LIMITS_PATH = REPO_ROOT / "config" / "limits.yaml"
 
-load_dotenv(REPO_ROOT / ".env")
-load_dotenv(REPO_ROOT / ".env.local", override=True)
+
+def load_env_files(root: Path) -> None:
+    """Real environment variables win, then .env.local, then .env (no file overrides what is already set,
+    so a shell or compose `environment:` value is never silently replaced by a file)."""
+    load_dotenv(root / ".env.local")
+    load_dotenv(root / ".env")
+
+
+load_env_files(REPO_ROOT)
 
 
 @dataclass(frozen=True)
@@ -40,6 +47,7 @@ class Settings:
     db_path: Path
     workflow_db_path: Path  # LangGraph checkpoints of the durable refund workflow (backend only)
     search_cache_dir: Path
+    log_dir: Path  # per-call JSONL + security log (PII masked)
     mcp_readonly_url: str
     mcp_readwrite_url: str
     mcp_allowed_hosts: tuple[str, ...]
@@ -63,10 +71,8 @@ def load_settings() -> Settings:
         openai_api_key=env("OPENAI_API_KEY", ""),
         jwt_secret=env("SHOPEASY_JWT_SECRET", ""),
         admin_token=env("SHOPEASY_ADMIN_TOKEN", ""),
-        live_model=env("SHOPEASY_LIVE_MODEL", "gemini-3.1-flash-live-preview"),
-        fallback_live_model=env(
-            "SHOPEASY_FALLBACK_LIVE_MODEL", "gemini-2.5-flash-native-audio-preview-12-2025"
-        ),
+        live_model=env("SHOPEASY_LIVE_MODEL", "gemini-4-live"),  # picked by L2 evals (decision 0005)
+        fallback_live_model=env("SHOPEASY_FALLBACK_LIVE_MODEL", "gemini-3.8-live"),
         brain_model=env("SHOPEASY_BRAIN_MODEL", "openai/gpt-6-luna"),
         judge_model=env("SHOPEASY_JUDGE_MODEL", "openai/gpt-6.1-terra"),
         reflection_model=env("SHOPEASY_REFLECTION_MODEL", "openai/gpt-6.2-sol"),
@@ -81,6 +87,7 @@ def load_settings() -> Settings:
         db_path=Path(env("SHOPEASY_DB_PATH", str(REPO_ROOT / "data" / "shop.db"))),
         workflow_db_path=Path(env("SHOPEASY_WORKFLOW_DB", str(REPO_ROOT / "data" / "refund_workflows.db"))),
         search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),
+        log_dir=Path(env("SHOPEASY_LOG_DIR", str(REPO_ROOT / "data" / "logs"))),
         mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),
         mcp_readwrite_url=env("SHOPEASY_MCP_READWRITE_URL", "http://127.0.0.1:8002/mcp"),
         mcp_allowed_hosts=_csv(env("SHOPEASY_MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*")),

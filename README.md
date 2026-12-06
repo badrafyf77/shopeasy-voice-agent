@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 4 (brain evals)**. Sara is still a placeholder agent with no tools; the code behind her tools (`backend/shopeasy/core/`) and the brain (`backend/shopeasy/brain/`) work in text.
+> Status: **Phase 5 (Gemini Live front desk)** done in review: Sara (`gemini-4-live`) works in typed calls through the backend; L2 baseline in `docs/evals/live-baseline.md`. The browser test UI is temporary until Phase 7.
 
 ## Layout
 
@@ -122,6 +122,25 @@ uv run python -m shopeasy.evals.run --split val,test --judges    # paid (~$0.11)
 
 ```bash
 uv run python -m shopeasy.evals.run --rescore evals/reports/<run>    # free: rescore a run with new metrics
+```
+
+## Live evals (L2)
+
+Sara in typed turns on real Gemini Live. 34 scripted scenarios (`evals/datasets/live_scenarios.yaml`, locked
+split) mock the brain and the shop with fixture answers, so they measure Sara alone; 8 simulated customers
+(`evals/datasets/live_personas.yaml`) talk to the real brain. Metrics: `evals/live_metrics.py` (free, rescorable);
+judges: `evals/live_judges.py` (paid, cents). Gemini Live costs nothing on the free tier.
+
+```bash
+uv run python -m shopeasy.evals.live_run --model gemini-4-live --split val,test --judges
+```
+
+```bash
+uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>    # free
+```
+
+```bash
+uv run python -m shopeasy.evals.simulator --model gemini-4-live --judges    # paid: simulator + real brain
 ```
 
 ## Paid runs

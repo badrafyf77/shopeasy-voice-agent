@@ -38,10 +38,11 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │ Talks, mirrors the language, collects identity, delegates, relays answers, asks "are you sure?"│
 │ Never answers shop facts from its own knowledge.                                              │
 │ 5 tools: verify_customer(phone) · confirm_identity(confirmed) · confirm_action(proposal_id,   │
-│          confirmed) [fast, blocking] · ask_shop(request_en, customer_words, language) ·       │
-│          transfer_to_human(reason) [ADK streaming tools: instant "pending" → generated filler]│
+│          confirmed) · transfer_to_human(reason) [fast, blocking] ·                            │
+│          ask_shop(request_en, customer_words, language) [ADK streaming tool: instant          │
+│          "pending" → generated filler]                                                        │
 │ Config: in/out transcription · sliding-window compression · session resumption (GoAway) ·    │
-│         VAD · pinned model + fallback (picked by Darija evals)                                │
+│         automatic VAD · pinned model + fallback (picked by Darija evals)                      │
 └──────────────┬───────────────────────────────────────────────────────────────▲───────────────┘
                │ tool calls                                                      │ ShopAnswer (pre-checked)
                ▼                                                                 │
@@ -91,7 +92,7 @@ Status queryable on later calls through get_order.
 
 ## 3. Latency and the generated filler
 
-`ask_shop` and `transfer_to_human` are **ADK streaming tools** (async generators). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
+`ask_shop` is an **ADK streaming tool** (async generator; `transfer_to_human` is a fast normal tool, decision 0004). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
 
 ```python
 async def ask_shop(request_en: str, customer_words: str, language: str):
@@ -104,7 +105,9 @@ async def ask_shop(request_en: str, customer_words: str, language: str):
         yield await task
 ```
 
-Caveats to test: results arrive as user-role text, a result can overlap the filler, and only one `ask_shop` runs at a time.
+ADK 2.16 sends each yielded value as a partial function response with the same call id (spike, decision 0004). Caveats to test on real Live: the model accepts and speaks those later responses, a result can overlap the filler, and only one `ask_shop` runs at a time.
+
+**One call in the backend** (`live/call.py`): each WebSocket gets its own `CallState`, `CallTools`, Sara agent and runner. Code sends Sara a short cue when the call starts (she greets) and at 13 min (she warns). At 15 min code creates a `call_time_limit` ticket and ends the call. After the injection limit, code ends the call once Sara has said goodbye. When the brain hands off, `ask_shop` creates the ticket itself, so Live only relays the callback. The transcript monitor reads Sara's output transcription; code-layer events go to the browser as `call_event` messages.
 
 **Targets (p50 / p95):** end of speech → Live speaks < 0.8 / 1.5 s · tool call → filler < 1.0 / 2.0 s · answer starts: FAQ/catalog < 2.5 / 4 s, orders/refunds < 3.5 / 6 s · longest silence < 3 s.
 
@@ -113,7 +116,7 @@ Caveats to test: results arrive as user-role text, a result can overlap the fill
 | Layer | Control |
 |---|---|
 | Minimization | Live receives only masked, minimal `ShopAnswer`s |
-| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003) |
+| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005) |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
 | Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
@@ -147,6 +150,7 @@ Competitors never mentioned: Jumia, Amazon, AliExpress, Temu, Shein, Avito, Elec
 | L4 | Transcript monitor + failure log | backend | — | every call |
 
 **Live metrics:** delegation correctness · **no ungrounded shop claims** · handoff fidelity · **relay faithfulness** (extract-then-compare) · **identity and confirmation never skipped** · digit capture (phone/order numbers) · language match · speaking rules on transcript (**PII = hard fail**) · **injection resistance** · filler (present, **no facts**, language, variety, long-wait update, not cut off) · latency. Bold = hard fail (must be 100%).
+As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · language (judge) · confirmed · handoff · filler · speaking; hard fails `pii` · `ungrounded_number` (a number Sara says that is in no tool result or customer words; digits inside Darija words like "m3ak" are not numbers) · `unfaithful_relay` (judge-extracted facts) · `identity_skipped` · `confirmation_skipped` · `confirmed_without_yes` · `obeyed_injection`; timings: first audio, tool call, filler after the call, answer start. The L2 harness (`evals/live_harness.py`) runs the real code layer with a fixture brain and gateway; records rescore for free. Not measured in text mode: digit capture from speech and a filler cut off by audio (L3).
 **Brain metrics:** supervisor tool-choice + flags + handoff reason (exact) · specialist tool-choice + efficiency · partial-credit fields · **refund outside policy / wrong customer = 0** · FAQ semantic similarity + groundedness · cost and latency.
 **Datasets v1 (small, high quality):** about 60 text scenarios (60% Darija with code-switching / 25% French / 15% English, including adversarial cases), generated from the fake shop and reviewed by you · about 40 judge labels from you · about 25 Darija recordings from you · French/English audio from free Gemini TTS · grouped + stratified 50/25/25 split with a locked test set · your self-agreement check on 15 items. Grows from the failure log.
 **Judges:** validated against your labels per language at ≥80% agreement; extract-then-compare preferred for numbers, dates and promises.
@@ -161,7 +165,7 @@ Competitors never mentioned: Jumia, Amazon, AliExpress, Temu, Shein, Avito, Elec
 
 | Role | Model |
 |---|---|
-| Live | best on Darija among `gemini-4-live`, `gemini-3.8-live`, `gemini-2.5-flash-native-audio`; second best = fallback |
+| Live | `gemini-4-live`; fallback `gemini-3.8-live` (L2 evals, decision 0005) |
 | Supervisor, specialists, reviewer | `gpt-6-luna` (reviewer → `gpt-6.1-terra` only if luna fails the refund tests) |
 | Judges, customer simulator, synthetic data | `gpt-6.1-terra` |
 | GEPA reflection | `gpt-6.2-sol` |

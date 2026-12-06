@@ -23,6 +23,7 @@ class Limits:
     injection_attempts_end_call: int
     identity_failures_handoff: int
     unresolved_attempts_offer_human: int
+    answer_wait_s: float = 2.0
 
     @classmethod
     def from_config(cls, c: dict[str, Any]) -> Limits:
@@ -37,6 +38,7 @@ class Limits:
             injection_attempts_end_call=c["counters"]["injection_attempts_end_call"],
             identity_failures_handoff=c["counters"]["identity_failures_handoff"],
             unresolved_attempts_offer_human=c["counters"]["unresolved_attempts_offer_human"],
+            answer_wait_s=c["live"]["answer_wait_s"],
         )
 
 

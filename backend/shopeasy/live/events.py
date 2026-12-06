@@ -37,6 +37,8 @@ def event_to_browser_messages(event: Any) -> list[dict[str, Any]]:
 
     content = data.get("content") or {}
     for part in content.get("parts") or []:
+        if part.get("thought"):  # the model's thinking (gemini-2.5 native audio): never shown or spoken
+            continue
         if part.get("text"):
             messages.append(
                 {

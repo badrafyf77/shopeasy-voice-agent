@@ -1,0 +1,156 @@
+"""One voice call (ARCHITECTURE §3–4): ADK `run_live` events → browser messages, the transcript monitor on
+Sara's speech, the call timer, the code layer's events relayed to the browser, and calls ended by code.
+
+The call ends when the browser closes it, at the time limit (a `call_time_limit` ticket, then close), or
+after the injection limit: Sara gets to say goodbye (the turn after the flag), with a grace timeout.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import time
+from collections.abc import Awaitable, Callable
+
+from google.adk.agents import LiveRequestQueue
+from google.adk.agents.run_config import RunConfig
+from google.adk.runners import Runner
+from google.genai import types
+
+from shopeasy.core.limits import CallTimer
+from shopeasy.core.live_tools import CallTools
+from shopeasy.core.monitor import TranscriptMonitor
+from shopeasy.live.agent import GREETING_CUE, TIME_WARNING_CUE
+from shopeasy.live.events import event_to_browser_messages
+
+log = logging.getLogger(__name__)
+Send = Callable[[dict], Awaitable[None]]
+
+
+def cue(queue: LiveRequestQueue, text: str) -> None:
+    """A note from code to Sara (call started, time warning), sent as a user turn."""
+    queue.send_content(types.Content(role="user", parts=[types.Part(text=text)]))
+
+
+class LiveCall:
+    def __init__(
+        self,
+        tools: CallTools,
+        runner: Runner,
+        run_config: RunConfig,
+        user_id: str,
+        send: Send,
+        monitor: TranscriptMonitor,
+        timer: CallTimer,
+        *,
+        tick_s: float = 1.0,
+        goodbye_grace_s: float = 10.0,
+    ):
+        self.tools, self.runner, self.run_config, self.user_id = tools, runner, run_config, user_id
+        self.send, self.monitor, self.timer = send, monitor, timer
+        self.tick_s, self.grace_s = tick_s, goodbye_grace_s
+        self._ending: str | None = None
+        self._ending_at = 0.0
+        self._spoke_since_ending = False
+
+    @property
+    def call_id(self) -> str:
+        return self.tools.state.call_id
+
+    async def run(self, queue: LiveRequestQueue) -> str | None:
+        """Runs until run_live stops or code ends the call; returns the end reason (None: not ended by code)."""
+        cue(queue, GREETING_CUE)
+        workers = [
+            asyncio.create_task(self._downstream(queue)),
+            asyncio.create_task(self._ticks(queue)),
+            asyncio.create_task(self._relay_events()),
+        ]
+        try:
+            done, _ = await asyncio.wait(workers, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+        finally:
+            for task in workers:
+                task.cancel()
+            await asyncio.gather(*workers, return_exceptions=True)
+        if self._ending:
+            await self.send({"type": "call_ended", "reason": self._ending})
+        return self._ending
+
+    def customer_text(self, queue: LiveRequestQueue, text: str) -> None:
+        """The customer typed something: it counts as their answer (decision 0004), then goes to Sara."""
+        self.tools.note_customer_turn()
+        cue(queue, text)
+
+    def _end(self, reason: str) -> None:
+        if not self._ending:
+            self._ending, self._ending_at = reason, time.monotonic()
+
+    def _flag(self, flags) -> None:
+        for f in flags:  # the kind only: the detail may be PII
+            self.tools._emit("transcript_flag", {"kind": f.kind, "hard": f.hard}, security=f.hard)
+
+    async def _downstream(self, queue: LiveRequestQueue) -> None:
+        try:
+            async with contextlib.aclosing(
+                self.runner.run_live(
+                    user_id=self.user_id,
+                    session_id=self.call_id,
+                    live_request_queue=queue,
+                    run_config=self.run_config,
+                )
+            ) as events:
+                async for event in events:
+                    for message in event_to_browser_messages(event):
+                        await self.send(message)
+                        if self._on_message(message):
+                            return
+        except Exception as exc:  # noqa: BLE001 - surface model/session failures to the browser
+            log.exception("Live session failed for %s", self.call_id)
+            await self.send({"type": "error", "message": f"Live session failed: {type(exc).__name__}"})
+
+    def _on_message(self, message: dict) -> bool:
+        """Monitor Sara's speech; True when a code-ended call has had its goodbye turn."""
+        kind = message["type"]
+        if kind == "input_transcript" and not message["partial"]:  # a spoken customer turn, transcribed
+            self.tools.note_customer_turn()
+        if kind == "output_transcript" and message["partial"]:  # chunks; the finished text repeats them
+            self._flag(self.monitor.feed(message["text"]))
+            self._spoke_since_ending = bool(self._ending)
+        elif kind in ("turn_complete", "interrupted"):
+            self._flag(self.monitor.end_turn())
+            if self._ending and self._spoke_since_ending:
+                return True
+        if self.tools.state.outcome == "ended_injection":
+            self._end("injection_limit")
+        return False
+
+    async def _ticks(self, queue: LiveRequestQueue) -> None:
+        while True:
+            await asyncio.sleep(self.tick_s)
+            if self._ending:
+                if time.monotonic() - self._ending_at > self.grace_s:
+                    return
+                continue
+            match self.timer.check():
+                case "warn":
+                    cue(queue, TIME_WARNING_CUE)
+                    self.tools._emit("limit", {"kind": "call_time_warning"})
+                case "end":
+                    # shortcut: code cannot tell whether the issue was solved, so every call that reaches the
+                    # limit gets a call_time_limit ticket (one per call); revisit if staff find them noisy.
+                    await self.tools.transfer_to_human("call_time_limit")
+                    self.tools.state.outcome = "time_limit"
+                    self._end("time_limit")
+                    return
+
+    async def _relay_events(self) -> None:
+        """The code layer's events (tool calls, brain steps, flags, tickets) to the browser's brain panel."""
+        observer = self.tools.observer
+        if observer is None:
+            return await asyncio.Event().wait()
+        async with observer.bus.subscribe(self.call_id) as events:
+            while True:
+                e = await events.get()
+                await self.send({"type": "call_event", "kind": e.kind, "data": e.data})

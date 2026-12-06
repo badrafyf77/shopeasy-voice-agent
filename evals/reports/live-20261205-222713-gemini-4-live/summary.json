@@ -1,0 +1,63 @@
+{
+ "model": "gemini-4-live",
+ "splits": "order-darija-01",
+ "judges": true,
+ "git": "cc2808a",
+ "cost": 0.004137,
+ "summary": {
+  "all": {
+   "n": 4,
+   "score": 1.0,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.93,
+   "p95_s": 5.5
+  },
+  "language": {
+   "darija": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.93,
+    "p95_s": 5.5
+   }
+  },
+  "intent": {
+   "order_relay": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.93,
+    "p95_s": 5.5
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.38,
+    "p95": 1.93,
+    "n": 4
+   },
+   "tool_call_s": {
+    "p50": 0.57,
+    "p95": 0.57,
+    "n": 1
+   },
+   "filler_after_call_s": {
+    "p50": 0.52,
+    "p95": 0.52,
+    "n": 1
+   },
+   "answer_start_s": {
+    "p50": 5.5,
+    "p95": 5.5,
+    "n": 1
+   }
+  },
+  "filler_variety": null,
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}

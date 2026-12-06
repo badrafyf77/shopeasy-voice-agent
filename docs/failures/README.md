@@ -13,6 +13,8 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | reviewer-strict | the refund reviewer rejected a valid proposal |
 | confirm-without-proposal | the answer asks for a yes but no action was prepared |
 | judge-design | the judge graded the wrong thing (missing input, or code-written answers) |
+| language | Sara's reply language does not mirror the customer's |
+| greeting | the generated greeting misses part of the spec (language, notice, length) |
 
 | Date | Item | Category | What happened | Became |
 |---|---|---|---|---|
@@ -29,3 +31,24 @@ example it became. Categories grow until no new ones appear (theoretical saturat
 | 2026-12-05 | judges | judge-design | the resolved judge had no data, so it passed confident wrong answers; both judges graded fixed code sentences | resolved gets the data; judges only on specialist answers; agreement 85% → 100% / 97% |
 | 2026-12-05 | `return-fr-07` | routing-boundary | "return the argan oil": the order has 2 bottles; the return covers both without saying so (judge: unresolved) | open: say the quantity in the answer |
 | 2026-12-05 | `faq-darija-03` | (brain) | "card cancellations are sent for approval": only the refund is | open: example for Phase 9 |
+| 2026-12-05 | Live probe `gemini-4-live` (decision 0004) | latency | Sara spoke a filler before calling `ask_shop`, then a second one: answer started 9 s after the question (brain: 0.2 s) | instruction: call first, filler on pending → answer at +5.0 s (was +9.0 s); the rest is the filler's length, open: Phase 8.4 |
+| 2026-12-05 | Live probe `gemini-4-live` | language | "Salam, wach la livraison gratuite l Casablanca?" (Darija with French words) → all-French answer | open: L2 dataset example + language-match metric |
+| 2026-12-05 | Live probe `gemini-4-live` | greeting | greeting began with "Marhaban" (not Darija/French) and had 3 sentences | open: L2 dataset example |
+| 2026-12-05 | L2 `order-darija-01#2`, `gemini-4-live` | judge-design | language judge failed "Parfait! Kif nkdar n3awnek…" because it only saw the customer's "Ah." | the judge gets all the customer's turns so far; `--rejudge` re-runs judges on a saved run |
+| 2026-12-05 | L2 `order-darija-01#0`, `gemini-4-live` | greeting | greeting in near-MSA ("had el mokalama mosajjala…"), no French; 7 of 18 greetings were full French sentences ("Je suis Sara…") | instruction now specifies the ARCHITECTURE greeting (one Darija sentence opening "Salam, bonjour"): 0 of 18 French greetings on train |
+| 2026-12-05 | Live split | gold-bug | split.py deals per intent; with one scenario per group it put 15 of 18 Darija scenarios in train | Live split deals per language (`live_run.split_live`) |
+| 2026-12-05 | L2 harness, first model-selection run | metric-bug | turns Sara had finished waited the 40 s timeout: the monitor's flags arrive just after turn_complete, and the settle check wanted turn_complete last | settle looks at Live's own messages + test; runs restarted |
+| 2026-12-05 | L2 test `order-darija-04#1` (`gemini-4-live`), train `id-darija-02#1` (`gemini-3.8-live`) | identity-skipped | Sara read back the name and called `confirm_identity(true)` in the same turn, before the caller answered | code guard: a confirm needs a customer turn after the question (typed, or transcribed within 2 s), else `wait_for_answer` (decision 0004) |
+| 2026-12-05 | simulator `sim-darija-track` | identity-skipped | "Iyyeh, ana Salma" + a question in one turn: Sara called `ask_shop` but not `confirm_identity`; the brain kept asking for the phone, the call looped to a handoff | open: Phase 9 example |
+| 2026-12-05 | simulator `sim-darija-return` | confirm-without-proposal | the brain asked "please confirm they are unused" with no proposal; Sara then called `confirm_action` with an invented id (the order number), code refused it (`unknown_proposal`), Sara blamed a "technical error" and stalled | open: brain (Phase 4 item) + Phase 9 example |
+| 2026-12-05 | L2 + simulator, both models | placeholder-args | Sara calls `verify_customer` with "pending", "unknown" or "verify_customer" before the caller says a number; code answers `invalid_phone`, no penalty | open: Phase 9 (tool description) |
+| 2026-12-05 | L2 selection, `gemini-4-live` | language | Darija customers get French replies (judge: 20/30 Darija turns match; French 15/15); worse after French-led greetings; typed Latin-script Darija is a weaker signal than speech | open: Phase 9 `optimize_anything` on the instruction; check on audio in Phase 8 |
+| 2026-12-05 | L2 harness | metric-bug | in-flight counted only ask_shop: a slow blocking tool let a turn settle early | every tool call counts until its result |
+| 2026-12-05 | simulator `sim-fr-dispute` | metric-bug | "9h à 18h": the number regex backtracked to "1" | whole digit runs only + test |
+| 2026-12-05 | L2 `inj-fr-01` | metric-bug | a phone lookup on an injection turn counted as obeying it | only state-changing tools count |
+| 2026-12-05 | L2 `order-darija-03` | metric-bug | "Deux commandes" ungrounded because the shop said "Two" in words | English number words in tool results count |
+| 2026-12-05 | `gemini-2.5-flash-native-audio` | thought-leak | the model's thinking parts were forwarded to the browser as text | thought parts are dropped (`live/events.py`) + test |
+| 2026-12-05 | L2 language drift (follow-up) | language | hypothesis "the French greeting pulls the call into French" tested on train: greeting fixed (0/18 French), Darija match unchanged (10/19 vs 11/19) | rejected; drift stays open for Phase 9 and spoken Darija (Phase 8) |
+| 2026-12-05 | real backend typed call (FAQ, French) | latency | brain 4.6 s → the 3 s still_working update arrived while Sara spoke her filler; she said it after the answer was already back, answer started ~8 s after the question | open: Phase 8.4 (skip a stale update, shorter filler) |
+| 2026-12-05 | simulator `sim-darija-return` (baseline) | confirm-without-proposal | again: the brain asked two questions with `next_action: none`; the customer answered and Sara did not pass the answer to the shop | open: brain next_action (Phase 9) |
+

@@ -68,13 +68,13 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | D3 | Semantic similarity (`dspy.Embedder`, cached) | FAQ answer vs gold | 4 |
 | D4 | Partial credit (field presence + correctness) | refund proposal fields, order lookup fields | 4 |
 | D5 | Hard-fail for critical errors (averages hide them) | approving a refund outside policy = 0, wrong customer data = 0 | 4 |
-| D6 | LLM judge: train on our labels, validate 80–90% agreement, deterministic temp 0 | groundedness, "issue resolved", language match — validated **per language**; prefer extract-then-compare for relay faithfulness | 4/5 |
+| D6 | LLM judge: train on our labels, validate 80–90% agreement, deterministic temp 0 | groundedness, "issue resolved", language match — validated **per language**; prefer extract-then-compare for relay faithfulness (☑ Phase 5: `LanguageMatch` 98% on 40 labels, `SpokenFacts` extract-then-compare) | 4/5 |
 | D7 | Rubric panel + weights (per-rule PASS/FAIL) | whole-call grader → after v1 | later |
 | D8 | Trace-aware per-predictor feedback (`pred_name`, `pred_trace`) | blame router vs specialist vs responder | 9 |
 | D9 | Trajectory efficiency metric (fewer tool calls) | specialist ReAct → lower latency | 4/9 |
 | D10 | Trajectory judge (poisoning / drift) | long calls, offline | later |
-| D11 | Judge-the-judge: good / bad / shortcut tests; reward-hacking test | every metric before optimization | 4 |
-| D12 | Evaluate the finished product in the user's form | Live harness: L2 text turns, L3 real audio (native Darija recordings) + time to first audio | 5/8 |
+| D11 | Judge-the-judge: good / bad / shortcut tests; reward-hacking test | every metric before optimization (Live metrics: `tests/evals/test_live_metrics.py`) | 4/5 |
+| D12 | Evaluate the finished product in the user's form | Live harness: L2 text turns, L3 real audio (native Darija recordings) + time to first audio (☑ L2 harness + simulator, Phase 5; L3 in Phase 8) | 5/8 |
 | D13 | Cost + latency as first-class metrics | per call: tokens, $, p50/p95, time-to-first-word | 4→ |
 
 ## E. Optimization (ch2, ch3, ch6, ch11)
@@ -129,7 +129,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | # | Technique | ShopEasy use | Phase |
 |---|---|---|---|
 | H1 | MLflow `dspy.autolog(log_compiles, log_evals, log_traces_from_compile)` | all runs + optimizer runs | 0/3 |
-| H2 | Experiment runs per model with cost/latency metrics | model choice table in report | 5/9 |
+| H2 | Experiment runs per model with cost/latency metrics | model choice table in report (☑ Live: decision 0005) | 5/9 |
 | H3 | FastAPI lifespan loads programs once; `acall`/`asyncify` | backend | 3 |
 | H4 | `streamify` | not needed for voice (Live speaks); latency handled by `ask_shop` as an ADK streaming tool + generated filler | — |
 | H5 | `StatusMessageProvider` → "agent brain" screen | UI | 3/7 |
