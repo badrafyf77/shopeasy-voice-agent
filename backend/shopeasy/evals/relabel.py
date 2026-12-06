@@ -88,7 +88,9 @@ def _live_verdicts(items: list[str]) -> dict[str, dict]:
 
 
 def report(out: Path = OUT) -> str:
-    mine = _rows(out)
+    rows_all = _rows(out)
+    mine = [r for r in rows_all if r.get("by", "").startswith("you")]
+    skipped = [r for r in rows_all if not r.get("by", "").startswith("you")]
     earlier = {r["item"]: r for r in pick()}
     live = [m["item"] for m in mine if m["kind"] == "live"]
     judged = _live_verdicts(live) | json.loads((REPORTS / "judge_verdicts.json").read_text())
@@ -113,6 +115,11 @@ def report(out: Path = OUT) -> str:
         sel = [r for r in rows if r[0] == q and r[1] == lang]
         lines.append(f"| {q} | {lang} | {len(sel)} | {rate([(r[2], r[3]) for r in sel])} | "
                      f"{rate([(r[2], r[4]) for r in sel])} |")  # fmt: skip
+    if skipped:
+        lines += [
+            "",
+            f"{len(skipped)} items were labeled by someone else ({skipped[0]['by']}): not counted above.",
+        ]
     lines += ["", "## Where you disagree", ""]
     lines += [f"- {m['item']} ({q}): you {m[q]}, earlier {earlier[m['item']].get(q)}, judge "
               f"{judged.get(m['item'], {}).get(q)}. {m.get('reason', '')}"

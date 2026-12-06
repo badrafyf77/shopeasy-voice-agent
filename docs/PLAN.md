@@ -263,7 +263,7 @@ From the first spoken demo call (2026-12-06): 9.6 must target **Darija mirroring
 |---|---|---|
 | 10.1 | Provider fallback for the brain (on `dspy.LMError` → a Gemini text model via `dspy.context`) and Live fallback model switch. Done: `FallbackBrain` (`gemini/gemini-3.8-flash`), `LiveCall` switches to `gemini-3.8-live` when the main model fails before the call starts; both tested with fake errors | failover tested with a fake error |
 | 10.2 | L4 loop: monitor flags → failure log → dataset additions; a short review routine. Done: `shopeasy.evals.review` (review sheet with failure-log rows and scenario stubs), routine in `docs/runbook.md` §2 | routine documented |
-| 10.3 | **You re-label 15 items** (~15 min) for self-agreement; judges re-validated. Tool ready: `shopeasy.evals.relabel` (the earlier labels were Claude's, so this is the first native check of them and of the judges) | agreement reported |
+| 10.3 | **You re-label 15 items** (~15 min) for self-agreement; judges re-validated. Done: you labeled the 10 Live replies (Darija language judge agrees with you 6/7 = 86%, earlier labels 6/7; you are stricter on French/English mixed into Darija); the 5 brain items were labeled by Claude at your request (`evals/reports/relabel_agreement.md`) | agreement reported |
 | 10.4 | Docs: README (run, tests, evals, paid-run policy), debug runbook (book ch10 order), decision records, architecture diagram. Done: `docs/runbook.md`, README sections and costs, diagram | docs complete |
 | 10.5 | PAID (ask, ~$1): final release-gate run; tag `v1.0` | tag pushed |
 | 10.6 | PR "Phase 10" | merged |
