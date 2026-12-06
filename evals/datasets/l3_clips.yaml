@@ -29,6 +29,11 @@ noisy:
   - return-darija-01-t2
   - faq-darija-02-t0
 
+# Spoken over Sara while she is still answering the turn before (plan 8.5): she must stop and listen.
+barge_in:
+  - decline-darija-01-t3   # "La, safi khliha" while Sara asks whether to cancel
+  - decline-fr-01-t3
+
 # French and English (Gemini TTS, plan 8.2).
 tts:
   - faq-fr-01

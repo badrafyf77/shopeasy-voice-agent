@@ -161,3 +161,13 @@ async def test_l3_streams_each_clip_then_silence_and_sara_answers_what_she_heard
     scores = score_live_call(SCENARIO, record)
     assert [s.overall for s in scores] == [1.0] * 5, [s.problems for s in scores]
     assert all(s.timings["first_audio_s"] >= 0 for s in scores[1:])  # measured from the end of speech
+
+
+def test_speech_end_ignores_the_silence_before_stop_was_pressed():
+    import struct
+
+    from shopeasy.evals.live_harness import Speech
+
+    voice = b"".join(struct.pack("<h", 3000 if i % 2 else -3000) for i in range(16000))  # 1 s
+    assert Speech("ah", voice + bytes(2 * 11200), "c").speech_end_s == 1.0  # + 0.7 s of silence
+    assert Speech("ah", bytes(3200), "c").speech_end_s == 0.1  # all silence: the whole clip

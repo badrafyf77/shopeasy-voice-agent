@@ -25,6 +25,7 @@ class Clip(BaseModel):
     language: str
     text: str  # what the customer says
     noisy: bool
+    barge_in: bool  # spoken over Sara's answer (plan 8.5)
     source: Literal["recorded", "tts"]
 
 
@@ -39,12 +40,13 @@ def load_clips(path: Path = CLIPS, scenarios: Path = SCENARIOS) -> list[Clip]:
             language=by_id[sid].language,
             text=turn.customer,
             noisy=f"{sid}-t{i}" in spec.get("noisy", []),
+            barge_in=f"{sid}-t{i}" in spec.get("barge_in", []),
             source=source,
         )
         for source in ("recorded", "tts")
         for sid in spec.get(source, [])
         for i, turn in enumerate(by_id[sid].turns)
     ]
-    if unknown := set(spec.get("noisy", [])) - {c.name for c in clips}:
-        raise ValueError(f"noisy clips not in the list: {sorted(unknown)}")
+    if unknown := set(spec.get("noisy", []) + spec.get("barge_in", [])) - {c.name for c in clips}:
+        raise ValueError(f"noisy or barge-in clips not in the list: {sorted(unknown)}")
     return clips

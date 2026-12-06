@@ -195,6 +195,25 @@ def test_digit_capture_good_bad_shortcut():
     )
     assert score(None, order).parts["digits"] == 1.0
     assert score(None, turn(said(0.5, "Salam"), customer="ah")).parts["digits"] is None
+    glued = turn(
+        fc(0.5, "ask_shop", request_en="Cancel order SE100017"), customer="nlghi SE-100017"
+    )  # as heard
+    assert score(None, glued).parts["digits"] == 1.0
+
+
+def test_latency_stages_on_an_ask_shop_turn():
+    t = turn(
+        fc(0.5, "ask_shop"),
+        res(2.5, "ask_shop", ms=1900, **ANSWER),
+        said(1.0, "Lahza."),
+        said(3.2, "Commande..."),
+    )
+    timings = score(None, t).timings
+    assert (
+        timings["tool_call_s"] == 0.5
+        and timings["brain_s"] == 1.9
+        and timings["answer_after_result_s"] == 0.7
+    )
 
 
 def test_order_numbers_only_when_the_customer_said_them():

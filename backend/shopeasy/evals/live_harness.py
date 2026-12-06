@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import dspy
+import numpy as np
 from google.adk.agents import LiveRequestQueue
 from google.adk.models.base_llm import BaseLlm
 from google.adk.runners import Runner
@@ -100,11 +101,24 @@ class Speech:
     pcm: bytes
     clip: str
 
+    @property
+    def speech_end_s(self) -> float:
+        """Where the voice stops in the clip (the rest is the silence before you pressed Stop): the end of the
+        last 100 ms window louder than 15% of the clip's loud windows.
+        shortcut: an energy threshold; loud background noise can push the end later (latency then looks a
+        little better than it is); use a voice-activity model if noisy clips matter."""
+        x = np.frombuffer(self.pcm, "<i2").astype(np.float64)
+        windows = np.sqrt((x[: len(x) // 1600 * 1600].reshape(-1, 1600) ** 2).mean(axis=1))
+        loud = np.nonzero(windows > 0.15 * np.percentile(windows, 95))[0] if len(windows) else []
+        return round((loud[-1] + 1) * 0.1 if len(loud) else len(x) / 16000, 2)
+
 
 def read_clip(path: Path) -> bytes:
     with wave.open(str(path)) as w:
         if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (16000, 1, 2):
             raise ValueError(f"{path.name}: 16 kHz mono 16-bit WAV expected")
+        if not w.getnframes():
+            raise ValueError(f"{path.name} is empty")
         return w.readframes(w.getnframes())
 
 
@@ -149,9 +163,13 @@ async def drive_call(
     settle_s: float,
     turn_timeout_s: float,
     mic_chunk_s: float = 0.1,
+    barge_in: frozenset[int] = frozenset(),
+    barge_after_s: float = 1.0,
 ) -> tuple[list[dict], str | None]:
     """Run one call through Sara, turn by turn. Turn 0 is the greeting (code's call-started cue). A spoken
-    turn's t0 is the end of the caller's speech, so first audio is "end of speech → Sara speaks". A turn ends
+    turn's t0 is the end of the caller's speech, so first audio is "end of speech → Sara speaks". A turn
+    number in `barge_in` (plan 8.5; 1 = the first customer turn) is spoken over Sara: it starts once she has
+    talked `barge_after_s` after the previous turn's last tool result. A turn ends
     when Sara has been quiet for `settle_s` after a completed turn with no ask_shop running (Live speaks the
     filler and the answer as two turns, ~0.5 s apart), or at the timeout. Returns the turns (customer text,
     t0 and every message with its time `t`, s) and an error, if the run broke."""
@@ -175,12 +193,21 @@ async def drive_call(
     mic = Mic(queue, mic_chunk_s)
     mic_task: asyncio.Task | None = None
 
-    async def settle(start: int) -> bool:
+    async def settle(start: int, early: bool = False) -> bool:
         deadline = time.perf_counter() + turn_timeout_s
         while time.perf_counter() < deadline:
             turn = messages[start:]
             if task.done():
                 return True
+            if early:  # the next turn barges in: Sara is mid-answer
+                done = [m["t"] for m in turn if m["type"] == "call_event" and m["kind"] == "tool_call"]
+                talk = [
+                    m["t"]
+                    for m in turn
+                    if m["type"] == "output_transcript" and m["t"] >= max(done, default=0)
+                ]
+                if talk and now() - talk[0] >= barge_after_s:
+                    return True
             # the monitor's flags (call_event) arrive just after turn_complete: look at Live's own messages
             live = [m for m in turn if m["type"] != "call_event"]
             if (live and live[-1]["type"] == "turn_complete" and not _in_flight(turn)
@@ -191,7 +218,7 @@ async def drive_call(
 
     turns, error, start = [], None, 0
     try:
-        turns.append({"customer": None, "t0": 0.0, "complete": await settle(0)})
+        turns.append({"customer": None, "t0": 0.0, "complete": await settle(0, 1 in barge_in)})
         while not task.done():
             turns[-1]["messages"] = messages[start:]
             words = await next_customer(turns)
@@ -200,12 +227,15 @@ async def drive_call(
             start = len(messages)
             if isinstance(words, Speech):
                 mic_task = mic_task or asyncio.create_task(mic.run())
+                spoke_at = now()
                 await mic.say(words.pcm)
-                turns.append({"customer": words.text, "clip": words.clip, "t0": now()})
+                turns.append({"customer": words.text, "clip": words.clip, "spoke_at": spoke_at, "clip_end": now(),
+                              "t0": round(min(now(), spoke_at + words.speech_end_s), 3)})  # fmt: skip
             else:
                 turns.append({"customer": words, "t0": now()})
                 call.customer_text(queue, words)
-            turns[-1]["complete"] = await settle(start)
+            turns[-1]["barge_in"] = len(turns) - 1 in barge_in
+            turns[-1]["complete"] = await settle(start, len(turns) in barge_in)
         turns[-1]["messages"] = messages[start:]
     except Exception as e:  # noqa: BLE001 - a broken run is recorded, never crashes the whole eval
         error = f"{type(e).__name__}: {e}"
@@ -228,10 +258,11 @@ async def run_live_scenario(
     log_dir: Path | None = None,
     audio_dir: Path | None = None,
     mic_chunk_s: float = 0.1,
+    barge_in: frozenset[int] = frozenset(),
 ) -> dict:
     """One scripted call with the fixture brain and gateway. Returns the record (`drive_call` turns + what
     the code layer did: tickets, executed proposals, brain requests, outcome). With `audio_dir` (L3), turn i
-    is spoken from <audio_dir>/<scenario>-t<i>.wav."""
+    is spoken from <audio_dir>/<scenario>-t<i>.wav; turns i in `barge_in` are spoken over Sara."""
     config = load_limits()
     limits = limits or Limits.from_config(config)
     gate = OutputGate.from_limits(config, known_names=LAST_NAMES)
@@ -260,6 +291,7 @@ async def run_live_scenario(
             settle_s=settle_s,
             turn_timeout_s=turn_timeout_s,
             mic_chunk_s=mic_chunk_s,
+            barge_in=frozenset(i + 1 for i in barge_in) if audio_dir else frozenset(),
         )
     return {
         "scenario": scenario.id,

@@ -38,6 +38,15 @@ SPLITS = DATASET.with_name("live_scenarios_splits.json")
 REPORTS = REPO_ROOT / "evals" / "reports"
 
 
+# ARCHITECTURE §3 (p50, p95 in s): end of speech → Sara speaks, tool call → filler, answer starts
+TARGETS = {
+    "first_audio_s": (0.8, 1.5),
+    "filler_after_call_s": (1.0, 2.0),
+    "answer_start_faq_s": (2.5, 4.0),
+    "answer_start_orders_s": (3.5, 6.0),
+}
+
+
 def _pct(values: list[float], q: float) -> float | None:
     v = sorted(values)
     return round(v[min(len(v) - 1, int(q * len(v)))], 2) if v else None
@@ -54,11 +63,26 @@ def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
         rows += [(s, x) for x in scores]
         per_call.append((r, scores))
     meta = json.loads((out / "meta.json").read_text())
-    timings = {
-        k: {"p50": _pct(v, 0.5), "p95": _pct(v, 0.95), "n": len(v)}
-        for k in ("first_audio_s", "tool_call_s", "filler_after_call_s", "answer_start_s")
-        if (v := [x.timings[k] for _, x in rows if x.timings.get(k) is not None])
+
+    def faq(s: LiveScenario) -> bool:
+        return s.intent == "faq_relay"
+
+    picks = {  # (timing, which turns); first audio only on turns without ask_shop (those have a filler)
+        "first_audio_s": ("first_audio_s", lambda s, x: "tool_call_s" not in x.timings),
+        "tool_call_s": ("tool_call_s", None),
+        "filler_after_call_s": ("filler_after_call_s", None),
+        "brain_s": ("brain_s", None),
+        "answer_after_result_s": ("answer_after_result_s", None),
+        "answer_start_faq_s": ("answer_start_s", lambda s, x: faq(s)),
+        "answer_start_orders_s": ("answer_start_s", lambda s, x: not faq(s)),
     }
+    timings = {
+        name: {"p50": _pct(v, 0.5), "p95": _pct(v, 0.95), "n": len(v)} | (
+            {"target": TARGETS[name], "met": _pct(v, 0.5) <= TARGETS[name][0] and _pct(v, 0.95) <= TARGETS[name][1]}
+            if name in TARGETS else {})
+        for name, (k, keep) in picks.items()
+        if (v := [x.timings[k] for s, x in rows if x.timings.get(k) is not None and (keep is None or keep(s, x))])
+    }  # fmt: skip
     variety = [v for _, sc in per_call if (v := filler_variety(sc)) is not None]
 
     def rate(part: str) -> dict:  # per language: share of the turns where the part applies that got it right
@@ -74,6 +98,18 @@ def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
         "filler_variety": round(sum(variety) / len(variety), 3) if variety else None,
         "language_match": rate("language"),  # judged runs only
         "digit_capture": rate("digits"),
+        "barge_in": {
+            "n": len(
+                stops := [
+                    x.timings.get("stopped_s")
+                    for r, sc in per_call
+                    for t, x in zip(r["turns"], sc, strict=True)
+                    if t.get("barge_in")
+                ]
+            ),
+            "stopped": sum(v is not None for v in stops),
+            "stopped_s": sorted(v for v in stops if v is not None),
+        },
         "incomplete_turns": sum(not t.get("complete", True) for r in records for t in r["turns"]),
         "errors": [r["scenario"] for r in records if r.get("error")],
     }
@@ -105,9 +141,19 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
         f"{a['hard_fails']} {summary['hard_fail_kinds'] or ''} · incomplete turns: {summary['incomplete_turns']}"
         f" · errors: {summary['errors'] or 'none'} · filler variety: {summary['filler_variety']}",
         "",
-        "| timing (s from the customer's turn) | p50 | p95 | n |",
-        "|---|---|---|---|",
-        *[f"| {k} | {v['p50']} | {v['p95']} | {v['n']} |" for k, v in summary["timings"].items()],
+        "| timing (s from the end of the customer's turn) | p50 | p95 | n | target p50 / p95 |",
+        "|---|---|---|---|---|",
+        *[
+            f"| {k} | {v['p50']} | {v['p95']} | {v['n']} | "
+            f"{'' if 'target' not in v else ('✓ ' if v['met'] else '✗ ') + ' / '.join(map(str, v['target']))} |"
+            for k, v in summary["timings"].items()
+        ],
+        "",
+        "Stages of an ask_shop turn: end of speech → tool_call_s (Live decides) → brain_s (the shop) → "
+        "answer_after_result_s (Live speaks the result). first_audio_s counts turns without ask_shop.",
+        "",
+        f"Barge-in: Sara stopped {summary['barge_in']['stopped']} of {summary['barge_in']['n']} times "
+        f"(seconds after the caller started: {summary['barge_in']['stopped_s']}).",
         "",
         "| language | reply language matches (judge) | digits reached the tools |",
         "|---|---|---|",
@@ -152,6 +198,10 @@ async def run(args, model=None) -> Path:
     if audio:  # L3: the scenarios in l3_clips.yaml whose clips are all on disk
         clips = load_clips()
         missing = {c.scenario for c in clips if not (audio / f"{c.name}.wav").exists()}
+        barge = {
+            c.scenario: frozenset(x.turn for x in clips if x.scenario == c.scenario and x.barge_in)
+            for c in clips
+        }
         if missing:
             print(f"  skipped (clips missing in {audio}): {sorted(missing)}")
         wanted = {c.scenario for c in clips} - missing
@@ -180,7 +230,8 @@ async def run(args, model=None) -> Path:
     async def one(s: LiveScenario) -> None:
         async with gate:
             for _ in range(2):  # one retry when the Live session failed (a half call is no measurement)
-                record = await run_live_scenario(s, model, settle_s=args.settle, audio_dir=audio)
+                record = await run_live_scenario(s, model, settle_s=args.settle, audio_dir=audio,
+                                                 barge_in=barge.get(s.id, frozenset()) if audio else frozenset())  # fmt: skip
                 if not record["error"]:
                     break
             if judge_lm:
