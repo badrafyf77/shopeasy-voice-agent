@@ -1,4 +1,5 @@
 import dataclasses
+import json
 
 import pytest
 import shopeasy.api.manager as manager
@@ -11,6 +12,15 @@ from shopeasy.core.refunds import RefundNotWaiting
 class FakeGateway:
     async def list_refunds(self, status):
         return [{"refund_id": "RF-0000ABCD", "status": status}]
+
+    async def list_tickets(self, status):
+        return [{"ticket_id": "TK-1", "status": status}]
+
+    async def demo_customers(self):
+        return [{"customer_id": "C001", "name": "Yasmine Alaoui"}]
+
+    async def inbox(self, customer_id):
+        return [{"title": f"hello {customer_id}"}]
 
 
 class FakeRefunds:
@@ -104,3 +114,60 @@ def test_dev_recording_is_off_by_default_and_saves_only_wav_when_on(client, monk
     assert client.put("/api/dev/recordings/..%2Fescape", content=wav, headers=ADMIN).status_code in (404, 422)
     assert client.put(url, content=wav, headers=ADMIN).json() == {"saved": "darija-01.wav", "bytes": len(wav)}
     assert (tmp_path / "darija-01.wav").read_bytes() == wav
+
+
+def test_tickets_need_the_admin_token(client):
+    assert client.get("/api/manager/tickets").status_code == 401
+    assert client.get("/api/manager/tickets", headers=ADMIN).json() == {
+        "tickets": [{"ticket_id": "TK-1", "status": "open"}]
+    }
+
+
+def _run(root, name, summary, **meta):
+    (root / name).mkdir()
+    (root / name / "summary.json").write_text(json.dumps(meta | {"summary": summary}))
+
+
+def test_eval_scores_list_the_latest_runs_of_each_kind(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(manager, "settings", dataclasses.replace(manager.settings, reports_dir=tmp_path))
+    total = {"all": {"n": 26, "score": 0.868, "hard_fails": 1, "p50_s": 4.28, "p95_s": 6.4}}
+    _run(
+        tmp_path,
+        "20261205-132707",
+        total,
+        model="openai/gpt-6-luna",
+        splits="val,test",
+        git="06c2dce",
+        cost=0.11,
+    )
+    _run(tmp_path, "20261206-010302", total, model="openai/gpt-6-luna", splits="test", git="a839dd1")
+    _run(tmp_path, "live-20261206-010826-gemini-4-live", total, model="gemini-4-live", splits="test")
+    _run(tmp_path, "sim-20261205-234720-gemini-4-live", {}, model="gemini-4-live")  # not a scored run
+    (tmp_path / "live-20261206-011335-gemini-4-live").mkdir()  # an unfinished run: no summary yet
+    (tmp_path / "attacks-20261206-012029.md").write_text("# report")
+
+    assert client.get("/api/manager/evals").status_code == 401
+    body = client.get("/api/manager/evals?limit=1", headers=ADMIN).json()
+    assert [r["run"] for r in body["brain"]] == ["20261206-010302"]
+    assert body["brain"][0] | {} == {
+        "run": "20261206-010302", "model": "openai/gpt-6-luna", "splits": "test", "git": "a839dd1",
+        "cost": None, "n": 26, "score": 0.868, "hard_fails": 1, "p50_s": 4.28, "p95_s": 6.4,
+    }  # fmt: skip
+    assert [r["run"] for r in body["live"]] == ["live-20261206-010826-gemini-4-live"]
+    assert len(client.get("/api/manager/evals", headers=ADMIN).json()["brain"]) == 2
+
+
+def test_demo_endpoints_list_customers_and_their_inbox(client):
+    assert client.get("/api/demo/customers").json()["customers"][0]["customer_id"] == "C001"
+    assert client.get("/api/demo/customers/C001/inbox").json() == {"notifications": [{"title": "hello C001"}]}
+    assert client.get("/api/demo/customers/..%2Fx/inbox").status_code in (404, 422)
+    assert client.get("/api/demo/customers/C1/inbox").status_code == 422
+
+
+def test_cors_lets_the_frontend_origin_call_with_the_admin_token(client):
+    preflight = {"Origin": "http://localhost:8080", "Access-Control-Request-Method": "POST",
+                 "Access-Control-Request-Headers": "authorization,content-type"}  # fmt: skip
+    r = client.options("/api/manager/refunds/RF-0000ABCD/decision", headers=preflight)
+    assert r.status_code == 200 and r.headers["access-control-allow-origin"] == "http://localhost:8080"
+    r = client.options("/api/manager/refunds", headers=preflight | {"Origin": "http://evil.example"})
+    assert "access-control-allow-origin" not in r.headers

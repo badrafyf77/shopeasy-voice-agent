@@ -1,0 +1,96 @@
+// What the /live WebSocket sends (backend/shopeasy/live/events.py, live/call.py) and how the call page
+// folds it into state. Pure: no browser APIs, so it is easy to reason about.
+
+export type ServerMessage =
+  | { type: "text"; text: string; partial?: boolean; role?: string }
+  | { type: "audio"; data: string; mime_type?: string }
+  | { type: "input_transcript" | "output_transcript"; text: string; partial?: boolean }
+  | { type: "function_call"; function_call: { name?: string } }
+  | { type: "function_response"; function_response: { name?: string } }
+  | { type: "turn_complete" }
+  | { type: "interrupted" }
+  | { type: "error"; message?: string }
+  | { type: "call_event"; kind: string; data: Record<string, unknown> }
+  | { type: "call_ended"; reason?: string }
+  | { type: "provenance" };
+
+export type Line = { id: number; role: "caller" | "sara" | "system"; text: string; final: boolean };
+export type CallEvent = { id: number; kind: string; data: Record<string, unknown>; at: number };
+
+export type CallState = {
+  lines: Line[];
+  events: CallEvent[]; // newest first
+  step: string | null; // the brain's current step (book H5: status messages → agent-brain screen)
+  thinking: boolean; // Sara is waiting on a tool
+  endedReason: string | null;
+  error: string | null;
+};
+
+export const initialCall: CallState = { lines: [], events: [], step: null, thinking: false, endedReason: null, error: null };
+
+let nextId = 1;
+
+/** Live sends partial chunks, then the finished text; chunks may be deltas or the text so far. */
+export function mergeText(current: string, next: string, partial: boolean): string {
+  if (!next) return current;
+  if (!partial || !current || next.startsWith(current)) return next;
+  if (current.endsWith(next)) return current;
+  return current + next;
+}
+
+function upsert(lines: Line[], role: Line["role"], text: string, partial: boolean): Line[] {
+  const last = lines.at(-1);
+  if (last && last.role === role && !last.final) {
+    return [...lines.slice(0, -1), { ...last, text: mergeText(last.text, text, partial), final: !partial }];
+  }
+  if (!text) return lines;
+  return [...lines, { id: nextId++, role, text, final: !partial }];
+}
+
+function finishAll(lines: Line[]): Line[] {
+  return lines.some((l) => !l.final) ? lines.map((l) => (l.final ? l : { ...l, final: true })) : lines;
+}
+
+export function addLine(state: CallState, role: Line["role"], text: string): CallState {
+  return { ...state, lines: [...finishAll(state.lines), { id: nextId++, role, text, final: true }] };
+}
+
+export function reduce(state: CallState, msg: ServerMessage): CallState {
+  switch (msg.type) {
+    case "input_transcript":
+      return { ...state, lines: upsert(state.lines, "caller", msg.text, !!msg.partial) };
+    case "output_transcript":
+      return { ...state, thinking: false, lines: upsert(state.lines, "sara", msg.text, !!msg.partial) };
+    case "text":
+      return msg.role === "user" ? state : { ...state, lines: upsert(state.lines, "sara", msg.text, !!msg.partial) };
+    case "audio":
+      return state.thinking ? { ...state, thinking: false } : state;
+    case "function_call":
+      return { ...state, thinking: true };
+    case "function_response":
+      return { ...state, thinking: false };
+    case "turn_complete":
+    case "interrupted":
+      return { ...state, thinking: false, lines: finishAll(state.lines) };
+    case "error":
+      return { ...state, error: msg.message ?? "Live session error." };
+    case "call_ended":
+      return { ...state, thinking: false, endedReason: msg.reason ?? "ended", lines: finishAll(state.lines) };
+    case "call_event": {
+      const event = { id: nextId++, kind: msg.kind, data: msg.data ?? {}, at: Date.now() };
+      const step = msg.kind === "brain_step" ? String(msg.data?.step ?? "") : state.step;
+      return { ...state, step, events: [event, ...state.events].slice(0, 200) };
+    }
+    default:
+      return state;
+  }
+}
+
+export const FLAG_KINDS = new Set(["gate_flag", "transcript_flag", "injection"]);
+
+export const ENDED_TEXT: Record<string, string> = {
+  hung_up: "You ended the call.",
+  injection_limit: "ShopEasy ended the call after repeated attempts to misuse it.",
+  time_limit: "The call reached its 15-minute limit.",
+  connection_lost: "The connection was lost and could not be restored.",
+};

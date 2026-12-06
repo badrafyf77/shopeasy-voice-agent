@@ -88,6 +88,11 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
         """System only (identity check by the backend): the customer id and first name for a phone."""
         return call(shop.find_customer_by_phone, phone)
 
+    @mcp.tool()
+    async def demo_customers() -> dict:
+        """System only (demo page): the demo customers, their orders and what each can demo."""
+        return {"customers": call(shop.demo_customers)}
+
     return mcp
 
 

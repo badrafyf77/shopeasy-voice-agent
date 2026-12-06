@@ -1,3 +1,4 @@
+// Converts the mic (Float32) to 16-bit PCM and posts 2048-sample chunks (128 ms at 16 kHz) to the page.
 class AudioRecordingWorklet extends AudioWorkletProcessor {
   constructor() {
     super();

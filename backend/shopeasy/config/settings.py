@@ -40,15 +40,13 @@ class Settings:
     mlflow_tracking_uri: str
     backend_host: str
     backend_port: int
-    frontend_host: str
-    frontend_port: int
-    live_ws_url: str
     allowed_origins: tuple[str, ...]
     db_path: Path
     workflow_db_path: Path  # LangGraph checkpoints of the durable refund workflow (backend only)
     search_cache_dir: Path
     log_dir: Path  # per-call JSONL + security log (PII masked)
     audio_dir: Path  # dev recording mode only: your eval clips (gitignored)
+    reports_dir: Path  # eval run reports, read by the manager page
     dev_recording: bool  # off by default: no call audio is ever stored otherwise (ARCHITECTURE §8)
     monitor_correction: bool  # experimental, off: Sara is asked to take back a hard transcript flag
     mcp_readonly_url: str
@@ -87,15 +85,13 @@ def load_settings() -> Settings:
         mlflow_tracking_uri=env("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"),
         backend_host=backend_host,
         backend_port=backend_port,
-        frontend_host=env("SHOPEASY_FRONTEND_HOST", "127.0.0.1"),
-        frontend_port=int(env("SHOPEASY_FRONTEND_PORT", "8080")),
-        live_ws_url=env("SHOPEASY_LIVE_WS_URL", f"ws://127.0.0.1:{backend_port}/live"),
         allowed_origins=_csv(env("SHOPEASY_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080")),
         db_path=Path(env("SHOPEASY_DB_PATH", str(REPO_ROOT / "data" / "shop.db"))),
         workflow_db_path=Path(env("SHOPEASY_WORKFLOW_DB", str(REPO_ROOT / "data" / "refund_workflows.db"))),
         search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),
         log_dir=Path(env("SHOPEASY_LOG_DIR", str(REPO_ROOT / "data" / "logs"))),
         audio_dir=Path(env("SHOPEASY_AUDIO_DIR", str(REPO_ROOT / "data" / "audio"))),
+        reports_dir=Path(env("SHOPEASY_REPORTS_DIR", str(REPO_ROOT / "evals" / "reports"))),
         dev_recording=_on(env("SHOPEASY_DEV_RECORDING", "false")),
         monitor_correction=_on(env("SHOPEASY_MONITOR_CORRECTION", "false")),
         mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),

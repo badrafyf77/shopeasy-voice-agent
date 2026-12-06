@@ -1,4 +1,4 @@
-"""FastAPI backend: health check, the Gemini Live WebSocket, the manager API; loads the brain once."""
+"""FastAPI backend: health check, the Gemini Live WebSocket, the demo and manager APIs; loads the brain once."""
 
 from __future__ import annotations
 
@@ -12,13 +12,14 @@ from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from google.adk.agents import LiveRequestQueue
 from google.adk.runners import Runner
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 from pydantic import ValidationError
 
-from shopeasy.api import dev, manager
+from shopeasy.api import demo, dev, manager
 from shopeasy.api.messages import AudioMessage, ControlMessage, TextMessage, browser_message
 from shopeasy.brain.brain import build_brain
 from shopeasy.brain.lm import configure_serving_cache, make_lm
@@ -101,6 +102,14 @@ async def _purge_daily(log_dir, days: int) -> None:
 
 
 app = FastAPI(title="ShopEasy backend", lifespan=lifespan)
+# The Next.js pages call the backend from the browser (another origin); the WebSocket checks Origin itself.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.allowed_origins),
+    allow_methods=["GET", "POST", "PUT"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+app.include_router(demo.router)
 app.include_router(manager.router)
 app.include_router(dev.router)
 

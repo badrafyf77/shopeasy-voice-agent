@@ -1,10 +1,12 @@
-"""Manager API (plan 3.5): the refund approval queue. A decision resumes the durable refund workflow.
-The /manager page comes in Phase 7. Admin token only; v1 is local-only (ARCHITECTURE §8)."""
+"""Manager API (plans 3.5, 7.4): the refund approval queue (a decision resumes the durable refund
+workflow), handoff tickets, security events and the latest eval scores. Admin token only; v1 is
+local-only (ARCHITECTURE §8)."""
 
 from __future__ import annotations
 
 import hmac
 import json
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
@@ -52,3 +54,31 @@ async def decide_refund(refund_id: RefundId, decision: Decision, request: Reques
     except ShopToolError as e:
         raise HTTPException(404 if e.code == "refund_not_found" else 409, e.code) from e
     return {"refund": refund}
+
+
+@router.get("/tickets")
+async def open_tickets(request: Request) -> dict:
+    """Handoff tickets waiting for a person to call back, newest first."""
+    return {"tickets": await request.app.state.gateway.list_tickets("open")}
+
+
+BRAIN_RUN = re.compile(r"^\d{8}-\d{6}$")
+LIVE_RUN = re.compile(r"^live-\d{8}-\d{6}-")
+
+
+@router.get("/evals")
+async def eval_scores(limit: Annotated[int, Query(ge=1, le=50)] = 10) -> dict:
+    """The latest eval runs (brain L1 and Sara L2), newest first: overall score, hard fails, latency, cost."""
+    runs = sorted(settings.reports_dir.iterdir(), reverse=True) if settings.reports_dir.is_dir() else []
+    out: dict[str, list] = {"brain": [], "live": []}
+    for run in runs:
+        kind = "brain" if BRAIN_RUN.match(run.name) else "live" if LIVE_RUN.match(run.name) else None
+        if kind is None or len(out[kind]) >= limit or not (run / "summary.json").is_file():
+            continue
+        data = json.loads((run / "summary.json").read_text())
+        total = data.get("summary", {}).get("all")
+        if not total:
+            continue
+        meta = {k: data.get(k) for k in ("model", "splits", "git", "cost")}
+        out[kind].append({"run": run.name, **meta, **total})
+    return out
