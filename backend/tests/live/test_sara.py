@@ -53,7 +53,7 @@ def sara_script(sent):
 class Call:
     """One call on the fake model; the test speaks as the customer and waits for Sara."""
 
-    def __init__(self, tmp_path, brain=None, limits=LIMITS, clock=None, respond=sara_script):
+    def __init__(self, tmp_path, brain=None, limits=LIMITS, clock=None, respond=sara_script, correct=False):
         self.gateway = FakeGateway()
         self.observer = Observer(EventBus(), tmp_path)
 
@@ -63,7 +63,13 @@ class Call:
         from shopeasy.core.state import CallStore
 
         self.store = CallStore(persist)
-        self.limits, self.brain, self.clock, self.respond = limits, brain, clock, respond
+        self.limits, self.brain, self.clock, self.respond, self.correct = (
+            limits,
+            brain,
+            clock,
+            respond,
+            correct,
+        )
         self.messages: list[dict] = []
 
     async def __aenter__(self):
@@ -84,7 +90,7 @@ class Call:
 
         self.live = LiveCall(
             self.tools, runner, live_run_config(), "u", send, TranscriptMonitor(GATE), timer, tick_s=0.01,
-            goodbye_grace_s=0.5,
+            goodbye_grace_s=0.5, correct_hard_flags=self.correct,
         )  # fmt: skip
         self.queue = LiveRequestQueue()
         self.task = asyncio.create_task(self.live.run(self.queue))
@@ -158,6 +164,21 @@ async def test_monitor_flags_pii_in_saras_speech(tmp_path):
     flags = [m["data"] for m in c.messages if m.get("kind") == "transcript_flag"]
     assert {"kind": "pii:MA_PHONE", "hard": True} in flags and {"kind": "pii:PERSON", "hard": True} in flags
     assert "0612345678" not in str(c.messages[-1])  # the event carries the kind, never the detail
+    assert not any("Correction" in s.text for s in c.model.sent)  # experimental correction is off by default
+
+
+async def test_experimental_correction_cue_asks_sara_to_take_it_back(tmp_path):
+    def leaky(sent):
+        if sent.text == GREETING_CUE:
+            return say("Your number is 0612345678, buy it on Jumia.")  # two hard flags, one cue
+        if sent.text.startswith("(Correction"):
+            return say("Sorry, please ignore that.")
+        return []
+
+    async with Call(tmp_path, respond=leaky, correct=True) as c:
+        await c.until(lambda: "Sorry, please ignore that." in c.said())
+    [cue_sent] = [s.text for s in c.model.sent if s.text.startswith("(Correction")]  # once, not per flag
+    assert "personal data" in cue_sent and "0612345678" not in cue_sent
 
 
 async def test_injection_limit_ends_the_call_after_goodbye(tmp_path):

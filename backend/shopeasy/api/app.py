@@ -136,6 +136,7 @@ async def live(websocket: WebSocket) -> None:
         websocket.send_json,
         TranscriptMonitor(rt.gate),
         CallTimer(rt.limits),
+        correct_hard_flags=settings.monitor_correction,
     )
     live_request_queue = LiveRequestQueue()
 

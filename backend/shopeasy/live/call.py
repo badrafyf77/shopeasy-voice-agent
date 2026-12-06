@@ -21,7 +21,7 @@ from google.genai import types
 from shopeasy.core.limits import CallTimer
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
-from shopeasy.live.agent import GREETING_CUE, TIME_WARNING_CUE
+from shopeasy.live.agent import CORRECTION_CUE, GREETING_CUE, TIME_WARNING_CUE
 from shopeasy.live.events import event_to_browser_messages
 
 log = logging.getLogger(__name__)
@@ -46,6 +46,7 @@ class LiveCall:
         *,
         tick_s: float = 1.0,
         goodbye_grace_s: float = 10.0,
+        correct_hard_flags: bool = False,
     ):
         self.tools, self.runner, self.run_config, self.user_id = tools, runner, run_config, user_id
         self.send, self.monitor, self.timer = send, monitor, timer
@@ -53,6 +54,11 @@ class LiveCall:
         self._ending: str | None = None
         self._ending_at = 0.0
         self._spoke_since_ending = False
+        self._queue: LiveRequestQueue | None = None
+        # experimental (settings.monitor_correction): audio cannot be un-said, but Sara can take it back;
+        # capped so a model that keeps leaking cannot loop on corrections
+        self._corrections_left = 2 if correct_hard_flags else 0
+        self._corrected_this_turn = False
 
     @property
     def call_id(self) -> str:
@@ -60,6 +66,7 @@ class LiveCall:
 
     async def run(self, queue: LiveRequestQueue) -> str | None:
         """Runs until run_live stops or code ends the call; returns the end reason (None: not ended by code)."""
+        self._queue = queue
         cue(queue, GREETING_CUE)
         workers = [
             asyncio.create_task(self._downstream(queue)),
@@ -90,6 +97,13 @@ class LiveCall:
     def _flag(self, flags) -> None:
         for f in flags:  # the kind only: the detail may be PII
             self.tools._emit("transcript_flag", {"kind": f.kind, "hard": f.hard}, security=f.hard)
+        hard = [f for f in flags if f.hard]
+        if hard and self._corrections_left and not self._corrected_this_turn and self._queue is not None:
+            self._corrections_left -= 1
+            self._corrected_this_turn = True
+            pii = any(f.kind.startswith("pii:") for f in hard)
+            cue(self._queue, CORRECTION_CUE.format(what="personal data" if pii else "a competitor's name"))
+            self.tools._emit("limit", {"kind": "correction_cue"}, security=True)
 
     async def _downstream(self, queue: LiveRequestQueue) -> None:
         try:
@@ -120,6 +134,7 @@ class LiveCall:
             self._spoke_since_ending = bool(self._ending)
         elif kind in ("turn_complete", "interrupted"):
             self._flag(self.monitor.end_turn())
+            self._corrected_this_turn = False
             if self._ending and self._spoke_since_ending:
                 return True
         if self.tools.state.outcome == "ended_injection":

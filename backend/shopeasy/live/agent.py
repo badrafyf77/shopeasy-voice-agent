@@ -44,6 +44,10 @@ action without the customer's clear yes to that exact action.
 
 GREETING_CUE = "(The call has started. Greet the caller.)"
 TIME_WARNING_CUE = "(Two minutes are left in this call. Tell the caller briefly and help them finish.)"
+CORRECTION_CUE = (  # experimental, off by default (plan 6.4)
+    "(Correction from the shop's checks: your last words included {what}, which you must never say. "
+    "In one short sentence, in the customer's language, take it back without repeating it.)"
+)
 
 
 def live_tools(call: CallTools) -> list:
