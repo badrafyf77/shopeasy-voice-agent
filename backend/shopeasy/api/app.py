@@ -158,6 +158,12 @@ async def live(websocket: WebSocket) -> None:
         agent=create_live_agent(tools, settings.live_model),
         session_service=rt.session_service,
     )
+    fallback = (  # used only if the main model fails before the call starts (plan 10.1)
+        Runner(app_name=APP_NAME, agent=create_live_agent(tools, settings.fallback_live_model),
+               session_service=rt.session_service)
+        if settings.fallback_live_model and settings.fallback_live_model != settings.live_model
+        else None
+    )  # fmt: skip
     await rt.session_service.create_session(app_name=APP_NAME, user_id=user_id, session_id=state.call_id)
     call = LiveCall(
         tools,
@@ -168,6 +174,7 @@ async def live(websocket: WebSocket) -> None:
         TranscriptMonitor(rt.gate),
         CallTimer(rt.limits),
         correct_hard_flags=settings.monitor_correction,
+        fallback_runner=fallback,
     )
     live_request_queue = LiveRequestQueue()
 

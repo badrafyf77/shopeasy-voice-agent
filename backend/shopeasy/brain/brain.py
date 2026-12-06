@@ -112,7 +112,11 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[ShopAnswer, dict | None]:
         parts.append(SAY["verify_first"])
     if plan.ask and not proposal:
         parts.append(plan.ask)
-    if next_action == "none" and (plan.verify_first or plan.ask):
+    # a specialist that asks the customer something without a proposal (failure log 2026-12-05): Sara must
+    # pass the answer back, not confirm. shortcut: a "?" in the specialist's own English answer (model
+    # output, never the customer's words); use an output field if specialists ever ask rhetorically.
+    asks = any(a["say"].rstrip().endswith("?") for a in ok)
+    if next_action == "none" and (plan.verify_first or plan.ask or asks):
         next_action = "ask_customer"
     return (
         ShopAnswer(
@@ -141,6 +145,13 @@ class BrainState(TypedDict, total=False):
     calls: list[dict]
     plan: Plan
     answers: Annotated[list[dict], operator.add]
+
+
+# Provider outages only: DSPy wraps every transport exception as an LMError (even a bug becomes
+# LMUnexpectedError), and those keep the one-specialist-failed path (the others still answer).
+_E = dspy.utils.exceptions
+PROVIDER_DOWN = (_E.LMServerError, _E.LMRateLimitError, _E.LMTimeoutError, _E.LMTransportError,
+                 _E.LMAuthError, _E.LMBillingError)  # fmt: skip
 
 
 class ShopBrain(dspy.Module):
@@ -217,6 +228,8 @@ class ShopBrain(dspy.Module):
                         answer["proposal"] = proposals[-1]
                         if name == "returns_refunds" and proposals[-1].get("type") in REVIEWED:
                             answer = await self._review(session, job, answer, step)
+                except PROVIDER_DOWN:  # FallbackBrain retries the whole request on the other provider
+                    raise
                 except Exception:
                     log.exception("specialist %s failed", name)
                     return {"answers": [{**base, "failed": "error"}]}
@@ -316,9 +329,29 @@ class ShopBrain(dspy.Module):
 PROGRAM_PATH = Path(__file__).resolve().parents[3] / "programs" / "shop_brain.json"
 
 
-def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -> ShopBrain:
-    """Loaded once at startup (book H3): optimized state if present, per-module LMs, and the
-    native-tool-calling check (decision 0002)."""
+class FallbackBrain:
+    """Provider fallback (book H7, plan 10.1): when the main provider fails (`PROVIDER_DOWN`, after DSPy's own
+    retries), the same request runs again on a copy of the brain using another provider's model. A proposal
+    the failed attempt made stays unused: code only offers the proposal of the answer it returns."""
+
+    def __init__(self, primary: ShopBrain, fallback: ShopBrain | None):
+        self.primary, self.fallback = primary, fallback
+
+    async def acall(self, **kwargs) -> dspy.Prediction:
+        try:
+            return await self.primary.acall(**kwargs)
+        except PROVIDER_DOWN:
+            if self.fallback is None:
+                raise
+            log.warning("brain provider failed; retrying on the fallback model", exc_info=True)
+            if kwargs.get("on_step"):
+                kwargs["on_step"]("fallback")  # visible in the agent-brain panel
+            return await self.fallback.acall(**kwargs)
+
+
+def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -> FallbackBrain:
+    """Loaded once at startup (book H3): optimized state if present, per-module LMs, the
+    native-tool-calling check (decision 0002), and a copy on the fallback provider's model (H7)."""
     brain = ShopBrain(Limits.from_config(settings.limits), settings.limits["output_gate"]["max_words"])
     if program_path.exists():
         brain.load(program_path)
@@ -332,4 +365,14 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
         )
     )
     check_native_tool_calling(brain)
-    return brain
+    if not settings.brain_fallback_model:
+        return FallbackBrain(brain, None)
+    fallback = brain.deepcopy()
+    key = (
+        settings.google_api_key
+        if settings.brain_fallback_model.startswith("gemini/")
+        else settings.openai_api_key
+    )
+    fallback.set_lm(make_lm(settings.brain_fallback_model, key, serving=serving))
+    check_native_tool_calling(fallback)
+    return FallbackBrain(brain, fallback)

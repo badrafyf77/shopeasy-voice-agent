@@ -55,7 +55,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ ShopBrain.acall(request_en, customer_words, language, call_state)
                ▼
-┌──────────── BRAIN: LangGraph graph inside a dspy.Module ("ShopBrain"), OpenAI models ─────────┐
+┌──── BRAIN: LangGraph graph inside a dspy.Module ("ShopBrain"), OpenAI (Gemini copy on outage) ┐
 │ supervisor [DSPy, native tool calling, tool_choice=required] → tool calls: ask_orders ·       │
 │            ask_returns_refunds · ask_faq · ask_catalog · ask_customer · hand_off(reason:      │
 │            Literal of the 9 codes) · report_injection(evidence)   (decision 0002)             │
@@ -168,8 +168,8 @@ As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · langua
 
 | Role | Model |
 |---|---|
-| Live | `gemini-4-live`; fallback `gemini-3.8-live` (L2 evals, decision 0005) |
-| Supervisor, specialists, reviewer | `gpt-6-luna` (reviewer → `gpt-6.1-terra` only if luna fails the refund tests) |
+| Live | `gemini-4-live`; fallback `gemini-3.8-live` (L2 evals, decision 0005), used when the main model fails before the call starts (`LiveCall`, Phase 10) |
+| Supervisor, specialists, reviewer | `gpt-6-luna`, reasoning effort low (decision 0007; reviewer → `gpt-6.1-terra` only if luna fails the refund tests). Provider fallback (book H7, Phase 10): on an OpenAI outage (server, rate limit, timeout, transport, auth, billing errors after DSPy's retries) `FallbackBrain` runs the request again on a copy of the brain with `gemini/gemini-3.8-flash`; the brain panel shows a `fallback` step |
 | Judges, customer simulator, synthetic data | `gpt-6.1-terra` |
 | GEPA reflection | `gpt-6.2-sol` |
 | Embeddings | `text-embedding-3-small` (corpus embedded once, cached) |

@@ -213,3 +213,45 @@ def test_voice_detection_from_config():
     tuned = voice_detection({"start_sensitivity": "high", "end_sensitivity": "low", "silence_ms": 400})
     assert tuned.start_of_speech_sensitivity == "START_SENSITIVITY_HIGH"
     assert tuned.end_of_speech_sensitivity == "END_SENSITIVITY_LOW" and tuned.silence_duration_ms == 400
+
+
+async def test_a_main_model_that_fails_to_connect_switches_the_call_to_the_fallback_model(tmp_path):
+    """Plan 10.1: the main Live model is down before the call starts → the fallback model greets instead."""
+    from contextlib import asynccontextmanager
+
+    class Down(FakeLive):
+        @asynccontextmanager
+        async def connect(self, llm_request):
+            raise RuntimeError("model unavailable")
+            yield  # pragma: no cover
+
+    async with Call(tmp_path) as c:
+        sessions = c.live.runner.session_service
+        agent = lambda m: create_live_agent(c.tools, m)  # noqa: E731
+        c.live.runner = Runner(app_name="t", agent=agent(Down(respond=sara_script)), session_service=sessions)
+        c.live.fallback_runner = Runner(
+            app_name="t", agent=agent(FakeLive(respond=sara_script)), session_service=sessions
+        )
+        c.task.cancel()
+        await asyncio.gather(c.task, return_exceptions=True)
+        c.queue = LiveRequestQueue()
+        c.task = asyncio.create_task(c.live.run(c.queue))
+        await c.until(lambda: c.said())
+        await c.until(lambda: any(m.get("kind") == "live_fallback" for m in c.messages))  # in the brain panel
+    assert c.said()[0].startswith("Salam, bonjour!") and not [m for m in c.messages if m["type"] == "error"]
+
+
+def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer():
+    from types import SimpleNamespace
+
+    from shopeasy.live.agent import _for_sara
+
+    call = SimpleNamespace(state=SimpleNamespace(language="darija"))
+    named = _for_sara(call, {"status": "confirm_name", "first_name": "Salma"})
+    assert "wait for their answer" in named["next"] and named["reply_in"].startswith("Moroccan Darija")
+    offer = _for_sara(
+        call, {"status": "answered", "say": "Shall I cancel it?", "next_action": "confirm_action"}
+    )
+    assert "confirm_action" in offer["next"] and "never to ask_shop" in offer["next"]
+    call.state.language = None  # not known yet: no reminder
+    assert _for_sara(call, {"status": "answered", "say": "ok"}) == {"status": "answered", "say": "ok"}

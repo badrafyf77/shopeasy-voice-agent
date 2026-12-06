@@ -293,6 +293,13 @@ def test_merge_keeps_one_proposal_and_asks_only_without_one():
     assert answer.say == f"A. {SAY['verify_first']} Which one?" and answer.next_action == "ask_customer"
 
 
+def test_a_specialist_question_without_a_proposal_asks_the_customer():
+    asks = [{"job": 0, "say": "Are the shoes unused, in their box?", "facts": []}]
+    assert merge(Plan([]), asks)[0].next_action == "ask_customer"  # not something to confirm
+    tells = [{"job": 0, "say": "Your order arrives on 3 December.", "facts": []}]
+    assert merge(Plan([]), tells)[0].next_action == "none"
+
+
 # --- the module ----------------------------------------------------------------------------------------
 
 
@@ -370,3 +377,50 @@ async def test_ticket_summarizer_writes_english_and_french():
                                   exchanges=[{"request": "I want a person", "answer": "A colleague will call."}])  # fmt: skip
     assert note.startswith("EN: (fake)") and "\nFR: (fake)" in note
     assert "I want a person" in json.dumps(transport.bodies[0])
+
+
+async def test_provider_failure_retries_the_request_on_the_fallback_brain(ask):
+    """Book H7: a provider error inside a specialist is not swallowed as a failed answer; FallbackBrain runs
+    the whole request again on the fallback copy, and the brain panel sees a 'fallback' step."""
+    from shopeasy.brain.brain import FallbackBrain
+
+    def down(body):
+        if "ask_faq" in tool_names(body):
+            return [function_call("ask_faq", {"question": "How long does delivery take?"})]
+        raise dspy.utils.exceptions.LMServerError("503 from the provider")
+
+    def up(body):
+        if "ask_faq" in tool_names(body):
+            return [function_call("ask_faq", {"question": "How long does delivery take?"})]
+        if not tool_outputs(body):
+            return [function_call("search_faq", {"query": "delivery time"})]
+        return submit("Delivery takes 2 to 4 business days.", ["2 to 4 business days"])
+
+    primary, _ = brain_with(down)
+    primary.named_predictors()[0][1].lm.num_retries = 0  # DSPy's own backoff (same LM on every predictor)
+    with pytest.raises(dspy.LMError):
+        await ask(primary, "how long is delivery")
+    steps: list[str] = []
+    out = await ask(FallbackBrain(primary, brain_with(up)[0]), "how long is delivery", on_step=steps.append)
+    assert out.answer.say == "Delivery takes 2 to 4 business days."
+    assert steps == ["supervisor", "faq", "fallback", "supervisor", "faq"]
+    with pytest.raises(dspy.LMError):  # no fallback configured: the error reaches ask_shop as before
+        await ask(FallbackBrain(primary, None), "how long is delivery")
+
+
+def test_build_brain_adds_a_fallback_copy_on_the_other_provider(tmp_path):
+    import dataclasses
+
+    from shopeasy.brain.brain import build_brain
+    from shopeasy.config import load_settings
+
+    settings = dataclasses.replace(load_settings(), google_api_key="g", openai_api_key="o")
+    brain = build_brain(dataclasses.replace(settings, brain_fallback_model="gemini/gemini-3.8-flash"),
+                        serving=True, program_path=tmp_path / "none.json")  # fmt: skip
+    assert {p.lm.model for _, p in brain.primary.named_predictors()} == {settings.brain_model}
+    assert {p.lm.model for _, p in brain.fallback.named_predictors()} == {"gemini/gemini-3.8-flash"}
+    assert {p.lm.kwargs.get("api_key") for _, p in brain.fallback.named_predictors()} == {"g"}
+    none = build_brain(
+        dataclasses.replace(settings, brain_fallback_model=""), serving=True, program_path=tmp_path / "x"
+    )
+    assert none.fallback is None

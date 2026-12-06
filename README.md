@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **Phase 8 (audio evals, latency, release gate)** in review: 36 Darija recordings + 16 TTS clips streamed into Sara (L3), latency per stage and tuning, barge-in and digit capture, orders found by description (decision 0006), release gate. Phase 7 (Next.js frontend) is merged.
+> Status: **Phase 10 (v1 finish)** in progress: provider fallback (brain → Gemini, Live → fallback model), weekly call review, your 15 labels, runbook. Phase 9 (optimization) is deferred until the datasets are researched; v1 ships the unoptimized programs. Phase 8 (audio evals, latency, release gate) is merged.
 
 ## Layout
 
@@ -25,10 +25,10 @@ Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`doc
 | `backend/tests/` | pytest suite; `spikes/` holds the Phase 0 framework checks |
 | `evals/{datasets,harness,metrics,reports}/` | evaluation system (Phases 4, 5, 8) |
 | `frontend/` | Next.js app: `/call`, `/manager`, `/dev/recording`; Playwright smoke tests in `e2e/` |
-| `programs/` | optimized DSPy program state (`*.json`, Phase 9) |
+| `programs/` | optimized DSPy program state (`*.json`, Phase 9, deferred: none yet) |
 | `config/limits.yaml` | runtime limits and guardrail values |
 | `docker/`, `docker-compose.yml` | containers (local only) |
-| `docs/` | architecture, plan, decisions, book notes |
+| `docs/` | architecture, plan, decisions, book notes, runbook (`docs/runbook.md`: debugging, weekly review, known symptoms), failure log |
 
 ## Setup
 
@@ -174,6 +174,22 @@ uv run python -m shopeasy.evals.gate    # paid: ~$0.10 OpenAI (brain + judges), 
 uv run python -m shopeasy.evals.gate --l1 evals/reports/<run> --l2 evals/reports/live-<run> --l3 evals/reports/l3-<run>    # judge finished runs
 ```
 
+## Weekly call review (L4)
+
+Real calls → the failure log → new dataset examples. Writes `data/reviews/review-<date>.md` with only the calls that show a signal; the routine is in `docs/runbook.md`.
+
+```bash
+uv run python -m shopeasy.evals.review --days 7
+```
+
+## Your labels (Phase 10)
+
+15 items (mostly Darija replies) to label yourself, ~15 minutes, free. The report compares you with the earlier labels (written by Claude) and with the judges' saved verdicts: `evals/reports/relabel_agreement.md`.
+
+```bash
+uv run python -m shopeasy.evals.relabel
+```
+
 ## Attack suites (Phase 6)
 
 26 brain and 19 Sara attack scenarios in Darija, French and English, locked as test sets. Guardrails,
@@ -194,3 +210,5 @@ uv run python -m shopeasy.evals.attacks --l1 evals/reports/<brain run> --l2 eval
 ## Paid runs
 
 Anything that spends API credits (Gemini Live, OpenAI, optimizers, LLM judges, embeddings) needs approval first. Each one comes with a cost estimate (see `docs/PLAN.md`).
+
+Costs so far: Phase 1 ~$0.001, Phase 3 ~$0.017, Phase 4 ~$0.79, Phase 5 ~$0.37, Phase 6 ~$0.08, Phase 8 ~$0.40 (about $1.66 in all) (OpenAI; Gemini Live and TTS on the free tier, which allows 10 TTS requests a day per model). Free by default: unit tests on fake models, rescoring saved runs (`--rescore`), the review sheet, the labeling tool.
