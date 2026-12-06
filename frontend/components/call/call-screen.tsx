@@ -102,6 +102,11 @@ export function CallScreen() {
                 {l.text}
               </div>
             ))}
+            <SpeakingBubble
+              active={status === "live" && mic === "on"}
+              levels={levels}
+              heard={call.lines.filter((l) => l.role === "caller").length}
+            />
             <div ref={bottom} />
           </div>
 
@@ -144,4 +149,36 @@ function OrbFrame({ mode, levels }: { mode: OrbMode; levels: () => { mic: number
     return () => clearInterval(t);
   }, [mode, levels]);
   return <VoiceOrb mode={mode === "listening" && speaking ? "speaking" : mode} levels={levels} />;
+}
+
+/** Live sends the caller's words only once they stop talking, so show "…" while they speak (from the mic
+ * level; no second speech-to-text). Hidden as soon as their words arrive. */
+function SpeakingBubble({ active, levels, heard }: { active: boolean; levels: () => { mic: number }; heard: number }) {
+  const [speaking, setSpeaking] = useState(false);
+  const lastLoud = useRef(0);
+
+  useEffect(() => {
+    lastLoud.current = 0; // their words just arrived
+  }, [heard]);
+
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => {
+      const now = Date.now();
+      if (levels().mic > 0.08) lastLoud.current = now;
+      setSpeaking(now - lastLoud.current < 1200); // bridge the short pauses inside a sentence
+    }, 100);
+    return () => clearInterval(t);
+  }, [active, levels]);
+
+  if (!active || !speaking) return null;
+  return (
+    <div className="ml-auto w-fit rounded-2xl bg-primary/80 px-4 py-2 text-primary-foreground" role="status" aria-label="You are speaking">
+      <span className="inline-flex gap-1" aria-hidden>
+        {[0, 150, 300].map((d) => (
+          <span key={d} className="size-1.5 animate-bounce rounded-full bg-current" style={{ animationDelay: `${d}ms` }} />
+        ))}
+      </span>
+    </div>
+  );
 }

@@ -225,7 +225,7 @@ Found in the first spoken demo call (2026-12-06), to cover here:
 - **Voice never reached Sara** (ADK sent audio as `media=`; fixed on this branch). L3 must stream real audio through the backend, since the text-only L2 runs missed it.
 - **Language drift on real voice:** the caller spoke Darija the whole call (Arabic script in the transcript), Sara answered in French until the caller complained, and even the greeting mixed French in ("had l'appel est enregistré"). L3 reports the reply-language rate per language; the fix itself is 9.6.
 - **Identity read-back question in French** ("Est-ce que je peux confirmer, yasmine?"): the caller answered "لا" and lost an attempt. Add an L3 scenario where the read-back must be in the caller's language and clearly a yes/no question.
-- **The caller's words appear only after they stop:** `gemini-4-live` sends one finished input transcript per turn, no partials. Not fixable on our side without a second STT; if wanted, a "…" bubble while the caller speaks (small UI task).
+- **The caller's words appear only after they stop:** `gemini-4-live` sends one finished input transcript per turn, no partials. No second STT (your call): the call page shows a "…" bubble while the caller speaks, from the mic level (done).
 
 ---
 

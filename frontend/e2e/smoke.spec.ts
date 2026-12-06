@@ -49,6 +49,8 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
 
   await page.getByRole("button", { name: "Call ShopEasy" }).click();
   await expect(page.getByText("Salam, m3ak Sara mn ShopEasy.")).toBeVisible();
+  // The fake mic beeps: the "…" bubble shows while the caller makes sound (Live sends words only at the end).
+  await expect(page.getByRole("status", { name: "You are speaking" })).toBeVisible();
 
   await page.getByLabel("Message to Sara").fill("fin wslat commande dyali?");
   await page.getByRole("button", { name: "Send" }).click();
