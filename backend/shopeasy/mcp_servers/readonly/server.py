@@ -35,7 +35,8 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
     @mcp.tool()
     async def list_my_orders() -> dict:
         """List the verified customer's orders, newest first: order number, date, status, payment method,
-        total in DH and the first item. Use it when the customer does not give an order number."""
+        total in DH and every item's name. Use it when the customer describes an order instead of giving
+        its number ("the dress", "my last order", "the one I paid cash for")."""
         return {"orders": call(shop.list_my_orders)}
 
     @mcp.tool()

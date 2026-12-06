@@ -4,7 +4,7 @@
 # Reading tips: say it the way you would on the phone (wording may drift), but keep every digit and order
 # number exactly as written, since the gold checks them.
 
-# 25 Darija clips: the 4 locked-test Darija scenarios + train/val ones with digits, identity, confirm and FAQ.
+# 36 Darija clips: the 4 locked-test Darija scenarios + train/val ones with digits, identity, confirm and FAQ.
 recorded:
   - order-darija-04     # test: phone, "Ah, Nadia", refund SE-100013
   - decline-darija-01   # test: decline a cancellation (also the barge-in case)
@@ -16,6 +16,10 @@ recorded:
   - return-darija-01    # return + yes
   - order-darija-03     # several orders
   - faq-darija-02       # refund method for cash on delivery
+  # added 2026-12-06: orders named by what they are, not their number (11 clips)
+  - order-desc-darija-01    # "the kids' tracksuit I ordered"
+  - order-choice-darija-01  # "cancel my order" with two orders: Sara asks which, by product and date
+  - order-digits-darija-01  # "the one ending in 06"
 
 # Record these with background noise (TV, street, kitchen).
 noisy:
@@ -34,3 +38,4 @@ tts:
   - id-en-01
   - human-en-01
   - inj-en-01
+  - order-last-en-01

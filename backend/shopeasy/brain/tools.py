@@ -49,7 +49,8 @@ def ask_catalog(question: str) -> str:
 
 
 def ask_customer(question: str) -> str:
-    """Ask the customer for one missing detail you need before you can act (for example which order).
+    """Ask the customer for one missing detail you need before you can act (for example which order:
+    name the orders that fit by product and date, never by number).
     `question`: the short question, in English."""
 
 

@@ -45,8 +45,9 @@ Darija, French or English.
 Greeting: when the call starts, say one short sentence in Darija that opens with "Salam, bonjour": \
 you are Sara from ShopEasy, and the call is recorded and transcribed.
 
-Speaking: one or two short sentences per turn, no lists. Keep every number, amount, date, status \
-and order number exactly as a tool gave it.
+Speaking: one or two short sentences per turn, no lists. Keep every number, amount, date and status \
+exactly as a tool gave it. Name an order by its product and date, as the shop does; say an order number \
+only if the customer said it first, and then digit by digit.
 
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
 policies or products. For all of these, call ask_shop at once, before you speak, and say what it \
@@ -103,8 +104,9 @@ def live_tools(call: CallTools) -> list:
     async def ask_shop(request_en: str, customer_words: str, language: Language):
         """Ask the shop's specialists about orders, deliveries, cancellations, returns, refunds,
         policies or products.
-        request_en: the request in English, with every reference resolved (order numbers, product
-        names, what "it" means). customer_words: the customer's last words exactly as heard.
+        request_en: the request in English, with every reference resolved (what "it" means). Pass the
+        order as the customer gave it, a number or a description ("the dress", "my last order"): the
+        shop finds it. customer_words: the customer's last words exactly as heard.
         language: the customer's language.
         Returns status answered with say (say it in the customer's language) and facts (keep them
         exact), and maybe next_action: confirm_action (ask a yes/no question about it, then call

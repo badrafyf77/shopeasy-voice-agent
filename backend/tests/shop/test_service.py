@@ -50,6 +50,9 @@ def test_orders_need_a_verified_customer(shop):
 def test_customer_sees_only_their_orders(shop):
     mine = shop.list_my_orders(caller("C001"))
     assert sorted(o["order_id"] for o in mine) == orders_of(shop, "C001")
+    for o in mine:  # every item's name, so "the dress" can be matched without the order number
+        names = [i["name"] for i in shop.get_order(caller("C001"), o["order_id"])["items"]]
+        assert o["items"] == names and names
     other = orders_of(shop, "C002")[0]
     assert err(shop.get_order, caller("C001"), other) == "order_not_found"
     assert err(shop.track_delivery, caller("C001"), other) == "order_not_found"

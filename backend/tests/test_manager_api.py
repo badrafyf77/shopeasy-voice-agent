@@ -118,7 +118,7 @@ def test_dev_recording_is_off_by_default_and_saves_only_wav_when_on(client, monk
     assert client.get("/api/dev/clips").status_code == 401
     (tmp_path / "order-darija-04-t0.wav").write_bytes(wav)
     clips = {c["name"]: c for c in client.get("/api/dev/clips", headers=ADMIN).json()["clips"]}
-    assert len(clips) == 25
+    assert len(clips) == 36
     assert clips["order-darija-04-t0"]["recorded"] and clips["order-darija-04-t0"]["noisy"]
     assert not clips["order-darija-04-t1"]["recorded"]
 
