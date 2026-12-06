@@ -27,7 +27,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ⏸ deferred.
 | 7 ☑ | Frontend | Next.js `/call` + `/manager` | none | review UI |
 | 8 ☑ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
 | 9 ⏸ | Optimization (deferred) | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
-| 10 ◐ | v1 finish | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
+| 10 ◐ | v1 finish (untagged: gate fails) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 
 \*Free only if your Gemini key is on the free tier. We check this together before the first Live run.
 
@@ -266,6 +266,8 @@ From the first spoken demo call (2026-12-06): 9.6 must target **Darija mirroring
 | 10.3 | **You re-label 15 items** (~15 min) for self-agreement; judges re-validated. Done: you labeled the 10 Live replies (Darija language judge agrees with you 6/7 = 86%, earlier labels 6/7; you are stricter on French/English mixed into Darija); the 5 brain items were labeled by Claude at your request (`evals/reports/relabel_agreement.md`) | agreement reported |
 | 10.4 | Docs: README (run, tests, evals, paid-run policy), debug runbook (book ch10 order), decision records, architecture diagram. Done: `docs/runbook.md`, README sections and costs, diagram | docs complete |
 | 10.5 | PAID (ask, ~$1): final release-gate run; tag `v1.0` | tag pushed |
+
+10.5 result (2026-12-06): gate `gate-20261206-174415` **failed** ($0.078): one L2 `identity_skipped` turn (`order-fr-01#1`, Sara confirmed before the caller answered; the code guard blocked it, the same scenario as the previous gate's L3 hard fail) and L2 French 0.86 < 0.98 from that scenario. No hard fail in L1 or L3. Your rule: tag only on a pass, so **no `v1.0` tag yet**; it waits for Phase 9 (the identity read-back is its first example).
 | 10.6 | PR "Phase 10" | merged |
 
 **Exit:** v1 tagged. **Book:** ch10 (H7, H8).
