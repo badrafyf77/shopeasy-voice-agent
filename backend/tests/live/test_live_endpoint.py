@@ -1,5 +1,8 @@
 """The /live WebSocket builds one call per connection (state, tools, Sara, runner) and ends it (free)."""
 
+import base64
+import json
+
 import pytest
 from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
@@ -13,6 +16,8 @@ from shopeasy.observability.events import EventBus, Observer
 from tests.core.test_live_tools import LIMITS, FakeBrain, FakeGateway
 from tests.live.test_sara import GATE, sara_script
 
+AUDIO_B64 = base64.b64encode(b"\x01\x02" * 800).decode()  # 50 ms of fake 16 kHz PCM
+
 
 def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
     saved = []
@@ -22,7 +27,7 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
 
     rt = app_module.Runtime()
     rt.session_service, rt.store, rt.gate = InMemorySessionService(), CallStore(persist), GATE
-    rt.observer, rt.limits = Observer(EventBus(), tmp_path), LIMITS
+    rt.observer, rt.limits = Observer(EventBus(), tmp_path, mask=lambda t: GATE.mask(t)[0]), LIMITS
     monkeypatch.setattr(app_module, "runtime", rt)
     monkeypatch.setattr(
         app_module,
@@ -31,11 +36,16 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
     )
     app = app_module.app
     app.state.gateway, app.state.brain, app.state.refunds = FakeGateway(), FakeBrain(), None
+    app.state.summarizer = None
 
     with TestClient(app).websocket_connect("/live") as ws:  # no lifespan: the runtime above is used
         while not ((m := ws.receive_json())["type"] == "output_transcript" and not m["partial"]):
             pass
         assert m["text"].startswith("Salam, bonjour!")
+        ws.send_json({"type": "audio", "data": AUDIO_B64})  # the caller speaks
+        ws.send_json({"type": "text", "text": "my number is 0612345678"})
+        while not ((m := ws.receive_json())["type"] == "output_transcript" and not m["partial"]):
+            pass
         ws.send_json({"type": "close"})
         with pytest.raises(WebSocketDisconnect):  # the server ends the call, then closes the socket
             while True:
@@ -43,3 +53,11 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
 
     assert len(saved) == 2 and saved[-1]["outcome"] == "hung_up" and saved[-1]["ended_at"]
     assert rt.store.active() == []
+
+    # privacy (ARCHITECTURE §8): transcripts are logged masked, audio never reaches a file
+    files = [p for p in tmp_path.rglob("*") if p.is_file()]
+    assert files and all(p.suffix == ".jsonl" for p in files)
+    logged = "".join(p.read_text() for p in files)
+    assert AUDIO_B64 not in logged and "0612345678" not in logged
+    roles = [json.loads(x)["data"]["role"] for x in logged.splitlines() if '"transcript"' in x]
+    assert roles[:3] == ["sara", "customer", "sara"]

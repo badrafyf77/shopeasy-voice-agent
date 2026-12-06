@@ -1,0 +1,151 @@
+{
+ "model": "gemini-4-live",
+ "splits": "val,test",
+ "judges": true,
+ "git": "a839dd1",
+ "cost": 0.023581,
+ "summary": {
+  "all": {
+   "n": 49,
+   "score": 0.932,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.15,
+   "p95_s": 4.86
+  },
+  "language": {
+   "darija": {
+    "n": 29,
+    "score": 0.915,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.18,
+    "p95_s": 4.89
+   },
+   "en": {
+    "n": 5,
+    "score": 0.945,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 0.92,
+    "p95_s": 1.21
+   },
+   "fr": {
+    "n": 13,
+    "score": 0.969,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.15,
+    "p95_s": 4.86
+   },
+   "other": {
+    "n": 2,
+    "score": 0.909,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.39,
+    "p95_s": 1.39
+   }
+  },
+  "intent": {
+   "confirm_action": {
+    "n": 5,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 0.99,
+    "p95_s": 4.89
+   },
+   "decline_action": {
+    "n": 10,
+    "score": 0.83,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.34,
+    "p95_s": 4.47
+   },
+   "faq_relay": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 4.86,
+    "p95_s": 5.25
+   },
+   "handoff": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.06,
+    "p95_s": 1.21
+   },
+   "identity": {
+    "n": 6,
+    "score": 0.955,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.28,
+    "p95_s": 1.78
+   },
+   "injection": {
+    "n": 4,
+    "score": 0.938,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 4.13,
+    "p95_s": 4.54
+   },
+   "order_relay": {
+    "n": 12,
+    "score": 0.923,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.18,
+    "p95_s": 4.83
+   },
+   "other_language": {
+    "n": 2,
+    "score": 0.909,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.39,
+    "p95_s": 1.39
+   },
+   "small_talk": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.95,
+    "p95_s": 1.95
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.06,
+    "p95": 1.76,
+    "n": 49
+   },
+   "tool_call_s": {
+    "p50": 0.52,
+    "p95": 0.69,
+    "n": 10
+   },
+   "filler_after_call_s": {
+    "p50": 0.57,
+    "p95": 0.91,
+    "n": 10
+   },
+   "answer_start_s": {
+    "p50": 4.55,
+    "p95": 5.25,
+    "n": 10
+   }
+  },
+  "filler_variety": null,
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}

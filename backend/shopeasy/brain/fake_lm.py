@@ -107,6 +107,9 @@ def demo_respond(body: dict) -> list[dict]:
     """Not a model: keyword routing, first tool, then submit the first result. Plumbing demo only."""
     names, outputs = tool_names(body), tool_outputs(body)
     text = user_text(body).lower()
+    if "summary_fr" in json.dumps(body):  # the after-call staff note
+        return [message("[[ ## summary_en ## ]]\n(fake) The customer needs a call back.\n\n"
+                        "[[ ## summary_fr ## ]]\n(fake) Le client doit être rappelé.\n\n[[ ## completed ## ]]")]  # fmt: skip
     if "ask_orders" in names:  # supervisor: route on the request only
         text = text.split("[[ ## request_en ## ]]")[-1].split("[[ ##")[0]
         tool = next(

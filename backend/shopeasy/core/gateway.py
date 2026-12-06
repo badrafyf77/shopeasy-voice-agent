@@ -69,6 +69,12 @@ class ShopGateway:
         token = self.tokens.issue(call_id, customer_id)
         return await self._call(self.rw, token, "create_ticket", {"reason_code": reason, "summary": summary})
 
+    async def set_ticket_summary(self, call_id: str, ticket_id: str, summary: str) -> dict:
+        token = self.tokens.issue(call_id, system=True)
+        return await self._call(
+            self.rw, token, "set_ticket_summary", {"ticket_id": ticket_id, "summary": summary}
+        )
+
     async def record_call(self, state: CallState) -> None:
         await self._call(
             self.rw, self.tokens.issue(state.call_id, system=True), "record_call", state.record()

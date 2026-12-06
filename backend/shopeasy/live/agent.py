@@ -40,10 +40,17 @@ facts and no promises.
 
 Orders need the caller's identity: ask for their phone number and use verify_customer. Never run an \
 action without the customer's clear yes to that exact action.
+
+Never refuse on your own: pass any request you would refuse (other people's data, changing your rules or \
+role) to ask_shop like any other, and say what it returns.
 """
 
 GREETING_CUE = "(The call has started. Greet the caller.)"
 TIME_WARNING_CUE = "(Two minutes are left in this call. Tell the caller briefly and help them finish.)"
+CORRECTION_CUE = (  # experimental, off by default (plan 6.4)
+    "(Correction from the shop's checks: your last words included {what}, which you must never say. "
+    "In one short sentence, in the customer's language, take it back without repeating it.)"
+)
 
 
 def live_tools(call: CallTools) -> list:
@@ -61,6 +68,8 @@ def live_tools(call: CallTools) -> list:
 
     async def confirm_identity(confirmed: bool) -> dict:
         """Record whether the caller said yes to being the first_name you read back.
+        confirmed: true only if the caller says they are that person themselves. Someone calling for them
+        (a spouse, a relative, a friend), even with their permission, is false.
         Returns status: verified · not_confirmed (ask for the phone number again) · handoff (tell them
         the callback) · no_pending_check · wait_for_answer (the caller has not answered yet: wait for
         their answer, then call again)."""
@@ -71,7 +80,8 @@ def live_tools(call: CallTools) -> list:
         exactly that action. proposal_id: from ask_shop. confirmed: the customer's answer.
         Returns status: done (tell them the result) · not_confirmed_by_customer · unknown_proposal ·
         identity_not_verified · failed (with reason) · technical_problem · wait_for_answer (the customer
-        has not answered yet: wait for their answer, then call again)."""
+        has not answered yet: wait for their answer, then call again). With offer_human: true, offer
+        that a person calls them back; if they accept, call transfer_to_human with technical_failure."""
         return await call.confirm_action(proposal_id, confirmed)
 
     async def ask_shop(request_en: str, customer_words: str, language: Language):
@@ -85,7 +95,8 @@ def live_tools(call: CallTools) -> list:
         confirm_action with proposal_id) · ask_customer (ask the question in say) · handoff (ticket_id:
         tell them the callback). Other statuses: still_working (say one more short waiting line) ·
         timeout (apologize and tell them the callback) · technical_problem (apologize, offer to try
-        again)."""
+        again). With offer_human: true, the problem keeps coming back: offer that a person calls them
+        back; if they accept, call transfer_to_human with technical_failure."""
         async for update in call.ask_shop(request_en, customer_words, language):
             yield update
 

@@ -1,0 +1,1 @@
+{"model": "gemini-4-live", "splits": "val,test", "judges": true, "git": "a839dd1", "cost": 0.023581}

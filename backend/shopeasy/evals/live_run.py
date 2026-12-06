@@ -143,9 +143,9 @@ async def run(args, model=None) -> Path:
 
     async def one(s: LiveScenario) -> None:
         async with gate:
-            for _ in range(2):  # one retry when the session died before Sara said anything (connection error)
+            for _ in range(2):  # one retry when the Live session failed (a half call is no measurement)
                 record = await run_live_scenario(s, model, settle_s=args.settle)
-                if not record["error"] or any(t.get("messages") for t in record["turns"][1:]):
+                if not record["error"]:
                     break
             if judge_lm:
                 record["judges"] = await judge_live_call(record, judge_lm)

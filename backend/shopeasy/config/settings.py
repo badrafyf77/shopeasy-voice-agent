@@ -48,6 +48,9 @@ class Settings:
     workflow_db_path: Path  # LangGraph checkpoints of the durable refund workflow (backend only)
     search_cache_dir: Path
     log_dir: Path  # per-call JSONL + security log (PII masked)
+    audio_dir: Path  # dev recording mode only: your eval clips (gitignored)
+    dev_recording: bool  # off by default: no call audio is ever stored otherwise (ARCHITECTURE §8)
+    monitor_correction: bool  # experimental, off: Sara is asked to take back a hard transcript flag
     mcp_readonly_url: str
     mcp_readwrite_url: str
     mcp_allowed_hosts: tuple[str, ...]
@@ -60,6 +63,10 @@ def load_limits(path: Path = DEFAULT_LIMITS_PATH) -> dict[str, Any]:
 
 def _csv(value: str) -> tuple[str, ...]:
     return tuple(v.strip() for v in value.split(",") if v.strip())
+
+
+def _on(value: str) -> bool:
+    return value.strip().lower() in ("1", "true", "yes", "on")
 
 
 def load_settings() -> Settings:
@@ -88,6 +95,9 @@ def load_settings() -> Settings:
         workflow_db_path=Path(env("SHOPEASY_WORKFLOW_DB", str(REPO_ROOT / "data" / "refund_workflows.db"))),
         search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),
         log_dir=Path(env("SHOPEASY_LOG_DIR", str(REPO_ROOT / "data" / "logs"))),
+        audio_dir=Path(env("SHOPEASY_AUDIO_DIR", str(REPO_ROOT / "data" / "audio"))),
+        dev_recording=_on(env("SHOPEASY_DEV_RECORDING", "false")),
+        monitor_correction=_on(env("SHOPEASY_MONITOR_CORRECTION", "false")),
         mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),
         mcp_readwrite_url=env("SHOPEASY_MCP_READWRITE_URL", "http://127.0.0.1:8002/mcp"),
         mcp_allowed_hosts=_csv(env("SHOPEASY_MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*")),

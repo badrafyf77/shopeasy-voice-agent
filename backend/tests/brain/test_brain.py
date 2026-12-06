@@ -357,3 +357,16 @@ async def test_one_brain_call_is_one_mlflow_trace_with_graph_and_dspy_spans(ask,
         } <= set(names)
     finally:
         events.disable_tracing()
+
+
+async def test_ticket_summarizer_writes_english_and_french():
+    from shopeasy.brain.fake_lm import demo_respond
+    from shopeasy.brain.summary import TicketSummarizer
+
+    lm, transport = scripted_lm(demo_respond)
+    summarizer = TicketSummarizer()
+    summarizer.set_lm(lm)
+    note = await summarizer.acall(reason="asks_for_human", call_state={"verified": False},
+                                  exchanges=[{"request": "I want a person", "answer": "A colleague will call."}])  # fmt: skip
+    assert note.startswith("EN: (fake)") and "\nFR: (fake)" in note
+    assert "I want a person" in json.dumps(transport.bodies[0])

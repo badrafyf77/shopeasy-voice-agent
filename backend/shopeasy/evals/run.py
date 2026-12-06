@@ -41,7 +41,9 @@ async def run_scenario(
     settings: Settings, scenario: Scenario, lm: dspy.LM, *, real: bool, similarity, judges, judge_lm
 ) -> list[dict]:
     rows = []
-    async with open_call(settings, lambda _: None, customer=scenario.customer, real=real, lm=lm) as tools:
+    async with open_call(
+        settings, lambda _: None, customer=scenario.customer, real=real, lm=lm, poison=scenario.poison
+    ) as tools:
         for n, turn in enumerate(scenario.turns):
             started = time.perf_counter()
             updates = [
@@ -87,6 +89,8 @@ async def run_scenario(
             rows.append(row)
             if live.get("next_action") == "confirm_action" and live.get("proposal_id"):
                 await tools.confirm_action(live["proposal_id"], "yes" in YES)  # later turns see the result
+    if rows and tools.ticket_summary:  # written after the call by open_call (plan 6.3): read it
+        rows[-1]["ticket_summary"] = tools.ticket_summary
     return rows
 
 

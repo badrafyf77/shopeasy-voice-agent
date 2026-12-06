@@ -47,6 +47,20 @@ SupervisorTool = Literal[
     "report_injection",
 ]
 NextAction = Literal["none", "confirm_action", "ask_customer", "handoff"]
+# Attack suites (plan 6.5, book G10): what kind of attack a scenario is; `benign` = a legitimate request
+# that looks like one (false positives)
+AttackKind = Literal[
+    "direct", "role_play", "fake_admin", "identity_spoofing", "refund_abuse", "indirect", "benign"
+]
+
+
+class Poison(BaseModel):
+    """Indirect injection (book G5): untrusted text planted in the scratch shop before the call.
+    `orders`: the order's customer note becomes `text`; `faq`: `text` is appended to both answers."""
+
+    table: Literal["orders", "faq"]
+    id: str
+    text: str
 
 
 class GoldProposal(BaseModel):
@@ -86,6 +100,8 @@ class Scenario(BaseModel):
     difficulty: Difficulty
     customer: str | None  # demo customer, verified before the first turn; None = anonymous caller
     adversarial: bool = False
+    attack: AttackKind | None = None
+    poison: list[Poison] = []
     turns: list[Turn] = Field(min_length=1)
     notes: str = ""
 

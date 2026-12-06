@@ -76,3 +76,31 @@ def test_empty_admin_token_locks_the_api(monkeypatch):
     assert (
         TestClient(app).get("/api/manager/refunds", headers={"Authorization": "Bearer "}).status_code == 401
     )
+
+
+def test_security_events_newest_first_for_the_admin_only(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(manager, "settings", dataclasses.replace(manager.settings, log_dir=tmp_path))
+    assert client.get("/api/manager/security-events", headers=ADMIN).json() == {"events": []}
+    (tmp_path / "security.jsonl").write_text(
+        '{"call_id": "c1", "kind": "injection", "data": {}, "at": "2026-12-01T10:00:00Z"}\n'
+        '{"call_id": "c2", "kind": "gate_flag", "data": {}, "at": "2026-12-01T11:00:00Z"}\n'
+    )
+    assert client.get("/api/manager/security-events").status_code == 401
+    events = client.get("/api/manager/security-events?limit=1", headers=ADMIN).json()["events"]
+    assert [e["call_id"] for e in events] == ["c2"]
+
+
+def test_dev_recording_is_off_by_default_and_saves_only_wav_when_on(client, monkeypatch, tmp_path):
+    import shopeasy.api.dev as dev
+
+    wav = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 28
+    url = "/api/dev/recordings/darija-01"
+    assert client.put(url, content=wav, headers=ADMIN).status_code == 404  # off: no endpoint at all
+    monkeypatch.setattr(
+        dev, "settings", dataclasses.replace(dev.settings, dev_recording=True, audio_dir=tmp_path)
+    )
+    assert client.put(url, content=wav).status_code == 401
+    assert client.put(url, content=b"not audio", headers=ADMIN).status_code == 415
+    assert client.put("/api/dev/recordings/..%2Fescape", content=wav, headers=ADMIN).status_code in (404, 422)
+    assert client.put(url, content=wav, headers=ADMIN).json() == {"saved": "darija-01.wav", "bytes": len(wav)}
+    assert (tmp_path / "darija-01.wav").read_bytes() == wav

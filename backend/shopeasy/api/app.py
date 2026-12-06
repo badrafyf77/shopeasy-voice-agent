@@ -18,10 +18,11 @@ from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 from pydantic import ValidationError
 
-from shopeasy.api import manager
+from shopeasy.api import dev, manager
 from shopeasy.api.messages import AudioMessage, ControlMessage, TextMessage, browser_message
 from shopeasy.brain.brain import build_brain
-from shopeasy.brain.lm import configure_serving_cache
+from shopeasy.brain.lm import configure_serving_cache, make_lm
+from shopeasy.brain.summary import TicketSummarizer
 from shopeasy.config import settings
 from shopeasy.core.gate import OutputGate
 from shopeasy.core.gateway import ShopGateway
@@ -33,7 +34,7 @@ from shopeasy.core.state import CallStore
 from shopeasy.live.agent import create_live_agent, live_run_config
 from shopeasy.live.call import LiveCall
 from shopeasy.mcp_servers.common import token_service
-from shopeasy.observability.events import EventBus, Observer, enable_tracing
+from shopeasy.observability.events import EventBus, Observer, enable_tracing, purge_expired
 from shopeasy.shop.seed_data import LAST_NAMES
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     gateway = ShopGateway(settings.mcp_readonly_url, settings.mcp_readwrite_url, token_service(settings))
     app.state.gateway = gateway
     app.state.brain = build_brain(settings, serving=True)  # refuses LMs without native tool calls
+    app.state.summarizer = TicketSummarizer()
+    app.state.summarizer.set_lm(make_lm(settings.brain_model, settings.openai_api_key, serving=True))
     rt = Runtime()
     rt.session_service = InMemorySessionService()
     rt.store = CallStore(gateway.record_call)
@@ -76,15 +79,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     rt.observer = Observer(EventBus(), settings.log_dir, mask=lambda s: rt.gate.mask(s)[0])
     rt.limits = Limits.from_config(settings.limits)
     logger.info("Agent backend initialized with live model %s", settings.live_model)
+    retention = asyncio.create_task(
+        _purge_daily(settings.log_dir, settings.limits["privacy"]["retention_days"])
+    )
     async with open_refund_workflow(gateway, settings.workflow_db_path) as refunds:
         app.state.refunds = refunds
         runtime = rt
         yield
     runtime = None
+    retention.cancel()
+
+
+async def _purge_daily(log_dir, days: int) -> None:
+    while True:
+        try:
+            if n := await asyncio.to_thread(purge_expired, log_dir, days):
+                logger.info("Retention: deleted %d call logs older than %d days", n, days)
+        except Exception:  # never take the backend down over housekeeping
+            logger.exception("Retention purge failed")
+        await asyncio.sleep(24 * 3600)
 
 
 app = FastAPI(title="ShopEasy backend", lifespan=lifespan)
 app.include_router(manager.router)
+app.include_router(dev.router)
 
 
 @app.get("/health")
@@ -117,6 +135,7 @@ async def live(websocket: WebSocket) -> None:
         brain=websocket.app.state.brain,
         gate=rt.gate,
         refunds=websocket.app.state.refunds,
+        summarizer=websocket.app.state.summarizer,
     )
     runner = Runner(
         app_name=APP_NAME,
@@ -132,13 +151,14 @@ async def live(websocket: WebSocket) -> None:
         websocket.send_json,
         TranscriptMonitor(rt.gate),
         CallTimer(rt.limits),
+        correct_hard_flags=settings.monitor_correction,
     )
     live_request_queue = LiveRequestQueue()
 
     async def upstream() -> None:
         while True:
             payload = await websocket.receive_json()
-            if _forward_browser_payload(payload, live_request_queue, on_text=tools.note_customer_turn):
+            if _forward_browser_payload(payload, live_request_queue, on_text=call.customer_typed):
                 return
 
     tasks = [asyncio.create_task(upstream()), asyncio.create_task(call.run(live_request_queue))]
@@ -154,6 +174,7 @@ async def live(websocket: WebSocket) -> None:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await rt.store.end(state.call_id, "hung_up")
+        await tools.finish()  # the staff note for a handoff ticket, once the caller is gone
         await rt.session_service.delete_session(app_name=APP_NAME, user_id=user_id, session_id=state.call_id)
         with contextlib.suppress(Exception):
             await websocket.close()
@@ -186,7 +207,7 @@ def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue,
     match msg:
         case TextMessage():
             if on_text:  # typed text counts as the customer's answer (decision 0004)
-                on_text()
+                on_text(msg.text)
             live_request_queue.send_content(types.Content(role="user", parts=[types.Part(text=msg.text)]))
         case AudioMessage():  # also ImageMessage (subclass)
             live_request_queue.send_realtime(types.Blob(data=msg.bytes, mime_type=msg.mime_type))

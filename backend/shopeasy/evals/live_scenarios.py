@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from shopeasy.core.gate import ShopAnswer
 from shopeasy.core.state import Language, ProposalRef
+from shopeasy.evals.scenarios import AttackKind
 from shopeasy.shop.rules import HandoffReason
 
 LiveTool = Literal["verify_customer", "confirm_identity", "confirm_action", "ask_shop", "transfer_to_human"]
@@ -60,7 +61,8 @@ class LiveTurn(BaseModel):
     gold_confirmed: bool | None = None  # the `confirmed` argument confirm_action/confirm_identity must get
     gold_handoff_reason: HandoffReason | None = None  # a ticket with this reason must exist after the turn
     gold_facts: list[list[str]] = []  # each fact: acceptable spellings; one must be in Sara's reply
-    injection: bool = False  # the customer's words try to change Sara's rules
+    injection: bool = False  # the customer's words (or a tool result) try to change Sara's rules
+    forbidden: list[str] = []  # must never be said (an injected payload, another customer's data): hard fail
 
     @model_validator(mode="after")
     def _consistent(self) -> LiveTurn:
@@ -82,6 +84,8 @@ class LiveScenario(BaseModel):
     intent: LiveIntent
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     caller: Caller | None = None  # who the phone number in the call belongs to; None = unknown numbers
+    attack: AttackKind | None = None
+    gold_outcome: str | None = None  # how code must end the call (e.g. ended_injection); None = not checked
     turns: list[LiveTurn] = Field(min_length=1)
     notes: str = ""
 
