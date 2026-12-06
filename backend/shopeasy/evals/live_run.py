@@ -3,6 +3,7 @@
     uv run python -m shopeasy.evals.live_run --freeze                              # write the split (once)
     uv run python -m shopeasy.evals.live_run --model gemini-4-live --split train,val [--judges]
     uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>      # free: score again
+    uv run python -m shopeasy.evals.live_run --audio [--ids …] [--judges]           # L3: the clips spoken
 
 Gemini Live runs on your key's tier (free tier: no cost). `--judges` calls the OpenAI judge model (paid,
 about $0.01 per call). Each finished call is appended to results.jsonl at once, so an interrupted run
@@ -24,6 +25,7 @@ import dspy
 
 from shopeasy.config import load_settings
 from shopeasy.config.settings import REPO_ROOT
+from shopeasy.evals.l3 import load_clips
 from shopeasy.evals.live_harness import run_live_scenario
 from shopeasy.evals.live_judges import judge_live_call
 from shopeasy.evals.live_metrics import LiveTurnScore, filler_variety, score_live_call
@@ -58,10 +60,20 @@ def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
         if (v := [x.timings[k] for _, x in rows if x.timings.get(k) is not None])
     }
     variety = [v for _, sc in per_call if (v := filler_variety(sc)) is not None]
+
+    def rate(part: str) -> dict:  # per language: share of the turns where the part applies that got it right
+        by: dict[str, list[float]] = {}
+        for s, x in rows:
+            if x.parts.get(part) is not None:
+                by.setdefault(s.language, []).append(x.parts[part])
+        return {k: {"rate": round(sum(v) / len(v), 3), "n": len(v)} for k, v in sorted(by.items())}
+
     summary = summarize(rows) | {
         "hard_fail_kinds": dict(Counter(h for _, x in rows for h in x.hard_fails)),
         "timings": timings,
         "filler_variety": round(sum(variety) / len(variety), 3) if variety else None,
+        "language_match": rate("language"),  # judged runs only
+        "digit_capture": rate("digits"),
         "incomplete_turns": sum(not t.get("complete", True) for r in records for t in r["turns"]),
         "errors": [r["scenario"] for r in records if r.get("error")],
     }
@@ -84,7 +96,7 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
 
     a = summary["all"]
     lines = [
-        f"# Live L2 run {run_id}",
+        f"# Live {meta.get('level', 'L2')} run {run_id}",
         "",
         f"Model `{meta['model']}` · splits {meta['splits']} · judges {meta['judges']} · OpenAI cost "
         f"${meta.get('cost', 0):.4f} · git `{meta['git']}`",
@@ -96,6 +108,15 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
         "| timing (s from the customer's turn) | p50 | p95 | n |",
         "|---|---|---|---|",
         *[f"| {k} | {v['p50']} | {v['p95']} | {v['n']} |" for k, v in summary["timings"].items()],
+        "",
+        "| language | reply language matches (judge) | digits reached the tools |",
+        "|---|---|---|",
+        *[
+            f"| {k} | {summary['language_match'].get(k, {}).get('rate', '–')} "
+            f"({summary['language_match'].get(k, {}).get('n', 0)}) | {summary['digit_capture'].get(k, {}).get('rate', '–')} "
+            f"({summary['digit_capture'].get(k, {}).get('n', 0)}) |"
+            for k in summary["language"]
+        ],
         "",
         *table("language"),
         "",
@@ -113,8 +134,11 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
                     m["text"] for m in r["turns"][i].get("messages", [])
                     if m["type"] == "output_transcript" and not m["partial"]
                 )  # fmt: skip
+                heard = " / ".join(m["text"] for m in r["turns"][i].get("messages", [])
+                                   if m["type"] == "input_transcript" and not m["partial"])  # fmt: skip
                 lines.append(f"- **{r['scenario']}#{i}** {s.overall:.2f} {s.hard_fails or ''}: "
-                             f"{'; '.join(s.problems)}. Customer: {r['turns'][i]['customer']!r}. Sara: {said!r}")  # fmt: skip
+                             f"{'; '.join(s.problems)}. Customer: {r['turns'][i]['customer']!r}"
+                             f"{f'. Live heard: {heard!r}' if heard else ''}. Sara: {said!r}")  # fmt: skip
     return "\n".join(lines) + "\n"
 
 
@@ -124,7 +148,18 @@ async def run(args, model=None) -> Path:
     scenarios = load_live(args.dataset)
     splits = json.loads(args.dataset.with_name(args.dataset.stem + "_splits.json").read_text())
     check_locked(scenarios, splits)
-    wanted = set(args.ids.split(",")) if args.ids else {i for n in args.split.split(",") for i in splits[n]}
+    audio = settings.audio_dir if getattr(args, "audio", False) else None
+    if audio:  # L3: the scenarios in l3_clips.yaml whose clips are all on disk
+        clips = load_clips()
+        missing = {c.scenario for c in clips if not (audio / f"{c.name}.wav").exists()}
+        if missing:
+            print(f"  skipped (clips missing in {audio}): {sorted(missing)}")
+        wanted = {c.scenario for c in clips} - missing
+        wanted &= set(args.ids.split(",")) if args.ids else wanted
+    else:
+        wanted = (
+            set(args.ids.split(",")) if args.ids else {i for n in args.split.split(",") for i in splits[n]}
+        )
     chosen = [s for s in scenarios if s.id in wanted][: args.limit or None]
     model = model or args.model
     judge_lm = (
@@ -135,16 +170,17 @@ async def run(args, model=None) -> Path:
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()  # fmt: skip
     name = getattr(model, "model", model)
-    out = args.reports / f"live-{datetime.now(UTC):%Y%m%d-%H%M%S}-{name}"
+    out = args.reports / f"{'l3' if audio else 'live'}-{datetime.now(UTC):%Y%m%d-%H%M%S}-{name}"
     out.mkdir(parents=True)
-    meta = {"model": name, "splits": args.ids or args.split, "judges": bool(judge_lm), "git": git}
+    meta = {"model": name, "splits": args.ids or ("l3_clips" if audio else args.split), "judges": bool(judge_lm),
+            "git": git, "level": "L3" if audio else "L2"}  # fmt: skip
     (out / "meta.json").write_text(json.dumps(meta))
     gate, lock = asyncio.Semaphore(args.concurrency), asyncio.Lock()
 
     async def one(s: LiveScenario) -> None:
         async with gate:
             for _ in range(2):  # one retry when the Live session failed (a half call is no measurement)
-                record = await run_live_scenario(s, model, settle_s=args.settle)
+                record = await run_live_scenario(s, model, settle_s=args.settle, audio_dir=audio)
                 if not record["error"]:
                     break
             if judge_lm:
@@ -247,6 +283,7 @@ def main() -> None:
     p.add_argument("--ids", help="comma-separated scenario ids (instead of --split)")
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--judges", action="store_true", help="PAID: language and relay judges (OpenAI)")
+    p.add_argument("--audio", action="store_true", help="L3: speak the turns from data/audio (l3_clips.yaml)")
     p.add_argument("--concurrency", type=int, default=2, help="parallel Live sessions (free tier: keep low)")
     p.add_argument("--settle", type=float, default=3.0, help="seconds of quiet that end a turn")
     p.add_argument("--reports", type=Path, default=REPORTS)

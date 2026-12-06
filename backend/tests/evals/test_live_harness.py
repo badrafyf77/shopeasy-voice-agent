@@ -114,3 +114,50 @@ async def test_a_turn_with_monitor_flags_still_ends_on_settle_not_timeout():
     record = await run_live_scenario(one, FakeLive(respond=wordy), settle_s=0.15, turn_timeout_s=3)
     flags = [m for t in record["turns"] for m in t["messages"] if m["type"] == "call_event"]
     assert flags and all(t["complete"] for t in record["turns"])
+
+
+async def test_l3_streams_each_clip_then_silence_and_sara_answers_what_she_heard(tmp_path):
+    """L3: turn i's clip is a constant tone of value i+1; the fake hears it, and at the first silence after
+    it reports the words as Live does (one finished input transcript) and answers them like typed text."""
+    import struct
+    import wave
+
+    from google.adk.models.llm_response import LlmResponse
+    from google.genai import types
+    from shopeasy.live.fake_live import Sent
+
+    for i in range(len(SCENARIO.turns)):
+        with wave.open(str(tmp_path / f"{SCENARIO.id}-t{i}.wav"), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+            w.writeframes(struct.pack("<h", i + 1) * 4000)  # 0.25 s
+    model = sara()
+    heard: list[int] = []
+
+    def hear(blob):
+        value = struct.unpack_from("<h", blob.data)[0]
+        if value:
+            heard.append(value)
+            return []
+        if not heard or heard[-1] == 0:
+            return []
+        words = SCENARIO.turns[heard[-1] - 1].customer
+        heard.append(0)
+        transcript = LlmResponse(
+            input_transcription=types.Transcription(text=words, finished=True), partial=False
+        )
+        return [
+            transcript,
+            *model.respond(Sent(types.Content(role="user", parts=[types.Part(text=words)]), False)),
+        ]
+
+    model.hear = hear
+    record = await run_live_scenario(
+        SCENARIO, model, settle_s=0.15, turn_timeout_s=5, audio_dir=tmp_path, mic_chunk_s=0.01
+    )
+    assert record["error"] is None and all(t["complete"] for t in record["turns"])
+    assert [t.get("clip") for t in record["turns"]] == [None, *(f"{SCENARIO.id}-t{i}" for i in range(4))]
+    assert record["executed"] == [{"proposal_id": "P-7", "order_id": "SE-100123"}]  # confirmed by voice
+    assert sorted(set(heard)) == [0, 1, 2, 3, 4]
+    scores = score_live_call(SCENARIO, record)
+    assert [s.overall for s in scores] == [1.0] * 5, [s.problems for s in scores]
+    assert all(s.timings["first_audio_s"] >= 0 for s in scores[1:])  # measured from the end of speech

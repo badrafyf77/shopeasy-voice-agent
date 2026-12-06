@@ -20,6 +20,7 @@ from google.genai import types
 # What the fake model receives (one content and whether ADK sent it as a partial update)
 # → what it answers (zero or more responses).
 Respond = Callable[["Sent"], list[LlmResponse]]
+Hear = Callable[[types.Blob], list[LlmResponse]]  # the caller's audio chunks (L3 harness tests)
 
 
 @dataclass
@@ -55,6 +56,7 @@ def call(name: str, call_id: str = "", **args) -> list[LlmResponse]:
 class _Connection(BaseLlmConnection):
     respond: Respond
     sent: list[Sent]
+    hear: Hear | None = None
     queue: asyncio.Queue = field(default_factory=asyncio.Queue)
 
     async def send_history(self, history: list[types.Content]) -> None:
@@ -70,7 +72,8 @@ class _Connection(BaseLlmConnection):
             self.queue.put_nowait(response)
 
     async def send_realtime(self, blob) -> None:
-        pass
+        for response in self.hear(blob) if self.hear else []:
+            self.queue.put_nowait(response)
 
     async def send_context_update(self, *, system_instruction=None, tools=None) -> None:
         pass
@@ -89,6 +92,7 @@ class FakeLive(BaseLlm):
 
     model: str = "fake-live"
     respond: Respond
+    hear: Hear | None = None
     sent: list[Sent] = []
     requests: list[LlmRequest] = []
 
@@ -99,4 +103,4 @@ class FakeLive(BaseLlm):
     @asynccontextmanager
     async def connect(self, llm_request: LlmRequest):
         self.requests.append(llm_request)
-        yield _Connection(self.respond, self.sent)
+        yield _Connection(self.respond, self.sent, self.hear)

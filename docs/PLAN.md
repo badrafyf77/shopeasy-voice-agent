@@ -213,8 +213,8 @@ Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn
 | ID | Task | Done when |
 |---|---|---|
 | 8.1 | **You record ~25 Darija clips** with code-switching (including phone and order numbers, some with background noise) in dev recording mode (~30 min); manifest committed, audio gitignored. Manifest: `evals/datasets/l3_clips.yaml` (the L2 scenarios spoken, one clip per turn, so gold answers are reused); `/dev/recording` lists the clips | clips + manifest |
-| 8.2 | French/English clips via `gemini-3.8-flash-tts` free tier (ask) | clips generated |
-| 8.3 | **L3 harness**: streams clips into the real backend through Live; full scenarios with timings | L3 report |
+| 8.2 | French/English clips via `gemini-3.8-flash-tts` free tier (ask). Script ready: `shopeasy.evals.tts` (16 clips) | clips generated |
+| 8.3 | **L3 harness**: streams clips into the real backend through Live; full scenarios with timings. Built: `live_run --audio` (fake-Live tests), `digits` part, language rate per language. 36 Darija clips recorded (phone numbers said digit by digit, in pairs and mixed) | L3 report |
 | 8.4 | Latency profiling per stage → tuning (VAD, filler, models, max turns, prompt length) against the targets | targets met or gaps listed |
 | 8.5 | Barge-in/interruption scenarios; digit-capture accuracy | report |
 | 8.6 | **Release gate script**: runs L0–L3, per-language report, hard-fail check, regression list vs the previous version | gate runs end to end |

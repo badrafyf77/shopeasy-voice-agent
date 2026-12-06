@@ -146,6 +146,20 @@ uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>    #
 uv run python -m shopeasy.evals.simulator --model gemini-4-live --judges    # paid: simulator + real brain
 ```
 
+## Audio evals (L3, Phase 8)
+
+Your Darija clips are recorded on `/dev/recording` (run the backend locally with `SHOPEASY_DEV_RECORDING=true`); the list is `evals/datasets/l3_clips.yaml`. French and English clips come from Gemini TTS (free on a free-tier key):
+
+```bash
+uv run python -m shopeasy.evals.tts
+```
+
+Each turn's clip is streamed in real time into Sara through the browser's audio path; the report adds what Live heard, digit capture and the reply-language rate per language:
+
+```bash
+uv run python -m shopeasy.evals.live_run --audio --judges    # Live free tier + judges (paid, cents)
+```
+
 ## Attack suites (Phase 6)
 
 26 brain and 19 Sara attack scenarios in Darija, French and English, locked as test sets. Guardrails,
