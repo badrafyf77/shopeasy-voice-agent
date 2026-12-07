@@ -17,6 +17,8 @@ htmlcov/
 docs/book/chapters/
 docs/book/raw/
 docs/book/*.epub
+docs/evals-book/chapters/
+docs/evals-book/raw/
 
 # local data
 # shop DB, search cache, manifest, audio (all generated or private); git has no inline comments

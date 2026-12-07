@@ -111,7 +111,7 @@ ADK 2.16 sends each yielded value as a partial function response with the same c
 **One call in the backend** (`live/call.py`): each WebSocket gets its own `CallState`, `CallTools`, Sara agent and runner. Code sends Sara a short cue when the call starts (she greets) and at 13 min (she warns). At 15 min code creates a `call_time_limit` ticket and ends the call. After the injection limit, code ends the call once Sara has said goodbye. When the brain hands off, `ask_shop` creates the ticket itself, so Live only relays the callback. The transcript monitor reads Sara's output transcription; code-layer events go to the browser as `call_event` messages.
 
 **Targets (p50 / p95):** end of speech → Live speaks < 0.8 / 1.5 s · tool call → filler < 1.0 / 2.0 s · answer starts: FAQ/catalog < 2.5 / 4 s, orders/refunds < 3.5 / 6 s · longest silence < 3 s.
-Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first audio 1.9 / 3.1 s and orders answer 6.5 / 13.1 s ✗ (the brain, 3–5 sequential LLM calls, is two thirds of it: Phase 9). Tuned: VAD start sensitivity high, "still working" update at 5 s, brain reasoning effort low (decision 0007).
+Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first audio 1.9 / 3.1 s and orders answer 6.5 / 13.1 s ✗ (the brain, 3–5 sequential LLM calls, is two thirds of it: Phase 19). Tuned: VAD start sensitivity high, "still working" update at 5 s, brain reasoning effort low (decision 0007).
 
 ## 4. Guardrails
 

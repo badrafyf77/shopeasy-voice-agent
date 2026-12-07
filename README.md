@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **v1.0** (Phase 10): the release gate passes against the Phase 8 baseline with zero hard fails. Provider fallbacks, weekly call review, runbook, fixes from the failure log. Phase 9 (GEPA optimization and better datasets) is planned for the next version.
+> Status: **v1.0** (Phase 10): the release gate passes against the Phase 8 baseline with zero hard fails. Provider fallbacks, weekly call review, runbook, fixes from the failure log. Next: the evaluation system v2 and optimization (Phases 11–20 in `docs/PLAN.md`).
 
 ## Layout
 
@@ -25,7 +25,7 @@ Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`doc
 | `backend/tests/` | pytest suite; `spikes/` holds the Phase 0 framework checks |
 | `evals/{datasets,harness,metrics,reports}/` | evaluation system (Phases 4, 5, 8) |
 | `frontend/` | Next.js app: `/call`, `/manager`, `/dev/recording`; Playwright smoke tests in `e2e/` |
-| `programs/` | optimized DSPy program state (`*.json`, Phase 9, deferred: none yet) |
+| `programs/` | optimized DSPy program state (`*.json`, Phase 19: none yet) |
 | `config/limits.yaml` | runtime limits and guardrail values |
 | `docker/`, `docker-compose.yml` | containers (local only) |
 | `docs/` | architecture, plan, decisions, book notes, runbook (`docs/runbook.md`: debugging, weekly review, known symptoms), failure log |
