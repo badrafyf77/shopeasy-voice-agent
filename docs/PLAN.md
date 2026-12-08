@@ -394,6 +394,9 @@ brain attempt leaves an `unfinished` brain turn in the trace. Checked: tests (fr
 brain; golden-case candidates `evals/datasets/golden_candidates.yaml` 3/3 on Live; the v1 gate failed on known
 flakes only (failure log, 2026-12-08). Spent ~$0.09. Seen on the way: a normal brain turn is 9–11 s against
 the 12 s timeout.
+**13.1 draft (2026-12-08):** `docs/evals/call-kit.md`: your checklist (reset the shop before each friend; where
+they call from; keeping labelled calls past 30 days), the caller's page, 16 goal cards and three ordered lists of 12.
+Waiting for your approval.
 **Exit:** taxonomy, ~100 labeled calls and the prevalence table. **Evals book:** P2, P3, P4, A1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, E6.
 
 ---
