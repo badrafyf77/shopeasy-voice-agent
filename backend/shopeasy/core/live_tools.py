@@ -26,6 +26,7 @@ from shopeasy.core.limits import (
 )
 from shopeasy.core.state import CallState, CallStore, Language, ProposalRef
 from shopeasy.observability.events import Observer, span
+from shopeasy.observability.trace import retrieved
 from shopeasy.shop.rules import HANDOFF_REASONS
 
 log = logging.getLogger(__name__)
@@ -210,6 +211,7 @@ class CallTools:
 
     async def _ask_brain(self, request_en: str, customer_words: str) -> dict:
         s = self.state
+        started = time.perf_counter()
         try:
             async with self.gateway.brain_session(s.call_id, s.customer_id) as session:
                 pred = await self.brain.acall(
@@ -242,6 +244,7 @@ class CallTools:
         self.last_brain, self.last_flags = pred, checked.flags
         for flag in checked.flags:
             self._emit("gate_flag", {"kind": flag.kind, "hard": flag.hard}, security=flag.hard)
+        self._emit("brain_turn", _brain_turn(pred, request_en, customer_words, s.language, checked, started))
         out = {"status": "answered", **for_live(checked.answer)}
         self.exchanges.append(
             {"request": request_en, "answer": checked.answer.say, "next_action": checked.answer.next_action}
@@ -323,3 +326,34 @@ class CallTools:
             f"Reason: {reason}. Caller: {who}. Language: {s.language or 'unknown'}. "
             f"Goal: {s.goal or last or 'not stated'}. Active order: {s.active_order_id or 'none'}."
         )
+
+
+def _brain_turn(pred, request_en: str, customer_words: str, language, checked, started: float) -> dict:
+    """One ask_brain for the trace (plan 12.1): route, shop calls with results and retrieved ids, the answer
+    before and after the gate, every LM call (model served, latency, tokens, $). PII-masked by the observer."""
+    lm = list(getattr(pred, "lm_log", None) or [])
+    return {
+        "request_en": request_en,
+        "customer_words": customer_words,
+        "language": language,
+        "route": list(getattr(pred, "calls", None) or []),
+        "specialists": [a.get("specialist") for a in getattr(pred, "answers", None) or []],
+        "steps": list(getattr(pred, "steps", None) or []),
+        "shop_calls": [
+            {k: c.get(k) for k in ("job", "specialist", "tool", "args", "ms", "error")}
+            | {
+                "output": (c.get("output") or "")[:1000],
+                "retrieved": retrieved(c["tool"], c.get("output") or ""),
+            }
+            for c in getattr(pred, "shop_calls", None) or []
+        ],
+        "brain_answer": pred.answer.model_dump() if hasattr(pred.answer, "model_dump") else pred.answer,
+        "answer": checked.answer.model_dump(),
+        "gate_flags": [{"kind": f.kind, "hard": f.hard} for f in checked.flags],
+        "injection": bool(getattr(pred, "injection", None)),
+        "proposal": pred.proposal.model_dump() if getattr(pred, "proposal", None) else None,
+        "lm": lm,
+        "tokens": sum(c.get("tokens") or 0 for c in lm),
+        "cost_usd": sum(c.get("cost") or 0 for c in lm),
+        "ms": round((time.perf_counter() - started) * 1000),
+    }

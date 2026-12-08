@@ -12,24 +12,15 @@ import time
 import wave
 from pathlib import Path
 
-import numpy as np
 import yaml
 from google import genai
 from google.genai import types
 
 from shopeasy.config import load_settings
 from shopeasy.evals.l3 import CLIPS, load_clips
+from shopeasy.live.recording import to_16k
 
 VOICES = ("Puck", "Leda", "Charon", "Aoede")  # callers' voices (Sara speaks with Kore), one per scenario
-
-
-def to_16k(pcm: bytes, rate: int) -> bytes:
-    """16-bit mono PCM at `rate` → 16 kHz.
-    shortcut: linear interpolation without a low-pass filter (slight aliasing above 8 kHz, harmless for speech
-    recognition); use a proper resampler if clips ever sound wrong."""
-    x = np.frombuffer(pcm, "<i2").astype(np.float32)
-    n = round(len(x) * 16000 / rate)
-    return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).round().astype("<i2").tobytes()
 
 
 def speak(client: genai.Client, model: str, text: str, voice: str) -> bytes:

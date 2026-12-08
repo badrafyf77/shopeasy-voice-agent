@@ -2,6 +2,7 @@
 
 import base64
 import json
+import wave
 
 import pytest
 from fastapi import WebSocketDisconnect
@@ -54,10 +55,15 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
     assert len(saved) == 2 and saved[-1]["outcome"] == "hung_up" and saved[-1]["ended_at"]
     assert rt.store.active() == []
 
-    # privacy (ARCHITECTURE §8): transcripts are logged masked, audio never reaches a file
-    files = [p for p in tmp_path.rglob("*") if p.is_file()]
+    # privacy (ARCHITECTURE §8): transcripts are logged masked; the audio goes to its own WAV only (plan 12.5)
+    audio_dir = app_module.settings.call_audio_dir
+    (wav,) = audio_dir.glob("*.wav")
+    with wave.open(str(wav)) as w:
+        assert w.getnchannels() == 2 and w.readframes(w.getnframes())  # caller left, Sara right
+    files = [p for p in tmp_path.rglob("*") if p.is_file() and audio_dir not in p.parents]
     assert files and all(p.suffix == ".jsonl" for p in files)
     logged = "".join(p.read_text() for p in files)
+    assert f'"file":"{wav.name}"' in logged  # the trace points at its audio
     assert AUDIO_B64 not in logged and "0612345678" not in logged
     roles = [json.loads(x)["data"]["role"] for x in logged.splitlines() if '"transcript"' in x]
     assert roles[:3] == ["sara", "customer", "sara"]

@@ -23,6 +23,8 @@ from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.live.agent import CORRECTION_CUE, GREETING_CUE, TIME_WARNING_CUE
 from shopeasy.live.events import event_to_browser_messages
+from shopeasy.live.recording import CallRecorder, pcm_seconds
+from shopeasy.observability.trace import TRACE_ONLY
 
 log = logging.getLogger(__name__)
 Send = Callable[[dict], Awaitable[None]]
@@ -48,6 +50,7 @@ class LiveCall:
         goodbye_grace_s: float = 10.0,
         correct_hard_flags: bool = False,
         fallback_runner: Runner | None = None,
+        recorder: CallRecorder | None = None,
     ):
         self.tools, self.runner, self.run_config, self.user_id = tools, runner, run_config, user_id
         self.send, self.monitor, self.timer = send, monitor, timer
@@ -63,6 +66,9 @@ class LiveCall:
         self._corrected_this_turn = False
         self._last_caller: str | None = None  # the caller's last finished turn, and whether Sara spoke since
         self._sara_since_caller = False
+        self.recorder = recorder  # the call's audio (plan 12.5, Q1 = yes); None: not recorded
+        self._served: str | None = None  # the Live model version the provider served (plan 12.2)
+        self._sara_audio_s, self._sara_words = 0.0, 0  # this Sara turn (demo note #4)
 
     @property
     def call_id(self) -> str:
@@ -100,8 +106,7 @@ class LiveCall:
         self._last_caller, self._sara_since_caller = text.strip(), False
 
     def _transcript(self, role: str, text: str, repeated: bool = False) -> None:
-        """Finished turns go to the call log, PII-masked by the observer and kept 30 days (ARCHITECTURE §8).
-        Audio is never stored."""
+        """Finished turns go to the call log, PII-masked by the observer and kept 30 days (ARCHITECTURE §8)."""
         self.tools._emit(
             "transcript", {"role": role, "text": text} | ({"repeated": True} if repeated else {})
         )
@@ -139,6 +144,9 @@ class LiveCall:
                 ) as events:
                     async for event in events:
                         started = True
+                        if self._served is None and (served := getattr(event, "model_version", None)):
+                            self._served = served
+                            self.tools._emit("live_served", {"model_version": served})
                         for message in event_to_browser_messages(event):
                             stop = self._on_message(message)  # may mark the message before it is sent
                             await self.send(message)
@@ -160,6 +168,16 @@ class LiveCall:
     def _on_message(self, message: dict) -> bool:
         """Monitor Sara's speech; True when a code-ended call has had its goodbye turn."""
         kind = message["type"]
+        if kind in ("input_transcript", "output_transcript"):  # Live's raw messages, for the trace (12.1)
+            self.tools._emit("live_transcript", {"dir": "in" if kind == "input_transcript" else "out",
+                                                 "text": message["text"], "partial": message["partial"]})  # fmt: skip
+        if kind == "audio":
+            seconds = pcm_seconds(message["data"], message.get("mime_type"))
+            self._sara_audio_s += seconds
+            if self.recorder:
+                self.recorder.sara(message["data"], message.get("mime_type"))
+        if kind == "interrupted" and self.recorder:
+            self.recorder.interrupted()
         if kind == "input_transcript" and not message["partial"]:  # a spoken customer turn, transcribed
             self.tools.note_customer_turn()
             # Live sometimes sends the caller's previous turn again for a new one (demo note #2, failure log
@@ -174,10 +192,12 @@ class LiveCall:
         if kind == "output_transcript" and not message["partial"]:
             self._transcript("sara", message["text"])
             self._sara_since_caller = True
+            self._sara_words += len(message["text"].split())
         if kind == "output_transcript" and message["partial"]:  # chunks; the finished text repeats them
             self._flag(self.monitor.feed(message["text"]))
             self._spoke_since_ending = bool(self._ending)
         elif kind in ("turn_complete", "interrupted"):
+            self._sara_turn(interrupted=kind == "interrupted")
             self._flag(self.monitor.end_turn())
             self._corrected_this_turn = False
             if self._ending and self._spoke_since_ending:
@@ -185,6 +205,19 @@ class LiveCall:
         if self.tools.state.outcome == "ended_injection":
             self._end("injection_limit")
         return False
+
+    def _sara_turn(self, interrupted: bool) -> None:
+        """Sara's audio length next to her word count (demo note #4): what you hear and what you read are two
+        Live streams, and a turn with seconds of audio but few words lost part of its transcript."""
+        audio_s, words = round(self._sara_audio_s, 2), self._sara_words
+        self._sara_audio_s, self._sara_words = 0.0, 0
+        if not audio_s and not words:
+            return
+        self.tools._emit("sara_turn", {"audio_s": audio_s, "words": words, "interrupted": interrupted})
+        # shortcut: speech runs at ~2-3 words/s; under 0.5 words/s over 2 s is flagged. Tune it on real calls.
+        if not interrupted and audio_s >= 2.0 and words < audio_s * 0.5:
+            self.tools._emit("transcript_flag", {"kind": "speech_without_text", "hard": False,
+                                                 "audio_s": audio_s, "words": words})  # fmt: skip
 
     async def _ticks(self, queue: LiveRequestQueue) -> None:
         while True:
@@ -213,5 +246,7 @@ class LiveCall:
         async with observer.bus.subscribe(self.call_id) as events:
             while True:
                 e = await events.get()
-                if e.kind != "transcript":  # the browser already has the live transcripts
+                if (
+                    e.kind not in TRACE_ONLY
+                ):  # the browser already has the transcripts; the rest is trace only
                     await self.send({"type": "call_event", "kind": e.kind, "data": e.data})

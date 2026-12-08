@@ -33,3 +33,16 @@ def _dspy_configure_owner_per_test():
 
     dspy_settings = importlib.import_module("dspy.dsp.utils.settings")  # the module, not the instance
     dspy_settings.config_owner_async_task = dspy_settings.config_owner_thread_id = None
+
+
+@pytest.fixture(autouse=True)
+def _no_writes_to_data(tmp_path, monkeypatch):
+    """Call audio and review labels go to the test's folder, never to the repo's data/."""
+    import dataclasses
+
+    import shopeasy.api.app as app_module
+    import shopeasy.api.manager as manager
+
+    for module in (app_module, manager):
+        monkeypatch.setattr(module, "settings", dataclasses.replace(
+            module.settings, call_audio_dir=tmp_path / "call-audio", reviews_path=tmp_path / "reviews.jsonl"))  # fmt: skip

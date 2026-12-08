@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable
 from contextlib import AsyncExitStack
 from contextvars import ContextVar
@@ -127,9 +128,11 @@ class ShopSession:
             raise PermissionError(f"{tool} is not in the {specialist} loadout")
         entry = {"job": job, "specialist": specialist, "tool": tool, "args": args, "error": None}
         self.log.append(entry)
+        started = time.perf_counter()
         result = await self._clients[SERVER_OF[tool]].call_tool(
             tool, {k: v for k, v in args.items() if v is not None}
         )
+        entry["ms"] = round((time.perf_counter() - started) * 1000)
         text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
         entry["output"] = text[:2000]
         if result.is_error:

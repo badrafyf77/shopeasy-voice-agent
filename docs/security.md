@@ -82,11 +82,13 @@ turn and two per call. Audio cannot be un-said, so this only limits the damage; 
 
 ## 5. Privacy (plan 6.6)
 
-- **No call audio is stored.** Tested: after a call with audio, the log directory holds only JSONL files and
-  none contains the audio (`test_live_endpoint.py`).
+- **Call audio** (Phase 12, decision 0009, your Q1 = yes): each real call is one stereo WAV in
+  `data/call-audio/` (gitignored), deleted with the call log after the retention days; `SHOPEASY_RECORD_CALLS=false`
+  turns it off. Only the manager API serves it (admin token). The audio is not PII-masked: fake customers only.
+  Tested: the WAV is written and the logs never contain the audio (`test_live_endpoint.py`).
 - **Transcripts** (finished turns, typed or transcribed) go to the per-call log, PII-masked by the observer.
   They are not sent back to the browser (it already has them).
-- **Retention**: call logs older than 30 days and older security-log lines are deleted at startup and daily
+- **Retention**: call logs and call audio older than 30 days and older security-log lines are deleted at startup and daily
   (`config/limits.yaml` `privacy.retention_days`; `test_observability.py::test_retention_…`).
 - **Dev recording mode** (`SHOPEASY_DEV_RECORDING`, off): when on, `PUT /api/dev/recordings/{name}` saves a
   WAV clip to `data/audio/` (gitignored). Admin token, safe names, WAV header and a 10 MB cap. When off, the

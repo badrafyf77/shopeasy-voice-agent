@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { VoiceOrb, type OrbMode } from "@/components/voice-orb";
+import { api } from "@/lib/api";
 import { ENDED_TEXT } from "@/lib/call-state";
 import { useCall } from "@/lib/use-call";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,7 @@ export function CallScreen() {
                 {ENDED_TEXT[call.endedReason] ?? `Call ended (${call.endedReason}).`}
               </p>
             )}
+            {call.endedReason && !inCall && call.callId && <SolvedQuestion key={call.callId} callId={call.callId} />}
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto rounded-lg bg-muted/40 p-4" aria-label="Transcript" aria-live="polite">
@@ -179,6 +181,37 @@ function SpeakingBubble({ active, levels, heard }: { active: boolean; levels: ()
           <span key={d} className="size-1.5 animate-bounce rounded-full bg-current" style={{ animationDelay: `${d}ms` }} />
         ))}
       </span>
+    </div>
+  );
+}
+
+/** The caller's verdict after the call (plan 12.5, EVALS-DESIGN §14 Q3: a button, not a question from Sara). */
+function SolvedQuestion({ callId }: { callId: string }) {
+  const [state, setState] = useState<"asking" | "sending" | "done">("asking");
+  const answer = async (solved: boolean) => {
+    setState("sending");
+    try {
+      await api(`/api/calls/${callId}/verdict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ solved }),
+      });
+      setState("done");
+    } catch (err) {
+      toast.error(`Could not save your answer: ${(err as Error).message}`);
+      setState("asking");
+    }
+  };
+  if (state === "done") return <p className="text-sm text-muted-foreground" role="status">Thank you for your answer.</p>;
+  return (
+    <div className="flex items-center gap-2" role="group" aria-label="Was your problem solved?">
+      <span className="text-sm">Was your problem solved?</span>
+      <Button size="sm" variant="outline" disabled={state === "sending"} onClick={() => answer(true)}>
+        Yes
+      </Button>
+      <Button size="sm" variant="outline" disabled={state === "sending"} onClick={() => answer(false)}>
+        No
+      </Button>
     </div>
   );
 }

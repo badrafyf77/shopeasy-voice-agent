@@ -202,16 +202,19 @@
     "language": "fr",
     "orders": [
       "SE-100023",
-      "SE-100024"
+      "SE-100024",
+      "SE-100136"
     ],
     "situations": [
       "defective_within_30_days",
+      "delivery_late",
       "multiple_orders",
       "payment_card",
       "payment_cod",
       "return_outside_window",
       "status_delivered",
-      "status_pending"
+      "status_pending",
+      "status_shipped"
     ]
   }
 ]

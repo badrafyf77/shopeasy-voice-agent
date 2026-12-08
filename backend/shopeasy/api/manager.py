@@ -1,20 +1,23 @@
-"""Manager API (plans 3.5, 7.4): the refund approval queue (a decision resumes the durable refund
-workflow), handoff tickets, security events and the latest eval scores. Admin token only; v1 is
-local-only (ARCHITECTURE §8)."""
+"""Manager API (plans 3.5, 7.4, 12.6): the refund approval queue (a decision resumes the durable refund
+workflow), handoff tickets, security events, the latest eval scores, and the call review page (each call's
+trace and audio, your Pass/Fail/Defer labels). Admin token only; v1 is local-only (ARCHITECTURE §8)."""
 
 from __future__ import annotations
 
 import hmac
 import json
 import re
-from typing import Annotated
+from datetime import UTC, datetime
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
-from pydantic import BaseModel
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, model_validator
 
 from shopeasy.config import settings
 from shopeasy.core.gateway import ShopToolError
 from shopeasy.core.refunds import RefundNotWaiting
+from shopeasy.observability.trace import STATES, load_trace
 
 
 def require_admin(authorization: Annotated[str, Header()] = "") -> None:
@@ -82,3 +85,85 @@ async def eval_scores(limit: Annotated[int, Query(ge=1, le=50)] = 10) -> dict:
         meta = {k: data.get(k) for k in ("model", "splits", "git", "cost")}
         out[kind].append({"run": run.name, **meta, **total})
     return out
+
+
+# --- call review (plan 12.6, EVALS-DESIGN §9) ------------------------------------------------------------
+
+CallId = Annotated[str, Path(pattern=r"^[0-9A-Za-z_-]{1,64}$")]
+
+
+class Label(BaseModel):
+    """One review of a call. Fail needs a note; the turn and the state where it broke are optional."""
+
+    verdict: Literal["pass", "fail", "defer"]
+    note: str = Field("", max_length=2000)
+    broke_turn: int | None = Field(None, ge=0)
+    broke_state: Literal[STATES] | None = None  # type: ignore[valid-type]
+
+    @model_validator(mode="after")
+    def _fail_has_note(self) -> Label:
+        if self.verdict == "fail" and not self.note.strip():
+            raise ValueError("a Fail needs a note")
+        return self
+
+
+def _labels() -> dict[str, list[dict]]:
+    """Every label, oldest first per call. The file is append-only: an edit is a new line, so the history
+    stays (your idea of "correct" changes as you see more calls)."""
+    path, out = settings.reviews_path, {}
+    for line in path.read_text().splitlines() if path.exists() else []:
+        if line.strip():
+            label = json.loads(line)
+            out.setdefault(label["call_id"], []).append(label)
+    return out
+
+
+def _trace_path(call_id: str):
+    path = settings.log_dir / "calls" / f"{call_id}.jsonl"
+    if not path.is_file():
+        raise HTTPException(404, "no such call")
+    return path
+
+
+@router.get("/calls")
+async def calls(limit: Annotated[int, Query(ge=1, le=500)] = 200) -> dict:
+    """Real calls, newest first, with their latest label: the review queue (all real calls while they are
+    few, §9). shortcut: every trace is parsed per request; index them when calls reach the thousands."""
+    paths = sorted(
+        (settings.log_dir / "calls").glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True
+    )
+    labels, out = _labels(), []
+    for path in paths[:limit]:
+        t = load_trace(path)
+        out.append({
+            "call_id": t["call_id"], "started_at": t["started_at"], "duration_s": t["duration_s"],
+            "runner": t["runner"], "caller_type": t["caller_type"], "customer": t["customer"],
+            "language": (t["ended"] or {}).get("language"), "outcome": (t["ended"] or {}).get("outcome"),
+            "turns": sum(1 for x in t["turns"] if x["role"] == "customer"), "flags": len(t["flags"]),
+            "verdict": t["verdict"], "audio": bool(t["audio"]), "cost_usd": t["totals"]["cost_usd"],
+            "label": (labels.get(t["call_id"]) or [None])[-1],
+        })  # fmt: skip
+    return {"calls": out, "left": sum(1 for c in out if c["label"] is None)}
+
+
+@router.get("/calls/{call_id}")
+async def call_trace(call_id: CallId) -> dict:
+    return {"trace": load_trace(_trace_path(call_id)), "labels": _labels().get(call_id, [])}
+
+
+@router.get("/calls/{call_id}/audio")
+async def call_audio(call_id: CallId) -> FileResponse:
+    path = settings.call_audio_dir / f"{call_id}.wav"
+    if not path.is_file():
+        raise HTTPException(404, "no audio for this call")
+    return FileResponse(path, media_type="audio/wav")
+
+
+@router.post("/calls/{call_id}/label")
+async def label_call(call_id: CallId, label: Label) -> dict:
+    _trace_path(call_id)
+    entry = {"call_id": call_id, **label.model_dump(), "at": datetime.now(UTC).isoformat()}
+    settings.reviews_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(settings.reviews_path, "a") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return {"label": entry, "labels": _labels().get(call_id, [])}

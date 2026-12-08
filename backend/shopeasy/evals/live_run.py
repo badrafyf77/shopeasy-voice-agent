@@ -231,7 +231,7 @@ async def run(args, model=None) -> Path:
     async def one(s: LiveScenario) -> None:
         async with gate:
             for _ in range(2):  # one retry when the Live session failed (a half call is no measurement)
-                record = await run_live_scenario(s, model, settle_s=args.settle, audio_dir=audio,
+                record = await run_live_scenario(s, model, settle_s=args.settle, audio_dir=audio, log_dir=out / "traces",
                                                  barge_in=barge.get(s.id, frozenset()) if audio else frozenset(),
                                                  brain_delay_s=getattr(args, "brain_delay", 0.0))  # fmt: skip
                 if not record["error"]:

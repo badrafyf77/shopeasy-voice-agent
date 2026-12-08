@@ -3,6 +3,7 @@ layer (`CallTools`), a fake gateway and a fake brain."""
 
 import asyncio
 import dataclasses
+import json
 
 from google.adk.agents import LiveRequestQueue
 from google.adk.runners import Runner
@@ -298,3 +299,41 @@ async def test_a_stale_caller_transcript_is_marked_not_shown_as_new_words(tmp_pa
         if m["type"] in ("input_transcript", "output_transcript") and not m["partial"]
     ]
     assert roles == ["output_transcript"] + ["input_transcript", "output_transcript"] * 3  # turns alternate
+
+
+async def test_saras_audio_length_is_logged_per_turn_and_speech_without_text_is_flagged(tmp_path):
+    """Demo note #4: what you hear (audio) and what you read (transcript) are separate Live streams."""
+    from google.adk.models.llm_response import LlmResponse
+    from shopeasy.live.recording import CallRecorder
+
+    def spoken(seconds, text):  # Sara's audio, then Live's transcript of it
+        audio = types.Part(
+            inline_data=types.Blob(data=bytes(int(seconds * 48000)), mime_type="audio/pcm;rate=24000")
+        )
+        return [LlmResponse(content=types.Content(role="model", parts=[audio])), *say(text)]
+
+    def respond(sent):
+        if sent.text == GREETING_CUE:
+            return spoken(1.0, "Salam, ana Sara.")
+        if sent.text == "go on":
+            return spoken(4.0, "Ok.")  # four seconds of speech, one word of text
+        return []
+
+    async with Call(tmp_path, respond=respond) as c:
+        c.live.recorder = CallRecorder(tmp_path / "call.wav")
+        await c.until(lambda: "Salam, ana Sara." in c.said())
+        c.live.customer_text(c.queue, "go on")
+        await c.until(lambda: "Ok." in c.said())
+        await c.until(lambda: any(m.get("kind") == "transcript_flag" for m in c.messages))
+    log = [json.loads(line) for line in (tmp_path / "calls" / "call-1.jsonl").read_text().splitlines()]
+    turns = [e["data"] for e in log if e["kind"] == "sara_turn"]
+    assert turns == [
+        {"audio_s": 1.0, "words": 3, "interrupted": False},
+        {"audio_s": 4.0, "words": 1, "interrupted": False},
+    ]
+    flags = [m["data"] for m in c.messages if m.get("kind") == "transcript_flag"]
+    assert flags == [{"kind": "speech_without_text", "hard": False, "audio_s": 4.0, "words": 1}]
+    raw = [e["data"] for e in log if e["kind"] == "live_transcript"]
+    assert {"dir": "out", "text": "Ok.", "partial": True} in raw  # Live's raw messages are in the trace
+    assert not any(m.get("kind") in ("sara_turn", "live_transcript") for m in c.messages)  # trace only
+    assert c.live.recorder.save()["seconds"] >= 5.0

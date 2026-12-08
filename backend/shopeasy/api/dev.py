@@ -1,6 +1,6 @@
 """Dev recording mode (plan 6.6, page in Phase 7.6): saves your eval clips to data/audio (gitignored).
 
-Off by default (SHOPEASY_DEV_RECORDING): calls never store audio otherwise (ARCHITECTURE §8). Even when on,
+Off by default (SHOPEASY_DEV_RECORDING); real calls have their own recording (decision 0009). Even when on,
 it needs the admin token, takes only WAV files with a safe name, and caps their size.
 """
 

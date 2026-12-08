@@ -29,7 +29,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 8 ☑ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
 | 9 ↪ | Optimization: moved to **Phase 19** | — | — | — |
 | 10 ☑ | v1 finish (`v1.0` tagged) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
-| 11 ☐ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
+| 11 ☑ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
 | 12 ☐ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
 | 13 ☐ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
 | 14 ☐ | Rubrics + agreement | a rubric per mode, session success, Darija κ | none | ~4–6 h + one friend |
@@ -298,7 +298,7 @@ Not planned (design appendix A):
 
 ---
 
-## Phase 11 — Demo-note fixes ☐
+## Phase 11 — Demo-note fixes ☑
 **Step:** Analyze, step 0: fix what is not a measurement problem first.
 **Goal:** fix the notes from your first v1.0 demo before measuring anything. Most are not measurement problems: they are a missing instruction or an application bug (design §4 step 0).
 **Branch:** `phase-11-demo-notes`.
@@ -344,6 +344,21 @@ same Sara prompt the same hour. The gate also runs faster (12 → 9.5 min). 11.8
 | 12.5 | **Audio** of real calls kept in `data/` (if Q1 = yes); the **caller's verdict** "was it solved?" asked the way Q3 decides | both present in a test call |
 | 12.6 | **Minimal review page** in `/manager`. It shows one call at a time: audio, transcript, collapsible brain steps and tools, versions, latency and $. Pass / Fail / Defer, with a note required on Fail; you can mark the turn that broke. Hotkeys N/P/F/D, a "N left" counter, and labels editable with history | you review 3 calls with it |
 | 12.7 | PR "Phase 12" | merged |
+
+**Result (2026-12-08, branch `phase-12-tracing`, decision 0009):** your answers: Q1 = yes (real calls are recorded),
+Q3 = a Yes / No button on the call page. 12.1: the call log is the trace (MLflow is not reachable here, so the
+trace does not depend on it); a `brain_turn` per `ask_brain` holds the route, each shop call with its result, ms
+and retrieved ids by rank, the answer before and after the gate, and every LM call (served model, ms, tokens,
+$); Live's raw transcript messages and each Sara turn's audio seconds next to her word count are in it, with a
+soft `speech_without_text` flag (note #4). 12.2: hashes of Sara's instruction and tools and of the brain program,
+the model ids asked for and served. 12.3: L1, L2, L3 and the simulator write the same trace (kept next to each
+report, gitignored). 12.4: `trace.state_of` tags each step. 12.5: one stereo WAV per real call (caller left,
+Sara right). 12.6: the **Review calls** tab. Checked free: a fake text call and a fake Live call each give one
+whole trace (`test_trace.py`), the review page and the button in Playwright (7 e2e). Then 3 real calls (Reda,
+Karim, Omar), each whole in its trace with audio, and all 3 reviewed on the page (12.6's done-when): all Fail,
+with your notes; the caller said "solved" only for Karim. What they showed (Sara answering alone instead of asking
+the brain, repeated `ask_brain`, the brain choosing an order that hasn't shipped, a ticket at the first timeout, no
+trace for a brain turn that timed out) is fixed in Phase 13 (13.8).
 
 **Exit:** a real call appears whole in the review page. **Evals book:** A5, B1, B16, E14, F5, F7, G1, G2, G5, G13.
 

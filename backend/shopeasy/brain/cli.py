@@ -37,6 +37,7 @@ from shopeasy.mcp_servers.common import asgi_client, http_app
 from shopeasy.mcp_servers.readonly.server import create_server as create_readonly
 from shopeasy.mcp_servers.readwrite.server import create_server as create_readwrite
 from shopeasy.observability.events import EventBus, Observer
+from shopeasy.observability.trace import brain_version, call_ended, call_started
 from shopeasy.shop.db import connect, shift_dates, shop_today
 from shopeasy.shop.search import build_indexes
 from shopeasy.shop.seed import DEFAULT_TODAY
@@ -95,8 +96,14 @@ async def open_call(
     real: bool,
     lm: dspy.LM | None = None,
     poison: list | tuple = (),  # evals.scenarios.Poison: untrusted text planted in the scratch copy
+    runner: str = "brain-text",
+    caller_type: str = "script",
+    live_model: str | None = None,  # set when Sara runs on top (the simulator)
+    log_dir: Path | None = None,  # where the call's trace is kept; None: thrown away with the scratch shop
+    trace: dict | None = None,  # extra header fields, e.g. the scenario id
 ) -> AsyncIterator[CallTools]:
-    """One call on a scratch copy of the shop: in-process MCP servers, the brain, the code layer."""
+    """One call on a scratch copy of the shop: in-process MCP servers, the brain, the code layer. The call log
+    is the same trace a real call writes (plan 12.3)."""
     limits = Limits.from_config(settings.limits)
     with tempfile.TemporaryDirectory(prefix="shopeasy-cli-") as tmp:
         workdir = Path(tmp)
@@ -143,12 +150,20 @@ async def open_call(
                 store,
                 gateway,
                 limits,
-                _PrintObserver(say, workdir / "logs"),
+                _PrintObserver(say, log_dir or workdir / "logs"),
                 brain=brain,
                 gate=OutputGate.from_limits(settings.limits, known_names=[]),
                 refunds=refunds,
                 summarizer=summarizer,
             )
+            sara = None
+            if live_model:
+                from shopeasy.live.agent import sara_version
+
+                sara = sara_version(tools)
+            call_started(tools, runner=runner, caller_type=caller_type, sara=sara, brain=brain_version(brain),
+                         models={"live_model": live_model, "brain_model": lm.model}, customer=customer,
+                         **(trace or {}))  # fmt: skip
             if customer:
                 phone = conn.execute("SELECT phone FROM customers WHERE id = ?", (customer,)).fetchone()
                 if phone is None:
@@ -159,6 +174,7 @@ async def open_call(
             yield tools
             await store.end(state.call_id, "resolved")
             await tools.finish()
+            call_ended(tools)
 
 
 YES = ("y", "yes", "oui", "ah", "iyeh")
@@ -167,12 +183,13 @@ YES = ("y", "yes", "oui", "ah", "iyeh")
 async def chat(
     settings: Settings, ask: Ask, say: Say, *, customer: str | None, real: bool, language: str
 ) -> None:
-    async with open_call(settings, say, customer=customer, real=real) as tools:
+    async with open_call(settings, say, customer=customer, real=real, caller_type="person") as tools:
         say("fake brain: keyword routing, no model" if not real else f"real brain: {settings.brain_model}")
         while (text := (await ask("you> ")).strip()).lower() not in ("quit", "exit"):
             if not text:
                 continue
             tools.note_customer_turn()
+            tools._emit("transcript", {"role": "customer", "text": text})
             async for update in tools.ask_brain(text, text, language):
                 say(f"shop> {update}")
                 proposal = update.get("proposal_id")

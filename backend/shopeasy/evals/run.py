@@ -38,13 +38,31 @@ REPORTS = REPO_ROOT / "evals" / "reports"
 
 
 async def run_scenario(
-    settings: Settings, scenario: Scenario, lm: dspy.LM, *, real: bool, similarity, judges, judge_lm
+    settings: Settings,
+    scenario: Scenario,
+    lm: dspy.LM,
+    *,
+    real: bool,
+    similarity,
+    judges,
+    judge_lm,
+    log_dir: Path | None = None,
 ) -> list[dict]:
     rows = []
     async with open_call(
-        settings, lambda _: None, customer=scenario.customer, real=real, lm=lm, poison=scenario.poison
+        settings,
+        lambda _: None,
+        customer=scenario.customer,
+        real=real,
+        lm=lm,
+        poison=scenario.poison,
+        log_dir=log_dir,
+        trace={"scenario": scenario.id, "language": scenario.language},
     ) as tools:
         for n, turn in enumerate(scenario.turns):
+            tools._emit(
+                "transcript", {"role": "customer", "text": turn.customer_words}
+            )  # as a real call's trace
             started = time.perf_counter()
             updates = [
                 u async for u in tools.ask_brain(turn.request_en, turn.customer_words, scenario.language)
@@ -174,11 +192,14 @@ async def run(args) -> Path:
             print(f"MLflow tracing off: {e}")
 
     gate = asyncio.Semaphore(args.concurrency)
+    run_id = datetime.now(UTC).strftime("%Y%m%d-%H%M%S") + ("-fake" if args.fake else "")
+    out = args.reports / run_id
 
     async def one(s: Scenario) -> list[dict]:
         async with gate:
             return await run_scenario(settings, s, lm, real=real, similarity=similarity,
-                                      judges=Judges() if args.judges else None, judge_lm=judge_lm)  # fmt: skip
+                                      judges=Judges() if args.judges else None, judge_lm=judge_lm,
+                                      log_dir=out / "traces")  # fmt: skip
 
     rows = [r for batch in await asyncio.gather(*(one(s) for s in chosen)) for r in batch]
     split_of = {i: name for name in ("train", "val", "test") for i in splits[name]}
@@ -199,10 +220,8 @@ async def run(args) -> Path:
     git = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=REPO_ROOT
     ).stdout.strip()
-    run_id = datetime.now(UTC).strftime("%Y%m%d-%H%M%S") + ("-fake" if args.fake else "")
     meta = {"model": settings.brain_model if real else "fake", "splits": args.split, "cost": cost, "git": git,
             "reasoning_effort": settings.brain_reasoning_effort}  # fmt: skip
-    out = args.reports / run_id
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.jsonl").write_text(
         "".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in rows)
