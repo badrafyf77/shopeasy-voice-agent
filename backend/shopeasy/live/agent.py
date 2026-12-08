@@ -99,6 +99,8 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "already_asked": "Say nothing new about it: answer from the result of your first ask_brain for this turn.",
     "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
     "customer's answer, then call this tool again with it.",
+    "needs_confirmation": "Nothing was done: never say it was. The customer has not clearly agreed yet: ask one "
+    "short yes/no question naming the action, wait for the answer, then call confirm_action again.",
     "unknown_proposal": "Nothing was done and nothing is waiting for a yes: never say there was a technical "
     "problem. Pass the customer's words to ask_brain now.",  # Sara was silent 30 s (Phase 13 voice calls)
 }
@@ -154,7 +156,8 @@ def live_tools(call: CallTools) -> list:
         pass the customer's answer to ask_brain). confirmed: the customer's answer.
         Returns status: done (tell them the result) · not_confirmed_by_customer · unknown_proposal ·
         identity_not_verified · failed (with reason) · technical_problem · wait_for_answer (the customer
-        has not answered yet: wait for their answer, then call again). With offer_human: true, offer
+        has not answered yet: wait for their answer, then call again) · needs_confirmation (nothing was
+        done: they have not clearly agreed; ask a yes/no question, then call again). With offer_human: true, offer
         that a person calls them back; if they accept, call transfer_to_human with technical_failure."""
         return _for_sara(call, await call.confirm_action(proposal_id, confirmed))
 

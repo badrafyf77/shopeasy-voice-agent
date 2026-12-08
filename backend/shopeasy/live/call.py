@@ -102,7 +102,7 @@ class LiveCall:
         cue(queue, text)
 
     def customer_typed(self, text: str) -> None:
-        self.tools.note_customer_turn()
+        self.tools.note_customer_turn(text)
         self._transcript("customer", text)
         self._last_caller, self._sara_since_caller = text.strip(), False
 
@@ -180,7 +180,7 @@ class LiveCall:
         if kind == "interrupted" and self.recorder:
             self.recorder.interrupted()
         if kind == "input_transcript" and not message["partial"]:  # a spoken customer turn, transcribed
-            self.tools.note_customer_turn()
+            self.tools.note_customer_turn(message["text"])
             # Live sometimes sends the caller's previous turn again for a new one (demo note #2, failure log
             # 2026-12-08): Sara heard the new words, only the transcript is stale. Text alone cannot tell it
             # from a real repeat, so the line is marked, not dropped.
@@ -192,6 +192,7 @@ class LiveCall:
             self._last_caller, self._sara_since_caller = message["text"].strip(), False
         if kind == "output_transcript" and not message["partial"]:
             self._transcript("sara", message["text"])
+            self.tools.note_sara(message["text"])
             self._sara_since_caller = True
             self._sara_words += len(message["text"].split())
         if kind == "output_transcript" and message["partial"]:  # chunks; the finished text repeats them

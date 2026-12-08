@@ -315,7 +315,7 @@ def test_every_predictor_is_visible_and_save_load_round_trips(tmp_path):
     names = [n for n, _ in brain.named_predictors()]
     assert names == [
         "supervisor", "orders.react", "returns_refunds.react", "faq.react", "catalog.react",
-        "refund_reviewer.predict",
+        "refund_reviewer.predict", "confirmation",
     ]  # fmt: skip
     brain.supervisor.demos = [dspy.Example(request_en="hi", calls="x")]
     brain.save(tmp_path / "brain.json")

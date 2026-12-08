@@ -5,6 +5,7 @@ brain:
   llm_calls_per_call: 40
 live:
   answer_wait_s: 2         # a confirm before the customer answered waits this long for their words
+  confirm_check_timeout_s: 10  # the brain reads the yes before any action (decision 0010); no verdict = nothing runs
   vad:                     # Live's voice detection (plan 8.4); a missing key = Gemini's default
     start_sensitivity: high    # high | low; high hears a short "Ah." (docs/evals/l3-audio.md)
     end_sensitivity: null      # high | low; high cut callers off between digit groups

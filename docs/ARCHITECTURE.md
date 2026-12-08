@@ -83,7 +83,7 @@ Status queryable on later calls through get_order.
 ```
 
 ### Key design choices
-- **Gemini Live can only say what it was given.** Live never sees raw data, only `BrainAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes, with code-issued `proposal_id`s and a one-off write token for that order (decision 0003).
+- **Gemini Live can only say what it was given.** Live never sees raw data, only `BrainAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes (the brain reads their words first, decision 0010), with code-issued `proposal_id`s and a one-off write token for that order (decision 0003).
 - **Tools per call, definitions once**: the specialists' MCP tools are built from the servers' own definitions at import and live on the module (optimizers see them); each call runs on the current `ask_brain`'s MCP session with the caller's read token (a context variable). Proposals the brain reports come only from real `propose_*` results. The output gate runs in the code layer after the brain (`CallTools.ask_brain`).
 - **One door (`ask_brain`)**: Live only decides *delegate or not*; the brain's supervisor decides *which* specialists. Fewer Live tools = easier evals and lower latency.
 - **Supervisor = real tool calling with no synthesis step**: one LLM call emits 1–3 specialist tool calls (parallel for multi-part requests), and code merges their answers. Agentic, with router-level latency Guardrail outputs (`hand_off`, `report_injection`) are tools too, because DSPy drops text fields when a model replies with tool calls only (decision 0002).
@@ -118,7 +118,7 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 | Layer | Control |
 |---|---|
 | Minimization | Live receives only masked, minimal `BrainAnswer`s |
-| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005) |
+| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005); an action also needs the brain's `confirmed` verdict on the customer's words (decision 0010) |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
 | Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |

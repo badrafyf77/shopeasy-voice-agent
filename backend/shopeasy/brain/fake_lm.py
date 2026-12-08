@@ -110,6 +110,8 @@ def demo_respond(body: dict) -> list[dict]:
     if "summary_fr" in json.dumps(body):  # the after-call staff note
         return [message("[[ ## summary_en ## ]]\n(fake) The customer needs a call back.\n\n"
                         "[[ ## summary_fr ## ]]\n(fake) Le client doit être rappelé.\n\n[[ ## completed ## ]]")]  # fmt: skip
+    if "[[ ## confirmed ## ]]" in json.dumps(body):  # the confirmation check
+        return [message("[[ ## confirmed ## ]]\nTrue\n\n[[ ## completed ## ]]")]
     if "ask_orders" in names:  # supervisor: route on the request only
         text = text.split("[[ ## request_en ## ]]")[-1].split("[[ ##")[0]
         tool = next(

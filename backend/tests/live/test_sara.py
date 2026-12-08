@@ -155,6 +155,8 @@ async def test_greeting_identity_and_ask_brain_through_the_code_layer(tmp_path):
     assert c.tools.state.customer_id == "C001" and brain.calls[0]["call_state"]["verified"] is True
     tools = [m["data"]["tool"] for m in c.messages if m["type"] == "call_event" and m["kind"] == "tool_call"]
     assert tools == ["verify_customer", "confirm_identity", "ask_brain"]
+    said = c.tools.said  # what the brain reads before an action (decision 0010)
+    assert "customer: where is my order" in said and "sara: Order SE-1001 arrives on 3 December." in said
 
 
 async def test_monitor_flags_pii_in_saras_speech(tmp_path):

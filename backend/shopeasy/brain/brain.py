@@ -29,6 +29,7 @@ from langgraph.types import Send
 from shopeasy.brain.lm import ADAPTER, check_native_tool_calling, make_lm
 from shopeasy.brain.signatures import (
     CatalogTask,
+    CheckConfirmation,
     FaqTask,
     OrdersTask,
     ReturnsRefundsTask,
@@ -199,6 +200,7 @@ class ShopBrain(dspy.Module):
         self.faq = dspy.ReAct(FaqTask, tools=loadout("faq"), max_iters=turns)
         self.catalog = dspy.ReAct(CatalogTask, tools=loadout("catalog"), max_iters=turns)
         self.refund_reviewer = dspy.ChainOfThought(ReviewRefund)
+        self.confirmation = dspy.Predict(CheckConfirmation)
 
     # --- the graph (built per call: decision 0001) ---------------------------------------------------
 
@@ -394,6 +396,12 @@ class ShopBrain(dspy.Module):
             lm_log=counter.log,
         )
 
+    async def acheck_confirmation(self, action: str, offer: str, conversation: list[str]) -> bool:
+        """Did the customer agree to this action? Asked before code runs it (decision 0010)."""
+        with dspy.context(adapter=ADAPTER):
+            pred = await self.confirmation.acall(action=action, offer=offer, conversation=conversation)
+        return pred.confirmed is True
+
     def forward(self, *args, **kwargs) -> dspy.Prediction:  # optimizers and dspy.Evaluate call sync
         return asyncio.run(self.aforward(*args, **kwargs))
 
@@ -420,6 +428,14 @@ class FallbackBrain:
                 kwargs["on_step"]("fallback")  # visible in the agent-brain panel
             return await self.fallback.acall(**kwargs)
 
+    async def acheck_confirmation(self, **kwargs) -> bool:
+        try:
+            return await self.primary.acheck_confirmation(**kwargs)
+        except PROVIDER_DOWN:
+            if self.fallback is None:
+                raise
+            return await self.fallback.acheck_confirmation(**kwargs)
+
 
 def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -> FallbackBrain:
     """Loaded once at startup (book H3): optimized state if present, per-module LMs, the
@@ -436,6 +452,11 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
             serving=serving,
             reasoning_effort=settings.brain_reasoning_effort,
         )
+    )
+    # the check before an action runs while the caller waits: no reasoning was 1.6 s against 2.3 s at "low",
+    # with the same verdicts on 17 cases (2026-12-08)
+    brain.confirmation.set_lm(
+        make_lm(settings.brain_model, settings.openai_api_key, serving=serving, reasoning_effort="none")
     )
     check_native_tool_calling(brain)
     if not settings.brain_fallback_model:

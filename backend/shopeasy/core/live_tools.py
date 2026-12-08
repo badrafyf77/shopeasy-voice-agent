@@ -63,6 +63,8 @@ class CallTools:
         self._asking, self._asked_at = False, -1  # one ask_brain per customer turn (real calls, 2026-12-08)
         self.greeting_cut = False  # the caller talked over the greeting: they never heard it is recorded
         self._offered_at: dict[str, int] = {}
+        self.said: list[str] = []  # "customer: …" / "sara: …", read by the brain before any action
+        self._offers: dict[str, tuple[str, int]] = {}  # proposal → (what was offered, len(said) then)
         self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
         self.last_flags: tuple = ()
         self.exchanges: list[dict] = []  # what the shop was asked and answered: input of the staff summary
@@ -80,11 +82,16 @@ class CallTools:
 
     # --- the customer's answer comes before any confirm ------------------------------------------
 
-    def note_customer_turn(self) -> None:
+    def note_customer_turn(self, text: str = "") -> None:
         """The customer said something (typed text, or a finished input transcription)."""
+        if text:
+            self.said.append(f"customer: {text}")
         self._turns += 1
         self._turn_seen.set()
         self._turn_seen = asyncio.Event()
+
+    def note_sara(self, text: str) -> None:
+        self.said.append(f"sara: {text}")
 
     async def _answered_since(self, mark: int) -> bool:
         """True once a customer turn came after `mark`. On audio, Live may call the tool before the
@@ -142,10 +149,11 @@ class CallTools:
 
     # --- actions ----------------------------------------------------------------------------------
 
-    def register_proposal(self, ref: ProposalRef) -> None:
+    def register_proposal(self, ref: ProposalRef, offer: str = "") -> None:
         """Called by the ask_brain path with proposals seen in real MCP results (never from LLM text)."""
         self.state.open_proposals[ref.proposal_id] = ref
         self._offered_at[ref.proposal_id] = self._turns
+        self._offers[ref.proposal_id] = (offer, len(self.said))
 
     async def confirm_action(self, proposal_id: str, confirmed: bool) -> dict:
         """The caller answered "shall I do it?" for a proposal from the shop."""
@@ -158,6 +166,9 @@ class CallTools:
         if not await self._answered_since(self._offered_at.get(ref.proposal_id, -1)):
             # Sara answered for the customer: the proposal stays open, nothing runs
             return self._done("confirm_action", started, {"status": "wait_for_answer"}, security=True)
+        if confirmed and not await self._customer_agreed(ref):
+            self._offered_at[ref.proposal_id] = self._turns  # Sara cannot just call again: a new answer first
+            return self._done("confirm_action", started, {"status": "needs_confirmation"}, security=True)
         del self.state.open_proposals[ref.proposal_id]
         if not confirmed:
             return self._done("confirm_action", started, {"status": "not_confirmed_by_customer"})
@@ -179,6 +190,26 @@ class CallTools:
         out = {"status": "done", **{k: v for k, v in result.items() if k != "proposal_id"}}
         self.exchanges.append({"action": ref.type, "order_id": ref.order_id, "result": "done"})
         return self._done("confirm_action", started, out)
+
+    async def _customer_agreed(self, ref: ProposalRef) -> bool:
+        """Sara's "confirmed" is not enough: she took "the djellaba one" for a yes (Phase 13 voice calls).
+        The brain reads the customer's words; no verdict means no action (decision 0010)."""
+        if self.brain is None:  # no brain, no proposals in production: only the action tools' own tests
+            return True
+        offer, since = self._offers.get(ref.proposal_id, ("", 0))
+        started = time.perf_counter()
+        charge_brain_calls(self.state, self.limits)
+        try:
+            agreed = await asyncio.wait_for(
+                self.brain.acheck_confirmation(action=ref.type, offer=offer, conversation=self.said[since:]),
+                self.limits.confirm_check_timeout_s,
+            )
+        except Exception:  # provider failure or timeout
+            log.exception("confirmation check failed")
+            agreed = False
+        ms = round((time.perf_counter() - started) * 1000)
+        self._emit("confirm_check", {"proposal_id": ref.proposal_id, "confirmed": agreed, "ms": ms})
+        return agreed
 
     async def _start_refund_workflow(self, result: dict) -> None:
         refund_id = result.get("refund_id") or (result.get("refund") or {}).get("refund_id")
@@ -261,7 +292,7 @@ class CallTools:
                 security=True,
             )
         if pred.proposal:  # from the shop's real tool result, never from model text
-            self.register_proposal(pred.proposal)
+            self.register_proposal(pred.proposal, offer=pred.answer.say)
             s.active_order_id = pred.proposal.order_id
         checked = self.gate.check(pred.answer)
         self.last_brain, self.last_flags = pred, checked.flags

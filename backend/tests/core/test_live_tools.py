@@ -8,7 +8,7 @@ from contextlib import nullcontext
 import dspy
 import pytest
 from shopeasy.brain.brain import ShopBrain
-from shopeasy.brain.fake_lm import function_call, scripted_lm, tool_names, tool_outputs
+from shopeasy.brain.fake_lm import function_call, message, scripted_lm, tool_names, tool_outputs, user_text
 from shopeasy.config import load_limits
 from shopeasy.core.gate import BrainAnswer, OutputGate
 from shopeasy.core.gateway import ShopToolError
@@ -360,8 +360,13 @@ async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workfl
         "SELECT id FROM orders WHERE customer_id = 'C002' AND status = 'confirmed' AND payment_method = 'card'"
     ).fetchone()[0]
 
+    checked = []
+
     def respond(body):
         names, outs = tool_names(body), tool_outputs(body)
+        if not names:  # the confirmation check: the only step without tools
+            checked.append(user_text(body))
+            return [message("[[ ## confirmed ## ]]\nTrue\n\n[[ ## completed ## ]]")]
         if "ask_orders" in names:
             return [function_call("ask_orders", {"question": f"Cancel order {order}."})]
         if not outs:
@@ -393,10 +398,74 @@ async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workfl
         ]
         assert answer["next_action"] == "confirm_action" and answer["proposal_id"] in state.open_proposals
 
-        tools.note_customer_turn()  # the customer answered
+        tools.note_customer_turn("iyeh, lghiha")
         done = await tools.confirm_action(answer["proposal_id"], True)
+        assert len(checked) == 1 and "iyeh, lghiha" in checked[0] and "Shall I?" in checked[0]
         assert done["status"] == "done" and done["refund"]["status"] == "pending_approval"
         assert await refunds.waiting(done["refund"]["refund_id"])
+
+
+# --- the brain reads the customer's yes before anything runs (decision 0010) -----------------------
+
+
+class Checker:
+    """A brain stand-in for the confirmation check: gives the scripted verdicts in order."""
+
+    def __init__(self, *verdicts, delay=0.0):
+        self.verdicts, self.delay, self.seen = list(verdicts), delay, []
+
+    async def acheck_confirmation(self, **kw):
+        self.seen.append(kw)
+        await asyncio.sleep(self.delay)
+        verdict = self.verdicts.pop(0)
+        if isinstance(verdict, Exception):
+            raise verdict
+        return verdict
+
+
+FAST_CHECK = dataclasses.replace(LIMITS, answer_wait_s=0.1, confirm_check_timeout_s=0.2)
+OFFER = "I can cancel your djellaba order. Shall I?"
+
+
+async def test_an_action_runs_only_once_the_brain_reads_a_yes(setup):
+    """Phase 13 voice calls: "dyal jellaba" (which order) was taken for a yes and the order was cancelled."""
+    brain, gw = Checker(False, True), setup[1]
+    tools = tools_with(setup, brain, FAST_CHECK)
+    await verified(tools)
+    tools.register_proposal(REF, offer=OFFER)
+    tools.note_customer_turn("ديال الجلابة")
+    assert await tools.confirm_action(REF.proposal_id, True) == {"status": "needs_confirmation"}
+    assert gw.executed == [] and REF.proposal_id in tools.state.open_proposals
+    # Sara cannot just call again: the customer has to say something new first
+    assert await tools.confirm_action(REF.proposal_id, True) == {"status": "wait_for_answer"}
+    tools.note_sara("واش نأكدو الإلغاء؟")
+    tools.note_customer_turn("إيه، لغيها")
+    assert (await tools.confirm_action(REF.proposal_id, True))["status"] == "done"
+    assert brain.seen[-1] == {
+        "action": "cancellation",
+        "offer": OFFER,
+        "conversation": ["customer: ديال الجلابة", "sara: واش نأكدو الإلغاء؟", "customer: إيه، لغيها"],
+    }
+
+
+@pytest.mark.parametrize("brain", [Checker(RuntimeError("provider down")), Checker(True, delay=5)])
+async def test_nothing_runs_when_the_brain_cannot_check_the_yes(setup, brain):
+    tools, gw = tools_with(setup, brain, FAST_CHECK), setup[1]
+    await verified(tools)
+    tools.register_proposal(REF, offer=OFFER)
+    tools.note_customer_turn("iyeh")
+    assert await tools.confirm_action(REF.proposal_id, True) == {"status": "needs_confirmation"}
+    assert gw.executed == [] and REF.proposal_id in tools.state.open_proposals
+
+
+async def test_a_no_drops_the_proposal_without_asking_the_brain(setup):
+    brain = Checker()
+    tools = tools_with(setup, brain)
+    await verified(tools)
+    tools.register_proposal(REF, offer=OFFER)
+    tools.note_customer_turn("la")
+    assert await tools.confirm_action(REF.proposal_id, False) == {"status": "not_confirmed_by_customer"}
+    assert brain.seen == [] and tools.state.open_proposals == {}
 
 
 # --- the customer's answer must come before a confirm (decision 0004) ---------------------------------

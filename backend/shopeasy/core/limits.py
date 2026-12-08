@@ -24,6 +24,7 @@ class Limits:
     identity_failures_handoff: int
     unresolved_attempts_offer_human: int
     answer_wait_s: float = 2.0
+    confirm_check_timeout_s: float = 10.0
 
     @classmethod
     def from_config(cls, c: dict[str, Any]) -> Limits:
@@ -39,6 +40,7 @@ class Limits:
             identity_failures_handoff=c["counters"]["identity_failures_handoff"],
             unresolved_attempts_offer_human=c["counters"]["unresolved_attempts_offer_human"],
             answer_wait_s=c["live"]["answer_wait_s"],
+            confirm_check_timeout_s=c["live"]["confirm_check_timeout_s"],
         )
 
 
