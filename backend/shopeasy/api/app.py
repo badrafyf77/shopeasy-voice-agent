@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import uuid
@@ -101,10 +102,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     retention.cancel()
 
 
+def _labelled_calls() -> frozenset[str]:
+    """Calls with a review label are kept past the retention days: the evals need them (your call, Phase 13)."""
+    path = settings.reviews_path
+    if not path.exists():
+        return frozenset()
+    return frozenset(json.loads(line)["call_id"] for line in path.read_text().splitlines() if line.strip())
+
+
 async def _purge_daily(log_dir, days: int) -> None:
     while True:
         try:
-            if n := await asyncio.to_thread(purge_expired, log_dir, days, audio_dir=settings.call_audio_dir):
+            keep = await asyncio.to_thread(_labelled_calls)
+            if n := await asyncio.to_thread(
+                purge_expired, log_dir, days, audio_dir=settings.call_audio_dir, keep=keep
+            ):
                 logger.info("Retention: deleted %d call logs older than %d days", n, days)
         except Exception:  # never take the backend down over housekeeping
             logger.exception("Retention purge failed")

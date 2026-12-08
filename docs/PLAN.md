@@ -396,7 +396,8 @@ flakes only (failure log, 2026-12-08). Spent ~$0.09. Seen on the way: a normal b
 the 12 s timeout.
 **13.1 draft (2026-12-08):** `docs/evals/call-kit.md`: your checklist (reset the shop before each friend; where
 they call from; keeping labelled calls past 30 days), the caller's page, 16 goal cards and three ordered lists of 12.
-Waiting for your approval.
+**Approved** with your answers: friends call from home (`scripts/remote-calls.sh`: two temporary Cloudflare links,
+Ctrl-C stops all), labelled calls are never purged (decision 0009), cards in English.
 **Exit:** taxonomy, ~100 labeled calls and the prevalence table. **Evals book:** P2, P3, P4, A1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, E6.
 
 ---

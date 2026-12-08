@@ -1,6 +1,6 @@
 # Call kit: real calls for Phase 13 (plan 13.1, 13.2)
 
-Draft, 2026-12-08: waiting for your approval. Part A is for you. Part B is for your friends: share only Part B
+Approved 2026-12-08: friends call from home, labelled calls are kept, cards in English. Part A is for you. Part B is for your friends: share only Part B
 and their own list from Part C.
 
 The book's rule: a few people do 10–15 tasks each, with **goals, not scripts**. Their failures decide what the
@@ -14,48 +14,42 @@ synthetic calls must cover later (evals book ch3, ch6; EVALS-DESIGN §4 step 1).
 
 **Cost:** a real call spends about $0.003 on the brain (Karim's 7 brain turns: $0.0026), so 50 calls ≈ $0.15.
 Live runs on the Gemini free tier. If Sara stops answering mid-session, the free tier's limit is the first suspect
-(`docker compose logs backend`).
+(the backend log the script names when it stops).
 
-**Before each friend's session:**
-1. Reset the shop, so every card's situation exists again (calls cancel orders and create tickets and refunds):
-   `uv run python -m shopeasy.shop.seed --reset`, then restart the backend. This wipes the shop's own call
-   records, proposals and tickets. The traces, audio and your labels are separate files and stay.
-2. Open `/call`. The left column lists the demo customers, so check it is filled in.
-3. Give them Part B and their list from Part C, in order (the order matters: one card can change an order that
-   a later card needs).
+**Calls from home (your call).** Once: `brew install cloudflared`. For each friend's session:
+1. Stop your local servers, then reset the shop so every card's situation exists again (calls cancel orders and
+   create tickets and refunds): `uv run python -m shopeasy.shop.seed --reset`. This wipes the shop's own call
+   records, proposals and tickets; the traces, audio and your labels are separate files and stay.
+2. Run `./scripts/remote-calls.sh`. It opens two temporary Cloudflare links (no account), starts the shop
+   servers, the backend and the pages, and prints the link to send: `https://….trycloudflare.com/call`. The link
+   is new every time.
+3. Send them the link, Part B and their list from Part C, in order (one card can change an order that a later
+   card needs). Stay reachable while they call, but don't coach: what they do on their own is the data.
+4. **Press Ctrl-C as soon as they finish.** Everything stops and the link dies with it. While it runs, anyone
+   with the link can call Sara on your keys; `/manager` stays behind your admin token.
 
-**During a session**, stay near enough to fix the app, but don't coach. What they do on their own is the data.
-
-**After each session:** check `/manager` → Review calls shows their calls. You open-code them later (13.4).
-
-**Decisions before the first friend (your call):**
-- **Where they call from.** The microphone only works on `localhost` or HTTPS. My recommendation: they call
-  **on your laptop, in person**. Remote calls need an HTTPS tunnel to your machine. That exposes the app,
-  including `/manager` (it is behind the token), and spends your keys from someone else's browser.
-- **Keeping the calls.** Call logs and audio are deleted after 30 days (`privacy.retention_days`). Phase 14–16
-  need these calls for weeks (rubrics, agreement, golden set). Decision 0009 left this open. My recommendation:
-  calls that have a label are kept until you delete them; unlabelled calls follow the 30 days. This needs a
-  small code change.
-- **Card language.** The cards are in English. I can translate Part B and the cards to French or Darija.
+**After each session:** `/manager` → Review calls shows their calls. You open-code them later (13.4). Calls you
+label are never deleted; unlabelled ones go after 30 days, so label each session's calls within the month.
 
 ---
 
 ## Part B: for the caller
 
-**What this is.** ShopEasy is a fake Moroccan online shop. Sara is its AI phone assistant. I'm testing how
+**What this is.** I'll send you a link that works only while we do the calls. ShopEasy is a fake Moroccan online shop. Sara is its AI phone assistant. I'm testing how
 well she handles real people. You call her, try to get something done, and tell me whether it worked. You can't
 break anything: the shop, the customers and the orders are all made up.
 
 **Before you call: privacy.**
 - Calls are **recorded** (your voice and Sara's) and written down, and only I read them. They are kept on my
-  laptop for my project.
+  laptop for my project. Tell me if you want yours deleted.
 - You play a **made-up customer** from the list. Never say your own real name, phone number, address or card
   number.
 
 **How to call:**
 1. Open the call page. On the left, click the customer your card names. Their phone number is shown: you'll
    need to say it, as if it were yours.
-2. Click **Call ShopEasy** and allow the microphone.
+2. Click **Call ShopEasy** and allow the microphone. Use Chrome or Safari on a laptop, with headphones if
+   you can (Sara's voice coming back through your speakers can cut her off).
 3. Sara greets you. **Talk out loud**, as you would to any shop's call center. Use the language you'd really use:
    Darija, French, English or a mix are all fine. Don't type in the message box.
 4. Don't read the screen while you talk: it's a phone call. Ignore the side panels and the coloured tags.

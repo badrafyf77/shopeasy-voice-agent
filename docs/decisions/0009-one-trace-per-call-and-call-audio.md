@@ -30,5 +30,5 @@
 
 ## Consequences
 - Eval runs keep their traces next to the report (`evals/reports/<run>/traces/`, gitignored: large).
-- Open: a call purged after 30 days leaves its labels without a trace. Before the Phase 13 dataset grows, decide
-  whether labelled calls are kept longer.
+- Decided in Phase 13 (2026-12-08, your call): a call with a review label is never purged (its log and its
+  audio); unlabelled calls still go after the retention days.

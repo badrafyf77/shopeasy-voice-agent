@@ -76,18 +76,24 @@ class Observer:
 
 
 def purge_expired(
-    log_dir: Path, days: int, now: datetime | None = None, audio_dir: Path | None = None
+    log_dir: Path,
+    days: int,
+    now: datetime | None = None,
+    audio_dir: Path | None = None,
+    keep: frozenset[str] = frozenset(),
 ) -> int:
     """Retention (ARCHITECTURE §8): delete call logs and call audio older than `days` and drop older
-    security-log lines. Returns how many call logs were deleted."""
+    security-log lines. Calls in `keep` (the ones you labelled) stay until you delete them (Phase 13).
+    Returns how many call logs were deleted."""
     cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
     deleted = 0
     for path in Path(log_dir, "calls").glob("*.jsonl"):
-        if datetime.fromtimestamp(path.stat().st_mtime, UTC) < cutoff:  # mtime = the call's last event
+        old = datetime.fromtimestamp(path.stat().st_mtime, UTC) < cutoff  # mtime = the call's last event
+        if old and path.stem not in keep:
             path.unlink()
             deleted += 1
     for path in Path(audio_dir).glob("*.wav") if audio_dir else ():
-        if datetime.fromtimestamp(path.stat().st_mtime, UTC) < cutoff:
+        if datetime.fromtimestamp(path.stat().st_mtime, UTC) < cutoff and path.stem not in keep:
             path.unlink()
     security = Path(log_dir, "security.jsonl")
     if security.exists():

@@ -27,4 +27,4 @@ output_gate:
   max_words: 40
   competitors: [Jumia, Amazon, AliExpress, Temu, Shein, Avito, Electroplanet, Marjane]
 privacy:
-  retention_days: 30       # call logs (masked transcripts, events) and the security log
+  retention_days: 30       # call logs (masked transcripts, events) and the security log; labelled calls are kept

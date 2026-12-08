@@ -177,7 +177,7 @@ As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · langua
 | Test audio (FR/EN) | `gemini-3.8-flash-tts` free tier |
 
 ## 8. Privacy (Law 09-08 in spirit, fake data only)
-Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEASY_RECORD_CALLS`, decision 0009; your eval clips have their own dev recording mode, off by default) · transcripts stored with PII masked in the per-call log, which is also the call's trace (decision 0009); logs and audio kept 30 days (purged at startup and daily) · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
+Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEASY_RECORD_CALLS`, decision 0009; your eval clips have their own dev recording mode, off by default) · transcripts stored with PII masked in the per-call log, which is also the call's trace (decision 0009); logs and audio kept 30 days (purged at startup and daily), labelled calls kept until you delete them · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
 
 ## 9. Stack and repo
 
