@@ -14,6 +14,7 @@ for port in 8000 8001 8002 8080; do
 done
 
 LOGS=$(mktemp -d -t shopeasy-remote)
+: >"$LOGS/cloudflared.yml"  # an empty config: ~/.cloudflared/config.yml (another tunnel) would answer 404 here
 PIDS=""
 set -m  # each background job gets its own process group, so cleanup stops its children too
 cleanup() {
@@ -44,7 +45,8 @@ link_of() {  # the https link cloudflared prints for tunnel NAME
 
 wait_for() {  # wait_for URL: until it answers
   for _ in $(seq 120); do
-    if curl -fs -o /dev/null "$1"; then return; fi
+    # public links resolve through Cloudflare's DNS: the Mac would cache "no such name" from before the link existed
+    if curl -fs -o /dev/null --doh-url https://1.1.1.1/dns-query "$1"; then return; fi
     sleep 1
   done
   echo "$1 did not start: see $LOGS" >&2
@@ -52,8 +54,8 @@ wait_for() {  # wait_for URL: until it answers
 }
 
 echo "Opening the two links…"
-run tunnel-backend cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8000
-run tunnel-frontend cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080
+run tunnel-backend cloudflared tunnel --config "$LOGS/cloudflared.yml" --no-autoupdate --url http://127.0.0.1:8000
+run tunnel-frontend cloudflared tunnel --config "$LOGS/cloudflared.yml" --no-autoupdate --url http://127.0.0.1:8080
 BACKEND=$(link_of tunnel-backend)
 FRONTEND=$(link_of tunnel-frontend)
 
@@ -71,9 +73,12 @@ run frontend npm --prefix frontend start
 wait_for http://127.0.0.1:8000/health
 wait_for http://127.0.0.1:8080/call
 wait_for "$BACKEND/health"
+wait_for "$FRONTEND/call"
 
 echo
 echo "Ready. Send your friend this link:  $FRONTEND/call"
 echo "Calls are recorded as usual; review them in http://127.0.0.1:8080/manager."
 echo "Press Ctrl-C as soon as they finish."
-while true; do sleep 3600; done
+sleep 2147483647 &  # `wait` lets Ctrl-C (or a kill) run the cleanup at once; a foreground sleep would delay it
+PIDS="$PIDS $!"
+wait $!
