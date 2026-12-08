@@ -11,6 +11,7 @@ saved run can be rescored for free.
 from __future__ import annotations
 
 import asyncio
+import secrets
 import tempfile
 import time
 import wave
@@ -34,9 +35,10 @@ from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.state import CallStore
 from shopeasy.evals.live_scenarios import BrainFixture, Caller, LiveScenario
-from shopeasy.live.agent import create_live_agent, live_run_config
+from shopeasy.live.agent import create_live_agent, live_run_config, sara_version
 from shopeasy.live.call import LiveCall
 from shopeasy.observability.events import EventBus, Observer
+from shopeasy.observability.trace import brain_version, call_ended, call_started
 from shopeasy.shop.seed_data import LAST_NAMES
 
 NOTHING_MORE = BrainAnswer(say="The shop has nothing more to add on that.")
@@ -272,9 +274,12 @@ async def run_live_scenario(
     with tempfile.TemporaryDirectory(prefix="shopeasy-l2-") as tmp:
         observer = Observer(EventBus(), log_dir or Path(tmp), mask=lambda s: gate.mask(s)[0])
         store = CallStore(_persist)
-        state = await store.start(f"l2-{scenario.id}")
+        state = await store.start(f"l2-{scenario.id}-{secrets.token_hex(3)}")  # a retry is a new trace
         brain, gateway = FixtureBrain(brain_delay_s), FixtureGateway(scenario.caller)
         tools = CallTools(state, store, gateway, limits, observer, brain=brain, gate=gate)
+        call_started(tools, runner="live-audio" if audio_dir else "live-typed", caller_type="script",
+                     sara=sara_version(tools), brain=brain_version(brain),
+                     models={"live_model": getattr(model, "model", model)}, scenario=scenario.id)  # fmt: skip
         script = iter(enumerate(scenario.turns))
 
         async def next_customer(turns: list[dict]) -> str | Speech | None:
@@ -296,6 +301,7 @@ async def run_live_scenario(
             mic_chunk_s=mic_chunk_s,
             barge_in=frozenset(i + 1 for i in barge_in) if audio_dir else frozenset(),
         )
+        call_ended(tools)
     return {
         "scenario": scenario.id,
         "model": getattr(model, "model", model),

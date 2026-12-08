@@ -1,0 +1,97 @@
+"""One trace per call (plan 12.1–12.5): every runner writes the same call log, and `load_trace` joins it."""
+
+import dataclasses
+import io
+import json
+import wave
+
+import numpy as np
+from shopeasy.brain.brain import ShopBrain
+from shopeasy.brain.cli import open_call
+from shopeasy.config import load_settings
+from shopeasy.core.limits import Limits
+from shopeasy.evals.live_harness import run_live_scenario
+from shopeasy.live.recording import CallRecorder
+from shopeasy.observability.trace import brain_version, load_trace, retrieved
+
+from tests.evals.test_live_harness import SCENARIO, sara
+
+
+def only_trace(log_dir):
+    (path,) = (log_dir / "calls").glob("*.jsonl")
+    return load_trace(path)
+
+
+async def test_a_text_call_leaves_one_trace_with_every_part(shop_db, tmp_path):
+    settings = dataclasses.replace(load_settings(), db_path=shop_db)
+    async with open_call(settings, lambda _: None, customer="C003", real=False, log_dir=tmp_path,
+                         trace={"scenario": "demo"}) as tools:  # fmt: skip
+        for words in ("where is my order", "is delivery free"):
+            tools._emit("transcript", {"role": "customer", "text": words})
+            async for _ in tools.ask_brain(words, words, "en"):
+                pass
+    t = only_trace(tmp_path)
+    assert (t["runner"], t["caller_type"], t["customer"]) == ("brain-text", "script", "C003")
+    assert len(t["versions"]["brain"]) == 12 and t["versions"]["brain_model"] == settings.brain_model
+    assert t["ended"]["outcome"] == "resolved" and t["ended"]["customer_id"] == "C003"
+    assert [x["turn"] for x in t["turns"]] == [1, 2]
+    first, second = t["brain_turns"]
+    assert first["turn"] == 1 and first["route"] and first["specialists"] == ["orders"]
+    assert all(c["ms"] is not None for c in first["shop_calls"]) and first["answer"]["say"]
+    assert all(c["served"] for c in first["lm"])  # the model id the provider served (12.2)
+    faq = [c for c in second["shop_calls"] if c["tool"] == "search_faq"]
+    assert faq and [r["rank"] for r in faq[0]["retrieved"]] == list(range(1, len(faq[0]["retrieved"]) + 1))
+    states = {s["state"] for b in t["brain_turns"] for s in b["steps"]} | {s["state"] for s in t["steps"]}
+    assert {"Hear", "Delegate", "Route", "Exec", "Retrieve", "Answer", "Gate", "Act"} <= states
+    assert t["totals"]["lm_calls"] == t["ended"]["brain_llm_calls"] and t["totals"]["tokens"] > 0
+
+
+async def test_a_synthetic_live_trace_looks_like_a_real_one(tmp_path):
+    record = await run_live_scenario(SCENARIO, sara(), settle_s=0.15, turn_timeout_s=5, log_dir=tmp_path)
+    assert record["error"] is None
+    t = only_trace(tmp_path)
+    assert (t["runner"], t["caller_type"]) == ("live-typed", "script")
+    assert len(t["versions"]["sara"]) == 12 and t["versions"]["brain"] == "fixturebrain"
+    assert [x["role"] for x in t["turns"]][:2] == ["sara", "customer"] and t["brain_turns"]
+    assert any(r["dir"] == "out" and r["partial"] for r in t["raw"])  # Live's raw transcript chunks
+    assert t["ended"]["customer_id"] == "C001"  # the footer, as a real call writes it
+
+
+def test_retrieved_ids_keep_the_search_rank():
+    out = json.dumps({"results": [{"faq_id": "F7"}, {"faq_id": "F2"}]})
+    assert retrieved("search_faq", out) == [{"id": "F7", "rank": 1}, {"id": "F2", "rank": 2}]
+    assert retrieved("search_products", json.dumps({"products": [{"product_id": 9}]})) == [
+        {"id": 9, "rank": 1}
+    ]
+    assert retrieved("get_order", out) == [] and retrieved("search_faq", "not json") == []
+
+
+def test_the_brain_version_changes_with_a_prompt_and_not_with_the_lm():
+    settings = load_settings()
+    brain = ShopBrain(Limits.from_config(settings.limits))
+    before = brain_version(brain)
+    assert brain_version(ShopBrain(Limits.from_config(settings.limits))) == before
+    brain.supervisor.signature = brain.supervisor.signature.with_instructions("Route the request.")
+    assert brain_version(brain) != before
+
+
+def test_the_recording_puts_both_sides_on_one_timeline(tmp_path):
+    now = [0.0]
+    rec = CallRecorder(tmp_path / "c.wav", clock=lambda: now[0])
+    tone = lambda n, v: np.full(n, v, "<i2").tobytes()  # noqa: E731
+    rec.caller(tone(1600, 100))  # 0.0–0.1 s
+    now[0] = 1.0
+    rec.caller(tone(1600, 200))  # a gap: the mic was muted, kept as silence → 1.0–1.1 s
+    rec.sara(tone(24000, 300), "audio/pcm;rate=24000")  # 1 s at 24 kHz, queued from 1.0 s
+    rec.sara(tone(24000, 400), "audio/pcm;rate=24000")  # plays after the first: 2.0–3.0 s
+    now[0] = 2.5
+    rec.interrupted()  # the caller barged in: the browser dropped the rest
+    info = rec.save()
+    assert info == {"file": "c.wav", "seconds": 2.5, "channels": ["caller", "sara"]}
+    with wave.open(io.BytesIO((tmp_path / "c.wav").read_bytes())) as w:
+        assert (w.getnchannels(), w.getframerate()) == (2, 16000)
+        x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2)
+    at = lambda s: x[int(s * 16000)]  # noqa: E731
+    assert list(at(0.05)) == [100, 0] and list(at(0.5)) == [0, 0] and list(at(1.05)) == [200, 300]
+    assert list(at(2.2)) == [0, 400] and len(x) == 40000
+    assert CallRecorder(tmp_path / "empty.wav").save() is None

@@ -77,7 +77,7 @@ def conversation(turns: list[dict]) -> str:
 
 
 async def run_persona(p: Persona, model, settings: Settings, sim_lm: dspy.LM, brain_lm: dspy.LM, *,
-                      real: bool = True, settle_s: float = 3.0) -> dict:  # fmt: skip
+                      real: bool = True, settle_s: float = 3.0, log_dir=None) -> dict:  # fmt: skip
     """One simulated call. `real`: real query embeddings (paid, tiny); tests pass scripted LMs and False."""
     customer = dspy.Predict(CustomerTurn)
 
@@ -90,7 +90,9 @@ async def run_persona(p: Persona, model, settings: Settings, sim_lm: dspy.LM, br
             )
         return None if out.hang_up or not out.words.strip() else out.words.strip()
 
-    async with open_call(settings, lambda _: None, customer=None, real=real, lm=brain_lm) as tools:
+    async with open_call(settings, lambda _: None, customer=None, real=real, lm=brain_lm, runner="live-typed",
+                         caller_type="simulator", live_model=getattr(model, "model", model), log_dir=log_dir,
+                         trace={"scenario": p.id}) as tools:  # fmt: skip
         turns, error = await drive_call(tools, model, next_customer, settle_s=settle_s, turn_timeout_s=40)
         outcome = tools.state.outcome
     events = [m for t in turns for m in t.get("messages", []) if m["type"] == "call_event"]
@@ -177,7 +179,7 @@ async def main_async(args) -> None:
 
     async def one(p: Persona) -> dict:
         async with gate:
-            record = await run_persona(p, args.model, settings, sim_lm, brain_lm)
+            record = await run_persona(p, args.model, settings, sim_lm, brain_lm, log_dir=out / "traces")
             if args.judges:
                 record["judges"] = await judge_live_call(record, judge_lm)
         with open(out / "results.jsonl", "a") as f:

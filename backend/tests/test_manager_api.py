@@ -178,3 +178,75 @@ def test_cors_lets_the_frontend_origin_call_with_the_admin_token(client):
     assert r.status_code == 200 and r.headers["access-control-allow-origin"] == "http://localhost:8080"
     r = client.options("/api/manager/refunds", headers=preflight | {"Origin": "http://evil.example"})
     assert "access-control-allow-origin" not in r.headers
+
+
+@pytest.fixture
+def review(client, monkeypatch, tmp_path):
+    """One finished real call in a temporary log dir."""
+    from shopeasy.observability.events import EventBus, Observer
+
+    s = dataclasses.replace(manager.settings, log_dir=tmp_path / "logs", call_audio_dir=tmp_path / "audio",
+                            reviews_path=tmp_path / "reviews.jsonl")  # fmt: skip
+    monkeypatch.setattr(manager, "settings", s)
+    obs = Observer(EventBus(), s.log_dir)
+    obs.emit("c-1", "call_started", {"runner": "real", "caller_type": "person", "versions": {"sara": "abc"}})
+    obs.emit("c-1", "transcript", {"role": "sara", "text": "Salam"})
+    obs.emit("c-1", "transcript", {"role": "customer", "text": "fin wslat lcommande?"})
+    obs.emit("c-1", "call_ended", {"outcome": "resolved", "language": "darija"})
+    return s
+
+
+def test_the_review_queue_lists_calls_and_keeps_every_label_edit(client, review):
+    listed = client.get("/api/manager/calls", headers=ADMIN).json()
+    assert listed["left"] == 1 and listed["calls"][0] | {"started_at": None} == {
+        "call_id": "c-1", "started_at": None, "duration_s": listed["calls"][0]["duration_s"], "runner": "real",
+        "caller_type": "person", "customer": None, "language": "darija", "outcome": "resolved", "turns": 1,
+        "flags": 0, "verdict": None, "audio": False, "cost_usd": 0, "label": None,
+    }  # fmt: skip
+    url = "/api/manager/calls/c-1/label"
+    assert client.post(url, headers=ADMIN, json={"verdict": "fail"}).status_code == 422  # Fail needs a note
+    assert client.post(url, headers=ADMIN, json={"verdict": "pass", "broke_state": "Nope"}).status_code == 422
+    first = client.post(url, headers=ADMIN, json={"verdict": "fail", "note": "wrong ETA", "broke_turn": 1,
+                                                  "broke_state": "Relay"})  # fmt: skip
+    assert first.status_code == 200
+    again = client.post(url, headers=ADMIN, json={"verdict": "pass"}).json()  # changed your mind: an edit
+    assert [x["verdict"] for x in again["labels"]] == ["fail", "pass"]
+    listed = client.get("/api/manager/calls", headers=ADMIN).json()
+    assert listed["left"] == 0 and listed["calls"][0]["label"]["verdict"] == "pass"
+    trace = client.get("/api/manager/calls/c-1", headers=ADMIN).json()
+    assert trace["trace"]["versions"] == {"sara": "abc"} and len(trace["labels"]) == 2
+    assert (
+        client.post("/api/manager/calls/nope/label", headers=ADMIN, json={"verdict": "pass"}).status_code
+        == 404
+    )
+    assert client.get("/api/manager/calls/c-1", headers={}).status_code == 401
+
+
+def test_call_audio_is_served_to_the_manager_only(client, review):
+    url = "/api/manager/calls/c-1/audio"
+    assert client.get(url, headers=ADMIN).status_code == 404
+    review.call_audio_dir.mkdir()
+    (review.call_audio_dir / "c-1.wav").write_bytes(b"RIFF....WAVE")
+    assert client.get(url).status_code == 401
+    got = client.get(url, headers=ADMIN)
+    assert got.status_code == 200 and got.headers["content-type"] == "audio/wav"
+    assert client.get("/api/manager/calls/..%2Fsecret/audio", headers=ADMIN).status_code == 404
+
+
+def test_the_caller_answers_was_it_solved_once(client, review, monkeypatch):
+    import shopeasy.api.app as app_module
+    from shopeasy.observability.events import EventBus, Observer
+
+    monkeypatch.setattr(app_module, "settings", review)
+    app.state.observer = Observer(EventBus(), review.log_dir)
+    call_id = "0b8f1c2e-1111-4222-8333-944455556666"
+    url = f"/api/calls/{call_id}/verdict"
+    assert client.post(url, json={"solved": True}).status_code == 404  # no such call
+    app.state.observer.emit(call_id, "call_ended", {"outcome": "resolved"})
+    assert client.post(url, json={"solved": "maybe"}).status_code == 422
+    assert client.post(url, json={"solved": False}).status_code == 200
+    assert client.post(url, json={"solved": True}).status_code == 409  # once per call
+    assert client.post("/api/calls/c-1/verdict", json={"solved": True}).status_code == 422  # not a call id
+    from shopeasy.observability.trace import load_trace
+
+    assert load_trace(review.log_dir / "calls" / f"{call_id}.jsonl")["verdict"] == {"solved": False}

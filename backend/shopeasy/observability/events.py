@@ -75,15 +75,20 @@ class Observer:
         return event
 
 
-def purge_expired(log_dir: Path, days: int, now: datetime | None = None) -> int:
-    """Retention (ARCHITECTURE §8): delete call logs older than `days` and drop older security-log lines.
-    Returns how many call logs were deleted."""
+def purge_expired(
+    log_dir: Path, days: int, now: datetime | None = None, audio_dir: Path | None = None
+) -> int:
+    """Retention (ARCHITECTURE §8): delete call logs and call audio older than `days` and drop older
+    security-log lines. Returns how many call logs were deleted."""
     cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
     deleted = 0
     for path in Path(log_dir, "calls").glob("*.jsonl"):
         if datetime.fromtimestamp(path.stat().st_mtime, UTC) < cutoff:  # mtime = the call's last event
             path.unlink()
             deleted += 1
+    for path in Path(audio_dir).glob("*.wav") if audio_dir else ():
+        if datetime.fromtimestamp(path.stat().st_mtime, UTC) < cutoff:
+            path.unlink()
     security = Path(log_dir, "security.jsonl")
     if security.exists():
         lines = security.read_text().splitlines(keepends=True)

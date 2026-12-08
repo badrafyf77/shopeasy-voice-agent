@@ -15,6 +15,7 @@ import asyncio
 import json
 import logging
 import operator
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -130,11 +131,42 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
 
 
 class _CountLMCalls(BaseCallback):
+    """Counts this brain call's LM calls (the budget) and logs each one for the trace (plan 12.1): the model
+    asked for and the one served, latency, tokens and $."""
+
     def __init__(self):
         self.calls = 0
+        self.log: list[dict] = []
+        self._open: dict[str, tuple[Any, float]] = {}
 
     def on_lm_start(self, call_id, instance, inputs):
         self.calls += 1
+        self._open[call_id] = (instance, time.perf_counter())
+
+    def on_lm_end(self, call_id, outputs, exception):
+        lm, started = self._open.pop(call_id, (None, 0.0))
+        if lm is None:
+            return
+        # the LM is shared by concurrent calls: find this call's history entry by its output object
+        entry = next(
+            (
+                h
+                for h in reversed(lm.history[-50:])
+                if h.get("response") is outputs or h.get("outputs") is outputs
+            ),
+            {},
+        )
+        usage = entry.get("usage") or {}
+        self.log.append({
+            "model": lm.model,
+            "served": entry.get("response_model"),
+            "ms": round((time.perf_counter() - started) * 1000),
+            "tokens": usage.get("total_tokens"),
+            "prompt_tokens": usage.get("prompt_tokens") or usage.get("input_tokens"),
+            "completion_tokens": usage.get("completion_tokens") or usage.get("output_tokens"),
+            "cost": entry.get("cost"),
+            "error": type(exception).__name__ if exception else None,
+        })  # fmt: skip
 
 
 class BrainState(TypedDict, total=False):
@@ -359,6 +391,7 @@ class ShopBrain(dspy.Module):
             steps=steps,
             shop_calls=list(session.log) if session else [],
             lm_calls=counter.calls,
+            lm_log=counter.log,
         )
 
     def forward(self, *args, **kwargs) -> dspy.Prediction:  # optimizers and dspy.Evaluate call sync

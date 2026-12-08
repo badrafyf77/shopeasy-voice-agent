@@ -18,6 +18,7 @@ from google.genai import types
 from shopeasy.config import load_limits
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.state import Language
+from shopeasy.observability.trace import digest
 from shopeasy.shop.rules import HandoffReason
 
 _adk_send_realtime = GeminiLlmConnection.send_realtime
@@ -167,6 +168,11 @@ def live_tools(call: CallTools) -> list:
         return _for_sara(call, await call.transfer_to_human(reason))
 
     return [verify_customer, confirm_identity, confirm_action, ask_brain, transfer_to_human]
+
+
+def sara_version(call: CallTools) -> str:
+    """Hash of everything Sara is told (plan 12.2): her instruction and her tools' descriptions."""
+    return digest(INSTRUCTION, *(f.__doc__ or "" for f in live_tools(call)))
 
 
 def create_live_agent(call: CallTools, model: str | BaseLlm) -> Agent:

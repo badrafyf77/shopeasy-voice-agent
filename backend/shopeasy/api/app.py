@@ -8,16 +8,16 @@ import logging
 import os
 import uuid
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Annotated, Any
 
 import uvicorn
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Path, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from google.adk.agents import LiveRequestQueue
 from google.adk.runners import Runner
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from shopeasy.api import demo, dev, manager
 from shopeasy.api.messages import AudioMessage, ControlMessage, TextMessage, browser_message
@@ -32,10 +32,12 @@ from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.refunds import open_refund_workflow
 from shopeasy.core.state import CallStore
-from shopeasy.live.agent import create_live_agent, live_run_config
+from shopeasy.live.agent import create_live_agent, live_run_config, sara_version
 from shopeasy.live.call import LiveCall
+from shopeasy.live.recording import CallRecorder
 from shopeasy.mcp_servers.common import token_service
 from shopeasy.observability.events import EventBus, Observer, enable_tracing, purge_expired
+from shopeasy.observability.trace import brain_version, call_ended, call_started
 from shopeasy.shop.seed_data import LAST_NAMES
 
 logger = logging.getLogger(__name__)
@@ -93,6 +95,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with open_refund_workflow(gateway, settings.workflow_db_path) as refunds:
         app.state.refunds = refunds
         runtime = rt
+        app.state.observer = rt.observer  # the caller's verdict is written to the call's trace
         yield
     runtime = None
     retention.cancel()
@@ -101,7 +104,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 async def _purge_daily(log_dir, days: int) -> None:
     while True:
         try:
-            if n := await asyncio.to_thread(purge_expired, log_dir, days):
+            if n := await asyncio.to_thread(purge_expired, log_dir, days, audio_dir=settings.call_audio_dir):
                 logger.info("Retention: deleted %d call logs older than %d days", n, days)
         except Exception:  # never take the backend down over housekeeping
             logger.exception("Retention purge failed")
@@ -113,7 +116,7 @@ app = FastAPI(title="ShopEasy backend", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.allowed_origins),
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT"],  # POST: refund decisions, review labels, the caller's verdict
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(demo.router)
@@ -165,6 +168,19 @@ async def live(websocket: WebSocket) -> None:
         else None
     )  # fmt: skip
     await rt.session_service.create_session(app_name=APP_NAME, user_id=user_id, session_id=state.call_id)
+    recorder = (
+        CallRecorder(settings.call_audio_dir / f"{state.call_id}.wav") if settings.record_calls else None
+    )
+    call_started(
+        tools,
+        runner="real",
+        caller_type="person",
+        sara=sara_version(tools),
+        brain=brain_version(websocket.app.state.brain),
+        models=_models(),
+        recorded=recorder is not None,
+    )
+    await websocket.send_json({"type": "call_started", "call_id": state.call_id})  # for the caller's verdict
     call = LiveCall(
         tools,
         runner,
@@ -175,13 +191,19 @@ async def live(websocket: WebSocket) -> None:
         CallTimer(rt.limits),
         correct_hard_flags=settings.monitor_correction,
         fallback_runner=fallback,
+        recorder=recorder,
     )
     live_request_queue = LiveRequestQueue()
 
     async def upstream() -> None:
         while True:
             payload = await websocket.receive_json()
-            if _forward_browser_payload(payload, live_request_queue, on_text=call.customer_typed):
+            if _forward_browser_payload(
+                payload,
+                live_request_queue,
+                on_text=call.customer_typed,
+                on_audio=recorder and recorder.caller,
+            ):
                 return
 
     tasks = [asyncio.create_task(upstream()), asyncio.create_task(call.run(live_request_queue))]
@@ -198,9 +220,39 @@ async def live(websocket: WebSocket) -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
         await rt.store.end(state.call_id, "hung_up")
         await tools.finish()  # the staff note for a handoff ticket, once the caller is gone
+        if recorder and (audio := await asyncio.to_thread(recorder.save)):
+            tools._emit("audio_saved", audio)
+        call_ended(tools)
         await rt.session_service.delete_session(app_name=APP_NAME, user_id=user_id, session_id=state.call_id)
         with contextlib.suppress(Exception):
             await websocket.close()
+
+
+class Verdict(BaseModel):
+    solved: bool
+
+
+CallId = Annotated[str, Path(pattern=r"^[0-9a-f-]{36}$")]
+
+
+@app.post("/api/calls/{call_id}/verdict")
+async def caller_verdict(call_id: CallId, verdict: Verdict, request: Request) -> dict:
+    """The caller's "was your problem solved?" after hanging up (plan 12.5, Q3: a button on the call page).
+    Once per call; the call must exist."""
+    log = settings.log_dir / "calls" / f"{call_id}.jsonl"
+    if not log.is_file():
+        raise HTTPException(404, "no such call")
+    if '"kind":"caller_verdict"' in log.read_text():
+        raise HTTPException(409, "already answered")
+    request.app.state.observer.emit(call_id, "caller_verdict", {"solved": verdict.solved})
+    return {"ok": True}
+
+
+def _models() -> dict:
+    """The model ids asked for (the ids served are logged per call: live_served, brain_turn.lm)."""
+    return {"live_model": settings.live_model, "fallback_live_model": settings.fallback_live_model,
+            "brain_model": settings.brain_model, "brain_fallback_model": settings.brain_fallback_model,
+            "brain_reasoning_effort": settings.brain_reasoning_effort}  # fmt: skip
 
 
 def _runtime() -> Runtime:
@@ -216,7 +268,9 @@ def _origin_allowed(origin: str | None) -> bool:
     return "*" in allowed or origin.rstrip("/") in allowed
 
 
-def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue, on_text=None) -> bool:
+def _forward_browser_payload(
+    payload: Any, live_request_queue: LiveRequestQueue, on_text=None, on_audio=None
+) -> bool:
     """Validate one browser message and forward it to ADK. Invalid messages are dropped. The starter UI's
     activity_start/end signals are dropped too: Live runs automatic VAD (manual signals would clash).
 
@@ -233,7 +287,10 @@ def _forward_browser_payload(payload: Any, live_request_queue: LiveRequestQueue,
                 on_text(msg.text)
             live_request_queue.send_content(types.Content(role="user", parts=[types.Part(text=msg.text)]))
         case AudioMessage():  # also ImageMessage (subclass)
-            live_request_queue.send_realtime(types.Blob(data=msg.bytes, mime_type=msg.mime_type))
+            data = msg.bytes
+            if on_audio and msg.type == "audio":  # the call's recording (plan 12.5)
+                on_audio(data)
+            live_request_queue.send_realtime(types.Blob(data=data, mime_type=msg.mime_type))
         case ControlMessage(type="close"):
             return True
     return False
