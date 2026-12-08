@@ -43,7 +43,7 @@ def test_limits_match_architecture_section_4():
         "parallel_specialists": 3,
         "llm_calls_per_call": 40,
     }
-    assert limits["ask_brain"]["timeout_s"] == 12
+    assert limits["ask_brain"]["timeout_s"] == 30
     assert (limits["call"]["warning_min"], limits["call"]["end_min"]) == (13, 15)
     assert limits["counters"] == {
         "injection_attempts_end_call": 3,

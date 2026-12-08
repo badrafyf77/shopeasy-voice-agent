@@ -132,7 +132,8 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 |---|---|
 | Specialist ReAct turns | 4 |
 | Specialists in parallel | 3 |
-| `ask_brain` timeout | 12 s → apology and one retry; a second 12 s timeout → apology + ticket (Phase 13) |
+| `ask_brain` timeout | 30 s → apology and one retry; a second 30 s timeout → apology + ticket (Phase 13: 12 s was below a normal brain turn) |
+| `ask_brain` "still working" update | after 12 s (was 5 s: Sara repeated her waiting line) |
 | `ask_brain` per customer turn | 1: a repeat for the same turn gets `already_asked` and runs nothing (Phase 13) |
 | Call length | warning at 13 min, end at 15 min |
 | Injection attempts | the 3rd ends the call |

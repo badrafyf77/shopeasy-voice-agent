@@ -11,8 +11,9 @@ live:
     silence_ms: null           # silence that ends the caller's turn
     prefix_padding_ms: null
 ask_brain:
-  progress_update_s: 5    # "still working" update to Live after this (3 s made answers wait, plan 8.4)
-  timeout_s: 12           # then the brain is asked once more; a second timeout: apology + handoff ticket
+  progress_update_s: 12   # "still working" update to Live after this (5 s made Sara repeat "I'm looking" on real
+                          # calls; 3 s made answers wait, plan 8.4)
+  timeout_s: 30           # a brain turn took 17–20 s on 2026-12-08 (4 LM calls at 4–7 s); then one retry, then a ticket
 call:
   warning_min: 13
   end_min: 15
