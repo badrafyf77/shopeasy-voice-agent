@@ -316,7 +316,13 @@ Not planned (design appendix A):
 
 Note #3 (the Darija sounds unnatural) is not fixed here: it needs your examples and a rubric (14.3, 14.4).
 Result (2026-12-08): 11.1–11.6 done on `phase-11-demo-notes` (decision 0008, failure log rows of 2026-12-08,
-`docs/evals/phase11-spec-skim.md`); 11.7 gate and 11.8 PR left.
+`docs/evals/phase11-spec-skim.md`). 11.7: three v1 gates, all FAILED (`gate-20261208-140905`, `-142911`,
+`-144922`), as 3 of the 4 gates of 6 Dec did at unchanged code. Fixed from them: the defective-return path was too
+slow (no `get_order`, the reviewer runs beside the specialist: `return-en-02` 0.53 → 1.00) and a supervisor
+sentence that may have misrouted a handoff (removed). What is left is not Phase 11: brain answers score the same
+as on 6 Dec (0.956 on 35 answered items vs 0.956 on 51), the L1 drop is OpenAI timeouts (4 vs 1, a slow
+afternoon: "Say OK" took 1–8 s); L3 rose (0.932 → 0.952 pooled); L2's two failing scenarios passed 4 runs at the
+same Sara prompt the same hour. The gate also runs faster (12 → 9.5 min). 11.8: the PR.
 **Exit:** notes 1, 2, 4, 5 and 6 closed or explained. **Evals book:** A3, A4, A6, A14, D1, E18, H1.
 
 ---
