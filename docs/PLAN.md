@@ -30,7 +30,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 9 ↪ | Optimization: moved to **Phase 19** | — | — | — |
 | 10 ☑ | v1 finish (`v1.0` tagged) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 | 11 ☑ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
-| 12 ☐ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
+| 12 ☑ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
 | 13 ☐ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
 | 14 ☐ | Rubrics + agreement | a rubric per mode, session success, Darija κ | none | ~4–6 h + one friend |
 | 15 ☐ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
@@ -327,7 +327,7 @@ same Sara prompt the same hour. The gate also runs faster (12 → 9.5 min). 11.8
 
 ---
 
-## Phase 12 — One trace per call, minimal review page ☐
+## Phase 12 — One trace per call, minimal review page ☑
 **Step:** Analyze: record each call so it can be read.
 **Goal:** every call, real or simulated, leaves one complete trace, and you can read it in `/manager` (design §3, §9). This comes before the friends' calls, so their calls are recorded in full.
 **Branch:** `phase-12-tracing`.
@@ -343,7 +343,7 @@ same Sara prompt the same hour. The gate also runs faster (12 → 9.5 min). 11.8
 | 12.4 | **Pipeline states** (`Hear` … `Act`) tagged on each step, so a failure can be blamed on the first state that broke and drawn in the heatmap | states in the trace |
 | 12.5 | **Audio** of real calls kept in `data/` (if Q1 = yes); the **caller's verdict** "was it solved?" asked the way Q3 decides | both present in a test call |
 | 12.6 | **Minimal review page** in `/manager`. It shows one call at a time: audio, transcript, collapsible brain steps and tools, versions, latency and $. Pass / Fail / Defer, with a note required on Fail; you can mark the turn that broke. Hotkeys N/P/F/D, a "N left" counter, and labels editable with history | you review 3 calls with it |
-| 12.7 | PR "Phase 12" | merged |
+| 12.7 | PR "Phase 12" | merged (PR #13, 2026-12-08) |
 
 **Result (2026-12-08, branch `phase-12-tracing`, decision 0009):** your answers: Q1 = yes (real calls are recorded),
 Q3 = a Yes / No button on the call page. 12.1: the call log is the trace (MLflow is not reachable here, so the
