@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from contextlib import AsyncExitStack
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -107,6 +108,9 @@ class ShopSession:
     connect: Any  # Callable[[str], AbstractAsyncContextManager[mcp.Client]]
     proposals: list[tuple[int, dict]] = field(default_factory=list)  # (job, proposal)
     log: list[dict] = field(default_factory=list)  # every shop tool call, for traces and evals
+    on_proposal: list[Callable[[int, dict], None]] = field(
+        default_factory=list
+    )  # (job, proposal), as it lands
     _clients: dict[str, Any] = field(default_factory=dict)
     _stack: AsyncExitStack = field(default_factory=AsyncExitStack)
 
@@ -132,7 +136,9 @@ class ShopSession:
             entry["error"] = text
             raise RuntimeError(text)  # ReAct shows the model "Execution error in <tool>: …"
         if tool.startswith("propose_"):
-            self.proposals.append((job, json.loads(text)))
+            self.proposals.append((job, proposal := json.loads(text)))
+            for notify in self.on_proposal:
+                notify(job, proposal)
         return text
 
     def proposals_of(self, job: int) -> list[dict]:

@@ -224,6 +224,25 @@ class ShopBrain(dspy.Module):
                 base = {"job": job["job"], "specialist": name}
                 if left() < 2:
                     return {"answers": [{**base, "failed": "budget"}]}
+                # the refund reviewer starts as soon as the shop returns a reviewed proposal, while the
+                # specialist still writes its answer (failure log 2026-12-08: the return path passed 12 s)
+                reviews: dict[str, asyncio.Task] = {}
+
+                def review_early(job_no: int, proposal: dict) -> None:
+                    if (
+                        job_no == job["job"]
+                        and name == "returns_refunds"
+                        and proposal.get("type") in REVIEWED
+                    ):
+                        for task in reviews.values():
+                            task.cancel()  # only the last proposal is offered
+                        reviews.clear()
+                        reviews[proposal.get("proposal_id")] = asyncio.create_task(
+                            self._verdict(session, job, proposal, step)
+                        )
+
+                if session:
+                    session.on_proposal.append(review_early)
                 try:
                     use_session(session, name, job["job"])
                     pred = await getattr(self, name).acall(
@@ -238,13 +257,18 @@ class ShopBrain(dspy.Module):
                     proposals = session.proposals_of(job["job"]) if session else []
                     if proposals:
                         answer["proposal"] = proposals[-1]
-                        if name == "returns_refunds" and proposals[-1].get("type") in REVIEWED:
-                            answer = await self._review(session, job, answer, step)
+                        if task := reviews.pop(proposals[-1].get("proposal_id"), None):
+                            answer = self._apply_verdict(answer, await task)
                 except PROVIDER_DOWN:  # FallbackBrain retries the whole request on the other provider
                     raise
                 except Exception:
                     log.exception("specialist %s failed", name)
                     return {"answers": [{**base, "failed": "error"}]}
+                finally:
+                    for task in reviews.values():
+                        task.cancel()
+                    if session:
+                        session.on_proposal.remove(review_early)
                 return {"answers": [answer]}
 
             return run
@@ -260,16 +284,19 @@ class ShopBrain(dspy.Module):
         g.add_edge("merge", END)
         return g.compile()
 
-    async def _review(self, session: ShopSession, job: dict, answer: dict, step) -> dict:
+    async def _verdict(self, session: ShopSession, job: dict, proposal: dict, step) -> dspy.Prediction:
         """RefundReviewer (CoT): a money-moving proposal is offered only if it matches the request."""
         step("refund_reviewer")
         policy = json.loads(await session.call("returns_refunds", "get_return_policy", {}, job["job"]))
-        verdict = await self.refund_reviewer.acall(
+        return await self.refund_reviewer.acall(
             customer_words=job["customer_words"],
             question=job["question"],
             policy=policy["policy"],
-            proposal=answer["proposal"],
+            proposal=proposal,
         )
+
+    @staticmethod
+    def _apply_verdict(answer: dict, verdict: dspy.Prediction) -> dict:
         if verdict.ok_to_offer:
             return answer
         log.info("refund reviewer rejected %s", answer["proposal"].get("proposal_id"))
