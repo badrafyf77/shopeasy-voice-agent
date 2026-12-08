@@ -164,13 +164,14 @@ def main() -> None:
             print(out.stdout[-3000:], out.stderr[-1000:], sep="\n")
         return out.returncode == 0
 
-    # pytest and L1 use no Live session, so they run beside the Live runs; L2 and L3 stay one after the
-    # other (each already uses the free tier's parallel sessions)
+    # pytest (free, local) runs beside L1. L1 runs with no other OpenAI work: its score depends on the
+    # brain's latency, and the Live runs' judges share the API key (a timeout in gate-20261208-142911).
+    # L2 and L3 stay one after the other: each already uses the free tier's parallel Live sessions.
     with ThreadPoolExecutor() as pool:
         tests = pool.submit(pytest_ok)
-        l1 = pool.submit(runs_of, "L1")
-        live = pool.submit(lambda: {level: runs_of(level) for level in ("L2", "L3")})
-        runs, tests_ok = {"L1": l1.result(), **live.result()}, tests.result()
+        runs = {"L1": runs_of("L1")}
+        runs |= {level: runs_of(level) for level in ("L2", "L3")}
+        tests_ok = tests.result()
     previous = latest_passed(args.reports)
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()  # fmt: skip

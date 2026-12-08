@@ -34,8 +34,7 @@ class Supervise(dspy.Signature):
     Never answer from your own knowledge: shop facts only come from the specialists.
     Questions about the customer's own orders, returns or refunds go to the specialist even when the
     caller is not verified yet (code then asks for identity first). Do not ask the customer for details
-    a specialist can look up itself, like which order: specialists can list the customer's orders.
-    When the customer accepts a follow-up offered for a delivery problem, hand_off with delivery_problem."""
+    a specialist can look up itself, like which order: specialists can list the customer's orders."""
 
     request_en: str = dspy.InputField(
         desc="The request in English, with references resolved by the front desk"
