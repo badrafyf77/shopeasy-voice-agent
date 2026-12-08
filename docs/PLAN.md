@@ -29,7 +29,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 8 ☑ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
 | 9 ↪ | Optimization: moved to **Phase 19** | — | — | — |
 | 10 ☑ | v1 finish (`v1.0` tagged) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
-| 11 ☐ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
+| 11 ☑ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
 | 12 ☐ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
 | 13 ☐ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
 | 14 ☐ | Rubrics + agreement | a rubric per mode, session success, Darija κ | none | ~4–6 h + one friend |
@@ -298,7 +298,7 @@ Not planned (design appendix A):
 
 ---
 
-## Phase 11 — Demo-note fixes ☐
+## Phase 11 — Demo-note fixes ☑
 **Step:** Analyze, step 0: fix what is not a measurement problem first.
 **Goal:** fix the notes from your first v1.0 demo before measuring anything. Most are not measurement problems: they are a missing instruction or an application bug (design §4 step 0).
 **Branch:** `phase-11-demo-notes`.
