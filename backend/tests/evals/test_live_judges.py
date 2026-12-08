@@ -18,7 +18,7 @@ async def test_judges_run_on_customer_turns_and_relay_only_after_an_answer():
     record = {"turns": [
         turn(said(0.5, "Salam, bonjour!"), customer=None),  # greeting: no customer words, not judged
         turn(said(1.0, "Mrhba!"), customer="salam"),  # small talk: language only
-        turn(fc(0.5, "ask_shop"), res(0.7, "ask_shop", **ANSWER), said(1.0, "Lahza."), said(3.0, "Tlata d dujanbir."),
+        turn(fc(0.5, "ask_brain"), res(0.7, "ask_brain", **ANSWER), said(1.0, "Lahza."), said(3.0, "Tlata d dujanbir."),
              customer="fin wslat commande?"),  # fmt: skip
         turn(customer="allo?"),  # Sara said nothing: not judged
     ]}  # fmt: skip

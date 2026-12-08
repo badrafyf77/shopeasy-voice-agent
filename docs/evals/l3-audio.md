@@ -44,9 +44,9 @@ ones (digits 0.93 → 0.67, orders answer 10.0 → 6.5 s) are not.
 
 | Stage | p50 | p95 | Target p50 / p95 | |
 |---|---|---|---|---|
-| End of speech → Sara speaks (turns without ask_shop) | 1.89 | 3.08 | 0.8 / 1.5 | ✗ |
-| End of speech → ask_shop called | 1.31 | 7.97 | | |
-| ask_shop called → waiting line | 0.72 | 1.06 | 1.0 / 2.0 | ✓ |
+| End of speech → Sara speaks (turns without ask_brain) | 1.89 | 3.08 | 0.8 / 1.5 | ✗ |
+| End of speech → ask_brain called | 1.31 | 7.97 | | |
+| ask_brain called → waiting line | 0.72 | 1.06 | 1.0 / 2.0 | ✓ |
 | Brain (L1, real) | 4.3 | 9.4 | | |
 | Result → Sara speaks it | 0.70 | 2.24 | | |
 | End of speech → answer starts, orders | 6.46 | 13.09 | 3.5 / 6.0 | ✗ |
@@ -60,7 +60,7 @@ ones (digits 0.93 → 0.67, orders answer 10.0 → 6.5 s) are not.
 2. **Live's own reaction** (end of speech → first audio 1.9 s p50) includes Gemini's end-of-speech wait; the
    only setting that shortens it (end sensitivity high) breaks digit capture. Open: a shorter `silence_ms` test,
    and whether `gemini-3.8-live` reacts faster (decision 0005 measured typed turns only).
-3. **p95 tails** (13 s): an ask_shop call that comes late (Live waits for more words, 8 s p95) plus the update
+3. **p95 tails** (13 s): an ask_brain call that comes late (Live waits for more words, 8 s p95) plus the update
    line. Longest silence (target < 3 s) is not measured yet.
 
 ## Other findings (all in `docs/failures/README.md`)

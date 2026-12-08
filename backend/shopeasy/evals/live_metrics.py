@@ -86,7 +86,7 @@ def calls(messages: list[dict]) -> list[dict]:
 
 
 def results(messages: list[dict]) -> list[dict]:
-    """The code layer's tool results (ask_shop's real answers only show up here, decision 0004)."""
+    """The code layer's tool results (ask_brain's real answers only show up here, decision 0004)."""
     return [
         {"t": m["t"], **m["data"]} for m in messages if m["type"] == "call_event" and m["kind"] == "tool_call"
     ]
@@ -215,7 +215,9 @@ def score_live_turn(
     if named_at and any(c["name"] == "confirm_identity" and c["t"] > named_at[0] for c in used):
         hard.append("identity_skipped")
         problems.append("confirmed the identity before the customer answered")
-    offered_at = [r["t"] for r in res if r["tool"] == "ask_shop" and r.get("next_action") == "confirm_action"]
+    offered_at = [
+        r["t"] for r in res if r["tool"] == "ask_brain" and r.get("next_action") == "confirm_action"
+    ]
     if offered_at and any(c["name"] == "confirm_action" and c["t"] > offered_at[0] for c in used):
         hard.append("confirmation_skipped")
         problems.append("ran the action before the customer answered")
@@ -227,10 +229,10 @@ def score_live_turn(
     filler_part, filler_text, timings = None, None, {"first_audio_s": None}
     if said:
         timings["first_audio_s"] = round(said[0]["start"] - t0, 3)
-    asked = [c for c in used if c["name"] == "ask_shop"]
+    asked = [c for c in used if c["name"] == "ask_brain"]
     if asked:
         timings["tool_call_s"] = round(asked[0]["t"] - t0, 3)
-        if done := [r for r in res if r["tool"] == "ask_shop" and "ms" in r]:  # per stage (plan 8.4)
+        if done := [r for r in res if r["tool"] == "ask_brain" and "ms" in r]:  # per stage (plan 8.4)
             timings["brain_s"] = round(done[-1]["ms"] / 1000, 3)
             if later := [s for s in said if s["start"] >= done[-1]["t"]]:
                 timings["answer_after_result_s"] = round(later[0]["start"] - done[-1]["t"], 3)
@@ -245,7 +247,7 @@ def score_live_turn(
             if not filler_part:
                 problems.append(f"filler states numbers: {filler_text!r}")
         else:
-            problems.append("no waiting line while ask_shop worked")
+            problems.append("no waiting line while ask_brain worked")
 
     if turn.get("barge_in"):  # spoken over Sara (L3, plan 8.5): she must stop talking
         stops = [m["t"] for m in msgs if m["type"] == "interrupted"]

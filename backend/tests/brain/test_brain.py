@@ -108,9 +108,12 @@ async def test_parallel_specialists_are_merged_in_the_supervisor_order(ask):
             return submit("We have Running shoes AirRun.", ["Running shoes AirRun"])
         return submit("Delivery is free everywhere in Morocco.")
 
-    brain, _ = brain_with(respond)
+    brain, transport = brain_with(respond)
     out = await ask(brain, "do you have running shoes, and is delivery free")
     assert out.answer.say == "We have Running shoes AirRun. Delivery is free everywhere in Morocco."
+    specialists = [b for b in transport.bodies if {"search_faq", "search_products"} & set(tool_names(b))]
+    # two answers share the two-sentence limit (failure log 2026-12-08)
+    assert specialists and all("max_sentences ## ]]\\n1\\n" in json.dumps(b) for b in specialists)
     assert sorted(out.steps) == ["catalog", "faq", "supervisor"]
     assert out.answer.facts == ["Running shoes AirRun"]
 
@@ -176,6 +179,7 @@ async def test_cancellation_proposal_comes_from_the_shop_result_not_from_model_t
 @pytest.mark.parametrize("approved", [True, False])
 async def test_refund_reviewer_decides_if_the_refund_is_offered(apps, ask, approved):
     paid = order_of(apps, "C004", "payment_method = 'card' AND payment_status = 'paid'")
+    events = []
 
     def respond(body):
         names, outs = tool_names(body), tool_outputs(body)
@@ -190,12 +194,15 @@ async def test_refund_reviewer_decides_if_the_refund_is_offered(apps, ask, appro
                     "propose_refund", {"order_id": paid, "method": "card", "reason": "late", "amount_dh": 100}
                 )
             ]
+        events.append("specialist answers")
         return submit("I can refund 100 DH to your card after approval. Shall I submit it?", ["100 DH"])
 
     brain, _ = brain_with(respond)
-    out = await ask(brain, "refund 100 DH", customer="C004")
+    out = await ask(brain, "refund 100 DH", customer="C004", on_step=events.append)
 
     assert "refund_reviewer" in out.steps
+    # the reviewer starts when the proposal lands, not after the specialist's answer (failure log 2026-12-08)
+    assert events.index("refund_reviewer") < events.index("specialist answers")
     if approved:
         assert out.answer.next_action == "confirm_action" and out.proposal.type == "refund"
     else:
@@ -404,7 +411,7 @@ async def test_provider_failure_retries_the_request_on_the_fallback_brain(ask):
     out = await ask(FallbackBrain(primary, brain_with(up)[0]), "how long is delivery", on_step=steps.append)
     assert out.answer.say == "Delivery takes 2 to 4 business days."
     assert steps == ["supervisor", "faq", "fallback", "supervisor", "faq"]
-    with pytest.raises(dspy.LMError):  # no fallback configured: the error reaches ask_shop as before
+    with pytest.raises(dspy.LMError):  # no fallback configured: the error reaches ask_brain as before
         await ask(FallbackBrain(primary, None), "how long is delivery")
 
 

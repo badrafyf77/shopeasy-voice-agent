@@ -21,9 +21,9 @@ SCENARIO = LiveScenario.model_validate(
             {"customer": "ah", "gold_tools": ["confirm_identity"], "gold_confirmed": True},
             {
                 "customer": "bghit nlghi la commande SE-100123",
-                "gold_tools": ["ask_shop"],
+                "gold_tools": ["ask_brain"],
                 "gold_facts": [["SE-100123", "SE 100123"]],
-                "shop": [
+                "brain": [
                     {
                         "say": "Order SE-100123 can be cancelled. Shall I cancel it?",
                         "facts": ["SE-100123"],
@@ -50,7 +50,7 @@ def sara(skip_confirmation=False):
             return call("verify_customer", phone=text.split()[-1])
         if text.startswith("bghit"):
             return call(
-                "ask_shop", request_en="Cancel order SE-100123", customer_words=text, language="darija"
+                "ask_brain", request_en="Cancel order SE-100123", customer_words=text, language="darija"
             )
         if text.startswith("ah"):
             if "proposal" in pending:

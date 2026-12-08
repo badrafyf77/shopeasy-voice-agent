@@ -1,7 +1,8 @@
 # ShopEasy Voice Support Agent — implementation plan
 
 Design: `docs/ARCHITECTURE.md`. Book techniques: `docs/book/TECHNIQUES.md` (its Phase column matches the phases below).
-Status: ☐ todo · ◐ in progress · ☑ done · ⏸ deferred.
+Evaluation system v2 (Phases 11–20): `docs/evals-book/EVALS-DESIGN.md`, built from *Evals for AI Engineers*. Its principles are in `docs/evals-book/PRINCIPLES.md`, and the **Evals book** lines below use that file's row ids.
+Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 
 ## How we work
 
@@ -26,8 +27,20 @@ Status: ☐ todo · ◐ in progress · ☑ done · ⏸ deferred.
 | 6 ☑ | Guardrails + handoffs | injection, containment, 9 handoff cases, attack suites | ~$1 | ~30 min |
 | 7 ☑ | Frontend | Next.js `/call` + `/manager` | none | review UI |
 | 8 ☑ | Audio evals + latency | your recordings, L3 harness, release gate | Live/TTS free tier* (spent ~$0.40 OpenAI) | ~30 min |
-| 9 ⏸ | Optimization (deferred) | GEPA brain, `optimize_anything` for Sara | ~$3–15 total, per run approval | ~1 h review |
+| 9 ↪ | Optimization: moved to **Phase 19** | — | — | — |
 | 10 ☑ | v1 finish (`v1.0` tagged) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
+| 11 ☐ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
+| 12 ☐ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
+| 13 ☐ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
+| 14 ☐ | Rubrics + agreement | a rubric per mode, session success, Darija κ | none | ~4–6 h + one friend |
+| 15 ☐ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
+| 16 ☐ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
+| 17 ☐ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
+| 18 ☐ | Improve | spec, architecture and few-shot fixes, each one measured | ~$0.50–1 per change | ~1–2 h |
+| 19 ☐ | Optimization | GEPA brain, `optimize_anything` for Sara, on the v2 metrics | ~$3–15 total, per run approval | ~1 h review |
+| 20 ☐ | Cost | caching, smaller models, batch | ~$1 | review PR |
+
+Order after v1: **11 → 20, in number order**, following the evals book's three steps: **Analyze** (11–14) → **Measure** (15–17) → **Improve** (18–20); see "Evaluation system v2" below. The Q1–Q4 decisions are in `EVALS-DESIGN.md` §14; each is asked at the start of the phase that needs it. The time and cost figures are rough, and each paid run is re-estimated first (rule 4).
 
 \*Free only if your Gemini key is on the free tier. We check this together before the first Live run.
 
@@ -202,7 +215,7 @@ Result: merged (PR #8).
 
 **Exit:** full browser demo through compose. **Book:** ch10 (H5, H9).
 
-Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn (teal/saffron, dark toggle), standalone Docker image replacing `static-ui`. Page data goes through MCP with a system token (demo customers, inbox, tickets); eval scores are read from `evals/reports`. H5: the brain's `brain_step` events drive the agent-brain panel. H9: the manager's eval tab lists baseline runs; the baseline-vs-optimized comparison waits for Phase 9's programs. Checked: backend tests, Playwright smoke tests (mocked backend, fake mic), and the real REST stack run locally (approve → paid → customer inbox). Not checked: a real voice call from the new UI, and `docker compose up` (Docker was not running).
+Result: 7.1–7.7 done on `phase-7-frontend`. Next.js 16.5 + Tailwind 4 + shadcn (teal/saffron, dark toggle), standalone Docker image replacing `static-ui`. Page data goes through MCP with a system token (demo customers, inbox, tickets); eval scores are read from `evals/reports`. H5: the brain's `brain_step` events drive the agent-brain panel. H9: the manager's eval tab lists baseline runs; the baseline-vs-optimized comparison waits for Phase 19's programs. Checked: backend tests, Playwright smoke tests (mocked backend, fake mic), and the real REST stack run locally (approve → paid → customer inbox). Not checked: a real voice call from the new UI, and `docker compose up` (Docker was not running).
 
 ---
 
@@ -225,33 +238,15 @@ Result: merged (PR #9). 8.1–8.6 done on `phase-8-audio-evals` (`docs/evals/l3-
 
 Found in the first spoken demo call (2026-12-06), to cover here:
 - **Voice never reached Sara** (ADK sent audio as `media=`; fixed on this branch). L3 must stream real audio through the backend, since the text-only L2 runs missed it.
-- **Language drift on real voice:** the caller spoke Darija the whole call (Arabic script in the transcript), Sara answered in French until the caller complained, and even the greeting mixed French in ("had l'appel est enregistré"). L3 reports the reply-language rate per language; the fix itself is 9.6.
+- **Language drift on real voice:** the caller spoke Darija the whole call (Arabic script in the transcript), Sara answered in French until the caller complained, and even the greeting mixed French in ("had l'appel est enregistré"). L3 reports the reply-language rate per language; the fix itself is 19.7.
 - **Identity read-back question in French** ("Est-ce que je peux confirmer, yasmine?"): the caller answered "لا" and lost an attempt. Add an L3 scenario where the read-back must be in the caller's language and clearly a yes/no question.
 - **Order numbers:** customers rarely know them (your feedback while recording). Orders are now found by description and spoken as product and date (decision 0006); 11 more Darija clips to record.
 - **The caller's words appear only after they stop:** `gemini-4-live` sends one finished input transcript per turn, no partials. No second STT (your call): the call page shows a "…" bubble while the caller speaks, from the mic level (done).
 
 ---
 
-## Phase 9 — Optimization ⏸
-**Deferred (your call, 2026-12-06):** you will research how to build the evaluation and optimization datasets first, then run GEPA. Phase 10 went ahead without it, so v1 ships the unoptimized programs. Open items waiting for this phase (all in `docs/failures/README.md`): language drift on real voice (L3 Darija 0.79–1.00), `identity_skipped` (the gate's one hard fail), barge-in on a yes/no question, implicit identity yes, the brain's 3–5 sequential calls (latency), misheard order numbers.
-**Goal:** measurable gains on the locked test without breaking the gate.
-**Branch:** `phase-9-optimization`.
-
-| ID | Task | Done when |
-|---|---|---|
-| 9.1 | Assemble the optimization sets from Phases 4–8 (train/val; the locked test stays untouched) | sets frozen |
-| 9.2 | PAID (ask, cents): BootstrapFewShot quick pass on the supervisor | result logged |
-| 9.3 | PAID (ask, ~$1–5 per run): **GEPA on ShopBrain** with trace-aware per-predictor feedback, `use_merge=True`, word-limited proposer; `light` then `medium` | gains on val |
-| 9.4 | PAID (ask, optional): comparison runs (KNNFewShot, MIPROv2 light) | comparison table |
-| 9.5 | Refund reviewer model decision (`gpt-6-luna` vs `gpt-6.1-terra`) from the refund metrics | decision record |
-| 9.6 | Live free tier (ask): **`optimize_anything`** on Sara's instruction + Live tool descriptions (L2 evaluator); specialist tool docstrings (tool-choice metric) | gains on L2 |
-| 9.7 | Locked-test evaluation + release gate; save `programs/*.json`; rollback copies; **you review the winning prompts** | gate passes |
-| 9.8 | Results tables (baseline vs optimized vs locked test, cost, latency) in MLflow + docs | tables ready for the report |
-| 9.9 | PR "Phase 9" | merged |
-
-**Exit:** optimized v1 passing the gate. **Book:** ch6, ch11 (E2–E10, D8, D9, A3, B6).
-
-From the first spoken demo call (2026-12-06): 9.6 must target **Darija mirroring on real voice** (greeting included) as its main objective, using the Phase 8 L3 language numbers, and add the demo call's turns (Darija in, French out) as optimization examples, not test cases.
+## Phase 9 — moved to Phase 19 ↪
+Optimization was deferred from v1 (your call, 2026-12-06) and now runs after the new evaluation system, as **Phase 19** (2026-12-07). Older docs that say "Phase 9" mean Phase 19; their task ids map as 9.1 → 19.1, 9.2 → 19.3, 9.3 → 19.4, 9.4 → 19.5, 9.5 → 19.6, 9.6 → 19.7, 9.7 → 19.8, 9.8 → 19.9.
 
 ---
 
@@ -278,8 +273,256 @@ Then (your calls, 2026-12-06): the two French TTS clips were wrong (the voice re
 
 ---
 
+## Evaluation system v2 (Phases 11–20)
+
+Design: `docs/evals-book/EVALS-DESIGN.md` (agreed 2026-12-07). Order: **11 → 20**, one after another. The **Evals book** line of each phase lists the `docs/evals-book/PRINCIPLES.md` rows it delivers.
+Already done in v1, nothing to build: A13, C7, H11.
+Not planned (design appendix A):
+- D12: group metrics.
+- E23: memory across calls.
+- H7: fine-tuning, DPO, distillation.
+
+**The book's three steps: Analyze → Measure → Improve.** Every phase from 11 to 20 belongs to one of them; each phase's **Step** line says which.
+
+| Step | Question it answers | Phases | Design |
+|---|---|---|---|
+| **Analyze** | How does Sara fail? | **11** fix what is not a measurement problem first (§4 step 0) · **12** one trace per call, so calls can be read · **13** real calls, your notes, the failure list and how often each failure happens · **14** a written Pass/Fail rule for each failure | §3–§5 |
+| **Measure** | How often does it fail, as a number we can trust? | **15** one evaluator per failure, judges checked against your labels · **16** the same evaluators before every ship (the deploy gate) · **17** the same evaluators on every real call | §6–§10 |
+| **Improve** | Which change makes it fail less? | **18** cheap fixes, one at a time · **19** GEPA and `optimize_anything` · **20** cost, once quality meets the thresholds | §11 |
+
+- **Phase 11 is the only fix that comes before analysis.** The book allows it: those notes are a missing instruction or a bug, so there is nothing to measure. Fix those first, then measure what is left (ch5).
+- **Two rules set the order.** No change before analysis: Phase 18 cannot start without Phase 13's failure list. No change without a before-and-after number: Phase 16.9 sets the baseline that every change in Phases 18–20 is compared with.
+- **It is a loop, not a line** (the flywheel, ch9 Fig 9-2). The phases go around it once. After that, Phase 17's weekly loop repeats it on real calls: monitoring flags calls → you read them (**Analyze**) → a new failure gets a rubric, golden cases and an evaluator (**Measure**) → its fix passes the deploy gate and the dashboard shows the rate dropping (**Improve**) → back to reading.
+
+**Rule 7 in these phases.** "Failures become examples, never prompt rules" applies to *generalization* failures: the instruction was clear and the model still failed. A *specification* failure, where the instruction never said it, is fixed in the instruction or tool description (evals book ch5, ch12).
+
+---
+
+## Phase 11 — Demo-note fixes ☐
+**Step:** Analyze, step 0: fix what is not a measurement problem first.
+**Goal:** fix the notes from your first v1.0 demo before measuring anything. Most are not measurement problems: they are a missing instruction or an application bug (design §4 step 0).
+**Branch:** `phase-11-demo-notes`.
+
+| ID | Task | Done when |
+|---|---|---|
+| 11.1 | **Today's date (note #1).** The shop's clock is frozen at 2026-12-01. Decide in a decision record: use the real date and move the fake orders' dates relative to it, or keep a fixed demo date. Either way, tell Sara and the brain today's date | decision record; a test sees a late order as late |
+| 11.2 | **Initiative and ambiguity rules (note #1)** in Sara's instruction and the supervisor. When to offer help unasked: ETA passed → offer a ticket. When to ask, and when to infer | free test with a late order |
+| 11.3 | **Duplicated caller line (note #2).** Reproduce it from the event stream, fix it, and add a code test on transcript turn order (role alternation) | the test fails before the fix, passes after |
+| 11.4 | **Speech missing from the text (note #4).** Find whether Live's output transcript can drop words. If the bug is ours, fix it; if not, write down how we detect it (needs the audio, Phase 12) | finding in the failure log |
+| 11.5 | **Rename `ask_shop` → `ask_brain` and `ShopAnswer` → `BrainAnswer` (notes #5, #6)** in code, datasets, frontend and docs. Sara's waiting line says she is checking the request, not "asking the shop" | no `ask_shop` / "ask the shop" left; tests pass |
+| 11.6 | **Skim the 10 worst v1 traces** (gate reports and the 3 real calls) and ask: "did the prompt say what I wanted?" Specification fixes go in now; the rest waits for Phase 13 | list + fixes |
+| 11.7 | PAID (ask, ~$0.10): one run of the v1 gate as the safety net for these changes (it is retired in 16.8) | gate result |
+| 11.8 | PR "Phase 11" | merged |
+
+Note #3 (the Darija sounds unnatural) is not fixed here: it needs your examples and a rubric (14.3, 14.4).
+Result (2026-12-08): 11.1–11.6 done on `phase-11-demo-notes` (decision 0008, failure log rows of 2026-12-08,
+`docs/evals/phase11-spec-skim.md`). 11.7: three v1 gates, all FAILED (`gate-20261208-140905`, `-142911`,
+`-144922`), as 3 of the 4 gates of 6 Dec did at unchanged code. Fixed from them: the defective-return path was too
+slow (no `get_order`, the reviewer runs beside the specialist: `return-en-02` 0.53 → 1.00) and a supervisor
+sentence that may have misrouted a handoff (removed). What is left is not Phase 11: brain answers score the same
+as on 6 Dec (0.956 on 35 answered items vs 0.956 on 51), the L1 drop is OpenAI timeouts (4 vs 1, a slow
+afternoon: "Say OK" took 1–8 s); L3 rose (0.932 → 0.952 pooled); L2's two failing scenarios passed 4 runs at the
+same Sara prompt the same hour. The gate also runs faster (12 → 9.5 min). 11.8: the PR.
+**Exit:** notes 1, 2, 4, 5 and 6 closed or explained. **Evals book:** A3, A4, A6, A14, D1, E18, H1.
+
+---
+
+## Phase 12 — One trace per call, minimal review page ☐
+**Step:** Analyze: record each call so it can be read.
+**Goal:** every call, real or simulated, leaves one complete trace, and you can read it in `/manager` (design §3, §9). This comes before the friends' calls, so their calls are recorded in full.
+**Branch:** `phase-12-tracing`.
+**Your answers before it starts:**
+- Q1: do we record the audio of friends' calls?
+- Q3: how does the caller say "was it solved?"
+
+| ID | Task | Done when |
+|---|---|---|
+| 12.1 | **One trace per call** that joins the call log, the brain steps (MLflow), tool calls (args, result or error), retrieved FAQ/product ids with rank, the gate result, guardrail trips with the action taken, latency per step, tokens and $. From Phase 11: Live's raw input and output transcript messages, and each Sara turn's audio length next to its word count (notes #2 and #4) | a test call gives one trace with every part |
+| 12.2 | **Versions in every trace:** hash of Sara's instruction, hash of the brain program, exact model ids. Pin dated model ids where providers offer them; otherwise log the id the provider served | versions shown per trace |
+| 12.3 | **Runners.** The brain-text, Live-typed and Live-audio harnesses write the same trace format, with runner, caller type and language fields. They stop being "levels" | a synthetic trace and a real one look alike |
+| 12.4 | **Pipeline states** (`Hear` … `Act`) tagged on each step, so a failure can be blamed on the first state that broke and drawn in the heatmap | states in the trace |
+| 12.5 | **Audio** of real calls kept in `data/` (if Q1 = yes); the **caller's verdict** "was it solved?" asked the way Q3 decides | both present in a test call |
+| 12.6 | **Minimal review page** in `/manager`. It shows one call at a time: audio, transcript, collapsible brain steps and tools, versions, latency and $. Pass / Fail / Defer, with a note required on Fail; you can mark the turn that broke. Hotkeys N/P/F/D, a "N left" counter, and labels editable with history | you review 3 calls with it |
+| 12.7 | PR "Phase 12" | merged |
+
+**Exit:** a real call appears whole in the review page. **Evals book:** A5, B1, B16, E14, F5, F7, G1, G2, G5, G13.
+
+---
+
+## Phase 13 — Real calls and error analysis ☐
+**Step:** Analyze: read the calls and build the failure list.
+**Goal:** find out how ShopEasy really fails, from your own reading of real and synthetic calls (design §4). The output is the failure taxonomy, the most important artifact of the whole system (evals book ch3).
+**Branch:** `phase-13-error-analysis`. Code: the synthetic-call generator, the axial-coding helper and the prevalence table.
+**Who:** mostly you, plus 2–3 friends for calls. Claude never writes open codes.
+
+| ID | Task | Done when |
+|---|---|---|
+| 13.1 | **Call kit for friends:** how to call, which demo customers to use, and a few goals each (not scripts) | kit ready, you approve |
+| 13.2 | **Real calls:** you + 2–3 friends make 10–15 calls each, 40–60 in total | calls saved as traces |
+| 13.3 | **Synthetic calls:** dimensions: language/code-switching, intent, caller style, length (2–4 / 5–9 / 10+ turns), noise, difficulty; **you write ~20 tuples**; an LLM writes the caller lines, then strict filtering; **your one-line prediction per case, written before running**; the runner is chosen per case; the v1 scenarios also run, as extra raw material. | ~50 synthetic traces + predictions |
+| 13.4 | **Open coding, round 1 (you).** In the review page, for each call: acceptable yes/no, plus a note on the first failure. Continue until ≥ 20 failing calls. Note every friction with the page | notes on every call; friction list |
+| 13.5 | **Axial coding.** Claude groups your notes without inventing new types; you rename, merge and split them by root cause. Each mode gets a definition, a gulf, a pipeline state and examples. Eval bugs go to a separate list, and the failure log is restructured to match | `evals/taxonomy.md` |
+| 13.6 | **Count.** Mark 1/0 per mode on every call → prevalence by language, runner, length, intent and caller type. To measure a fix, label every instance of that mode | prevalence table |
+| 13.7 | **Round 2.** New calls, open coding, refine, recode. Stop when no new modes appear and recoding changes nothing | taxonomy stable |
+| 13.8 | **Specification failures fixed now,** with no evaluator. Each fixed failure becomes a golden-case candidate | fixes + candidates |
+| 13.9 | **Simulator check:** compare simulated calls with the friends' calls (turns, interruptions, how cooperative the caller is) | comparison written |
+| 13.10 | PR "Phase 13" | merged |
+
+PAID (ask, ~$1): brain calls during the real and synthetic calls, LLM-written caller lines, axial grouping.
+**Exit:** taxonomy, ~100 labeled calls and the prevalence table. **Evals book:** P2, P3, P4, A1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, E6.
+
+---
+
+## Phase 14 — What "good" means: rubrics and agreement ☐
+**Step:** Analyze: turn each failure into a Pass/Fail rule, ready to be measured.
+**Goal:** a written Pass/Fail definition for every failure mode and for the whole call, and labels you can trust (design §5).
+**Branch:** `phase-14-rubrics`. Code: the κ script and the disagreement sheet.
+**Your answer before it starts:** Q2, who is the second Darija annotator.
+
+| ID | Task | Done when |
+|---|---|---|
+| 14.1 | **Session-success rubric first:** did the call achieve the caller's goal? | rubric file |
+| 14.2 | **One rubric per failure mode** (`evals/rubrics/<mode>.md`): definition, Pass/Fail examples, decision rules, changelog. The failure tags appear in the review page | rubrics + tags |
+| 14.3 | **Your Darija examples (note #3):** how Moroccan customers and agents really talk. Used as rubric examples now, and later as train-only few-shot | examples file |
+| 14.4 | **Darija agreement:** (1) you and the friend label the same 20–50 items (borderline ones included) separately, without an LLM; (2) Claude computes κ per criterion, prepares the disagreement sheet and moderates; (3) you revise the rubric; (4) repeat until κ ≥ 0.6 (≥ 0.7 for labels that will feed GEPA). If it stays stuck, split the criterion | κ report |
+| 14.5 | **Ground truth = your labels.** Claude's 80 v1 labels are marked as drafts | labels marked |
+| 14.6 | **Anchor set:** 10–15 calls for a monthly relabel | anchor list |
+| 14.7 | PR "Phase 14" | merged |
+
+**Exit:** rubrics, κ ≥ 0.6 on the Darija criteria, and gold labels. **Evals book:** P1, C1, C2, C3, C4, C5, C6, C8, C9, C10, C11, D17, E1, E2.
+
+---
+
+## Phase 15 — Evaluators ☐
+**Step:** Measure: build one evaluator per failure.
+**Goal:** one evaluator per generalization failure mode, each validated, each written once and reused by CI, monitoring, guardrails and GEPA (design §6). The checks for multi-turn, retrieval and the heatmap are built **only if the taxonomy has those modes**.
+**Branch:** `phase-15-evaluators`.
+
+| ID | Task | Done when |
+|---|---|---|
+| 15.1 | **Map** each mode to a specification fix (already done) or an evaluator. A code check comes first, a judge only if needed. Both reference-based and reference-free where possible. v1 metrics are reused only where a mode needs them. One module per evaluator | mapping table |
+| 15.2 | **Session-success evaluator,** run on every call | validated |
+| 15.3 | **Stage evaluators:** tool calls in 4 stages; each agent: delegate, route, tool, answer, gate, relay; tool order, authorized tools only, must-call-a-tool cases; stricter on write tools. | evaluators + tests |
+| 15.4 | **Judge labels (you):** ~100–150 per judged mode. Splits: train 10–20%, dev 40–45%, test 40–45%, with 30–50 Pass and 30–50 Fail in each of dev and test. Extra Fails come from perturbed and synthetic calls | splits frozen |
+| 15.5 | PAID (ask): **judges.** one criterion each, with the rubric's definitions; few-shot from train only; JSON reasoning + answer; another model family where possible, version pinned; iterated by hand on dev until TPR and TNR > 90%, then run once on test; flip test: 3–5 runs on the same calls. | TPR/TNR on test for each judge |
+| 15.6 | **Reporting:** corrected rate (Rogan–Gladen) and 95% bootstrap range (`judgy`), per mode and per slice. Decisions use the low end | report format |
+| 15.7 | **Multi-turn** (if in the taxonomy): length buckets; try to reproduce the failure as a single question; N−1 prefixes sampled many times; name the cause: anchoring, truncation or drift; perturbation suite and brittleness score. | report |
+| 15.8 | **Retrieval** (if in the taxonomy): each query → its right ids; hit rate@k, Recall@k, MRR; hard look-alikes, filtered for realism; 20–30 real queries; faithfulness and relevance; one context-swap test. | report |
+| 15.9 | **Transition failure heatmap** over the pipeline states, plus a map of all transitions | heatmap |
+| 15.10 | **Security suites** re-checked with the new trace and evaluators | every attack scored |
+| 15.11 | PR "Phase 15" | merged |
+
+PAID (ask, ~$2–5 in total, rough): judge iterations on dev, test runs and flip tests; batch pricing where possible.
+**Exit:** every generalization mode has a validated evaluator. **Evals book:** A7, A8, A9, A11, D2, D3, D4, D5, D6, D7, D8, D10, D13, D14, D16, E3, E4, E5, E7, E8, E9, E10, E11, E12, E13, E15, E16, E17, E19, E20, E21, E22.
+
+---
+
+## Phase 16 — CI: golden set and deploy gate ☐
+**Step:** Measure: before every ship (known failures).
+**Goal:** the book's deploy gate (Fig 9-1) replaces the v1 release gate. A change ships only when every golden case passes **and** the low end of every judged mode's range clears its threshold (design §7).
+**Branch:** `phase-16-deploy-gate`.
+**Your answer before it starts:** Q4, a threshold for each failure mode, chosen from the prevalence table.
+
+| ID | Task | Done when |
+|---|---|---|
+| 16.1 | **Golden set** of 20–50 cases: core features, every fixed failure (Phases 11 and 13), edge cases, attacks. Each case is one behavior with its own check and runner. Claude drafts; you approve | `evals/golden/` |
+| 16.2 | Each case runs k times (e.g., 3); safety cases must pass every run | in the runner |
+| 16.3 | **Judged modes** on a fixed eval set: corrected rate with its range; the low end must be ≥ your threshold | in the gate |
+| 16.4 | **Priority order** written for conflicting metrics. Proposed: safety > correctness > language > latency > length | in the design |
+| 16.5 | **Leakage check on every commit** (free, in GitHub CI): no golden input inside Sara's instruction, the brain's demos or a judge's few-shot | CI job |
+| 16.6 | **Model routine** in the runbook: pinned ids and a maximum model age; upgrade = run CI → remove old workarounds → re-run error analysis on a sample; a "nothing changed on our side?" check. | runbook section |
+| 16.7 | **Batch API** for offline judge scoring | used by the gate |
+| 16.8 | **Retire** the v1 gate and the per-level reports (the runners stay). The report says that passing CI ≠ quality. Add a rule for retiring stale golden cases | v1 gate removed |
+| 16.9 | PAID (ask, ~$0.50–1): the first deploy-gate run becomes the new baseline | baseline report |
+| 16.10 | PR "Phase 16" | merged |
+
+**Exit:** the deploy gate passes on today's ShopEasy. **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16, F17, F20, H9.
+
+---
+
+## Phase 17 — Monitoring real calls ☐
+**Step:** Measure: on every real call (unknown failures). Its weekly loop sends you back to Analyze.
+**Goal:** every real call is scored after it ends, `/manager` shows each rate with its range, and a review queue brings you the calls worth reading (design §8, §9, §10, §12).
+**Branch:** `phase-17-monitoring`.
+
+| ID | Task | Done when |
+|---|---|---|
+| 17.1 | **After-call scoring:** code evaluators and session success on every real call. With our low volume, the judges also score every call, asynchronously, with batch pricing where possible | scores in each trace |
+| 17.2 | **Dashboard** in `/manager`: 5–7 online evaluators, each with its corrected rate and range over the last N calls; thresholds and **alerts**; product metrics alongside: resolved, handoff, length, time to first answer, "was it solved?", call-backs. | dashboard |
+| 17.3 | **Guardrails** (output gate, PII, monitor): each one's false-positive rate, measured on passing calls, stays < 1%; each one's trip action written down: reject, retry or fall back; both layers: between steps and on the final output. | false-positive table |
+| 17.4 | **Review queue:** all real calls while they are few; later: 50% failure-driven, 30% uncertain (a code check is in the pool), 20% random; a scheduled job fills it and notifies you; safety trips alert at once. | queue running |
+| 17.5 | **Review page, round 2,** from your friction list: filters, "add to golden set", "add to judge split", "log eval bug", and a view of where you and the judges disagree | page updated |
+| 17.6 | **Judge drift:** revalidate every few weeks on fresh labels; fully revalidate when a judge's model changes; new cases go into all three splits | schedule in the runbook |
+| 17.7 | **Weekly analysis script:** distributions, cross-tabs against session success, IQR outliers; clusters of Sara's replies; many charts at once; a pattern counts only if it holds in 70–80% of 20 calls; check confounders; Claude finds and plots, and never decides why. | first weekly report |
+| 17.8 | **The weekly loop** in the runbook (replaces runbook §2): review → new mode? → rubric + 5–10 golden cases + evaluator → fix → deploy gate → watch | runbook |
+| 17.9 | PR "Phase 17" | merged |
+
+**Exit:** a week of real calls scored, reviewed and shown on the dashboard. **Evals book:** P6, P7, A2, D11, D15, F8, F9, F10, F11, F12, F14, F15, F18, F19, G3, G4, G7, G8, G9, G10, G11, G12, G14, G15, G16, H12.
+
+---
+
+## Phase 18 — Improve before optimizing ☐
+**Step:** Improve: cheap fixes first, each one measured.
+**Goal:** fix the most frequent failure modes with the cheap methods first, measuring each change (design §11, steps 1–4).
+**Branch:** `phase-18-improve`.
+
+| ID | Task | Done when |
+|---|---|---|
+| 18.1 | Pick modes by prevalence and stakes. For each: a hypothesis, **one change at a time**, the golden set and measured modes before and after, then the deploy gate | change log with before/after |
+| 18.2 | **Specification and tool-description fixes** still left from the taxonomy | done |
+| 18.3 | **Architecture:** cleaner state passed to the model, splitting steps, retrieval tuning (k, record text). The refund reviewer stays: it is the book's verification call | each change measured |
+| 18.4 | **Few-shot** from the train split only. **Pairwise:** 2–3 hand-written variants compared side by side, e.g., two Darija styles, judged by you | winner chosen |
+| 18.5 | **Reasoning setup:** Predict vs ChainOfThought for the refund reviewer and the judges, and the effort levels | decision record |
+| 18.6 | PR "Phase 18" | merged |
+
+PAID (ask, ~$0.50–1 per measured change).
+**Exit:** the top modes are improved, or shown to need GEPA. **Evals book:** A12, H2, H3, H4, H5, H13, H15.
+
+---
+
+## Phase 19 — Optimization ☐
+**Step:** Improve: automated optimization, last for quality.
+**Deferred from v1, where it was Phase 9 (your call, 2026-12-06); moved here after the new eval system (2026-12-07).** GEPA needs 50+ of your labels and validated evaluators to use as its metric (evals book Table 12-1). Before Phase 15 we have neither. The v1 open items are read again in Phase 13 like any other call: language drift on real voice, `identity_skipped`, barge-in on a yes/no question, implicit identity yes, the brain's 3–5 sequential calls, misheard order numbers. They become failure modes only if your notes find them.
+**Goal:** measurable gains on the measured failure modes without breaking the deploy gate.
+**Branch:** `phase-19-optimization`.
+
+| ID | Task | Done when |
+|---|---|---|
+| 19.1 | Build the optimization train/val sets from your labels (50+). They stay separate from the golden set and the judge splits, and the leakage check (16.5) passes | sets frozen |
+| 19.2 | Metric = the Phase 15 evaluators (corrected rates), with your review notes as GEPA's feedback text | metric tested for free |
+| 19.3 | PAID (ask, cents): BootstrapFewShot quick pass on the supervisor | result logged |
+| 19.4 | PAID (ask, ~$1–5 per run): **GEPA on ShopBrain** with trace-aware per-predictor feedback, `use_merge=True`, word-limited proposer; `light` then `medium` | gains on val |
+| 19.5 | PAID (ask, optional): comparison runs (KNNFewShot, MIPROv2 light) | comparison table |
+| 19.6 | Refund reviewer model decision (`gpt-6-luna` vs `gpt-6.1-terra`) from the refund failure modes | decision record |
+| 19.7 | Live free tier (ask): **`optimize_anything`** on Sara's instruction + Live tool descriptions. Main objective: Darija mirroring and naturalness, per the Phase 14 rubric. Your Darija examples (14.3) and the demo call's turns go in train, never in test | gains on val |
+| 19.8 | Deploy gate; save `programs/*.json`; rollback copies; **you review the winning prompts** | gate passes |
+| 19.9 | Results tables (before vs after per failure mode, with ranges; cost; latency) in MLflow + docs | tables ready for the report |
+| 19.10 | PR "Phase 19" | merged |
+
+**Exit:** optimized ShopEasy passing the deploy gate. **Book (DSPy):** ch6, ch11 (E2–E10, D8, D9, A3, B6). **Evals book:** G6, H6.
+
+---
+
+## Phase 20 — Cost ☐
+**Step:** Improve: cost, only after quality meets the thresholds.
+**Goal:** spend less without losing quality, and only once the failure modes meet their thresholds (design §11 step 6).
+**Branch:** `phase-20-cost`.
+
+| ID | Task | Done when |
+|---|---|---|
+| 20.1 | **Cache-friendly prompts:** static instructions first, variable data (`CallState`) last; check cache hits | hit rate measured |
+| 20.2 | **Smallest model per step** (e.g., supervisor routing). Each swap goes through the deploy gate | decision records |
+| 20.3 | **Batch pricing** for all offline evaluation | in use |
+| 20.4 | A cascade for the judges, only if their volume grows (not needed now) | — |
+| 20.5 | PR "Phase 20" | merged |
+
+PAID (ask, ~$1).
+**Exit:** lower cost per call with the deploy gate still passing. **Evals book:** H8, H10, H14.
+
+---
+
 ## After v1 (backlog)
-After-call grader (rubric panel) · manager analytics agent (CodeAct sandbox) · Claude Desktop demo on the MCP server · diagrams in course colors · A2A edge endpoint · address-change and account abilities · Mem0 memory · cloud deployment · telephony/WhatsApp · Tamazight/Spanish · RLM/Flex experiments · CLAUDE.md regression sweep.
+Manager analytics agent (CodeAct sandbox) · Claude Desktop demo on the MCP server · diagrams in course colors · A2A edge endpoint · address-change and account abilities · Mem0 memory · cloud deployment · telephony/WhatsApp · Tamazight/Spanish · RLM/Flex experiments · CLAUDE.md regression sweep.
 
 ## Small assumptions made along the way (confirmed 2026-12-04)
 1. MSA → MSA reply; Tamazight/Spanish → polite offer to switch.

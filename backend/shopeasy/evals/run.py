@@ -1,6 +1,6 @@
 """Run the brain scenarios (L1) and report per language and intent (plan 4.9, book E1/D13).
 
-Each scenario is one call through Live's code path (`CallTools.ask_shop`) on a scratch copy of the shop,
+Each scenario is one call through Live's code path (`CallTools.ask_brain`) on a scratch copy of the shop,
 verified as its demo customer. Every turn gets the code metrics, FAQ turns a semantic similarity, and
 with --judges the LLM judges (only meaningful once validated, plan 4.7).
 
@@ -47,7 +47,7 @@ async def run_scenario(
         for n, turn in enumerate(scenario.turns):
             started = time.perf_counter()
             updates = [
-                u async for u in tools.ask_shop(turn.request_en, turn.customer_words, scenario.language)
+                u async for u in tools.ask_brain(turn.request_en, turn.customer_words, scenario.language)
             ]
             latency = time.perf_counter() - started
             live, pred, flags = updates[-1], tools.last_brain, tools.last_flags

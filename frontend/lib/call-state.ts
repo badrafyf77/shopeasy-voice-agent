@@ -4,7 +4,7 @@
 export type ServerMessage =
   | { type: "text"; text: string; partial?: boolean; role?: string }
   | { type: "audio"; data: string; mime_type?: string }
-  | { type: "input_transcript" | "output_transcript"; text: string; partial?: boolean }
+  | { type: "input_transcript" | "output_transcript"; text: string; partial?: boolean; repeated?: boolean }
   | { type: "function_call"; function_call: { name?: string } }
   | { type: "function_response"; function_response: { name?: string } }
   | { type: "turn_complete" }
@@ -30,11 +30,11 @@ export const initialCall: CallState = { lines: [], events: [], step: null, think
 
 let nextId = 1;
 
-/** Live sends partial chunks, then the finished text; chunks may be deltas or the text so far. */
+/** Live sends partial chunks, then the finished text; chunks may be deltas or the text so far. A delta that
+ * repeats the line's end ("la" after "la") is a new word, never dropped (demo note #4). */
 export function mergeText(current: string, next: string, partial: boolean): string {
   if (!next) return current;
   if (!partial || !current || next.startsWith(current)) return next;
-  if (current.endsWith(next)) return current;
   return current + next;
 }
 
@@ -64,8 +64,11 @@ export function addLine(state: CallState, role: Line["role"], text: string): Cal
 
 export function reduce(state: CallState, msg: ServerMessage): CallState {
   switch (msg.type) {
-    case "input_transcript":
-      return { ...state, lines: upsert(state.lines, "caller", msg.text, !!msg.partial) };
+    case "input_transcript": {
+      // Live sent the caller's previous words again (backend live/call.py): Sara heard the new ones
+      const text = msg.repeated ? REPEATED_TEXT : msg.text;
+      return { ...state, lines: upsert(state.lines, "caller", text, !!msg.partial) };
+    }
     case "output_transcript":
       return { ...state, thinking: false, lines: upsert(state.lines, "sara", msg.text, !!msg.partial) };
     case "text":
@@ -92,6 +95,8 @@ export function reduce(state: CallState, msg: ServerMessage): CallState {
       return state;
   }
 }
+
+export const REPEATED_TEXT = "(Not transcribed: the transcript repeated your previous words.)";
 
 export const FLAG_KINDS = new Set(["gate_flag", "transcript_flag", "injection"]);
 

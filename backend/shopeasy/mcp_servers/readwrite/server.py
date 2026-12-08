@@ -47,9 +47,17 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
         order_item_id: Annotated[str, Field(description="Item to return, from get_order, e.g. SE-100042-1.")],
         reason: ReturnReason,
         unused_with_packaging: Annotated[
-            bool, Field(description="Customer says the item is unused, in its box.")
+            bool,
+            Field(
+                description="Customer says the item is unused, in its box. Not checked for a defective item: pass false."
+            ),
         ],
-        opened: Annotated[bool, Field(description="Customer says a beauty or hygiene product was opened.")],
+        opened: Annotated[
+            bool,
+            Field(
+                description="Customer says a beauty or hygiene product was opened. Not checked if defective."
+            ),
+        ],
         refund_method: Annotated[
             RefundMethod | None,
             Field(description="Card orders: card. Cash on delivery: store_credit or bank_transfer (ask)."),

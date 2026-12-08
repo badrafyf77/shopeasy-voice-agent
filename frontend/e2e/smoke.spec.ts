@@ -31,12 +31,12 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
       const msg = JSON.parse(String(raw));
       fromBrowser.push(msg);
       if (msg.type !== "text") return;
-      ws.send(JSON.stringify({ type: "function_call", function_call: { name: "ask_shop" } }));
+      ws.send(JSON.stringify({ type: "function_call", function_call: { name: "ask_brain" } }));
       ws.send(JSON.stringify({ type: "call_event", kind: "brain_step", data: { step: "supervisor" } }));
       ws.send(JSON.stringify({ type: "call_event", kind: "brain_step", data: { step: "orders" } }));
-      ws.send(JSON.stringify({ type: "call_event", kind: "tool_call", data: { tool: "ask_shop", ms: 812, status: "answered" } }));
+      ws.send(JSON.stringify({ type: "call_event", kind: "tool_call", data: { tool: "ask_brain", ms: 812, status: "answered" } }));
       ws.send(JSON.stringify({ type: "call_event", kind: "gate_flag", data: { kind: "pii", hard: true } }));
-      ws.send(JSON.stringify({ type: "function_response", function_response: { name: "ask_shop" } }));
+      ws.send(JSON.stringify({ type: "function_response", function_response: { name: "ask_brain" } }));
       ws.send(JSON.stringify({ type: "output_transcript", text: "Commande dyalek tsiftat.", partial: false }));
       ws.send(JSON.stringify({ type: "turn_complete" }));
     });

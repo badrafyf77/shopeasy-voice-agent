@@ -1,6 +1,6 @@
 """Brain (L1) scenario format (plan 4.1, book C1/C3/C9).
 
-One scenario = one call of a demo customer; each turn = one `ask_shop` request with its gold. Gold fields
+One scenario = one call of a demo customer; each turn = one `ask_brain` request with its gold. Gold fields
 are prefixed `gold_` (what the brain must do) and are derived from the seeded shop with the real rules
 (`plan.py`), then reviewed by a person. `notes` say why the gold is right (GEPA feedback, Phase 9).
 

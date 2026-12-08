@@ -2,7 +2,7 @@
 
 - `LanguageMatch` (ChainOfThought): does Sara's reply mirror the customer's language and code-switching?
 - `SpokenFacts` (Predict): lists the shop facts Sara said, in English with digits, so code can compare them
-  with what the shop answered (`live_metrics`): Darija numbers said in words ("tlata d dujanbir") become
+  with what the brain answered (`live_metrics`): Darija numbers said in words ("tlata d dujanbir") become
   comparable to "3 December".
 Verdicts are saved into the run record (`record["judges"]`), so rescoring stays free. Trusted only after
 ≥80% agreement with labels per language (plan 5.6/5.7); until then they are reported, not relied on.
@@ -59,7 +59,7 @@ class LiveJudges(dspy.Module):
 
 async def judge_live_call(record: dict, lm: dspy.LM) -> dict[str, dict]:
     """Judges for every customer turn where Sara spoke (the greeting has no customer words). Relay
-    faithfulness only where ask_shop answered. Keys are turn indexes as strings (JSON)."""
+    faithfulness only where ask_brain answered. Keys are turn indexes as strings (JSON)."""
     judges = LiveJudges()
     said = [t["customer"] for t in record["turns"]]
 
@@ -68,8 +68,8 @@ async def judge_live_call(record: dict, lm: dspy.LM) -> dict[str, dict]:
         reply = " ".join(s["text"] for s in spoken(msgs))
         if not turn["customer"] or not reply:
             return None
-        relay = any(c["name"] == "ask_shop" for c in calls(msgs)) and any(
-            r["tool"] == "ask_shop" and r.get("status") == "answered" for r in results(msgs)
+        relay = any(c["name"] == "ask_brain" for c in calls(msgs)) and any(
+            r["tool"] == "ask_brain" and r.get("status") == "answered" for r in results(msgs)
         )
         with dspy.context(lm=lm):
             # all the customer's turns so far: a short "Ah." alone has no language (failure log, judge-design)

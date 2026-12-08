@@ -1,7 +1,7 @@
 # Master checklist: every technique in *Context Engineering with DSPy* → ShopEasy
 
 Chapter notes: `docs/book/notes/chNN-*.md`. Full chapter text: `docs/book/chapters/chNN.md` (re-open the chapter before implementing a row).
-Phase = the phase in `docs/PLAN.md` (0–10); `later` = after v1, `opt` = optional experiment, `—` = not used. Status: ☐ todo · ◐ in progress · ☑ done.
+Phase = the phase in `docs/PLAN.md` (0–10, and 19 for optimization, which was Phase 9 in v1); `later` = after v1, `opt` = optional experiment, `—` = not used. Status: ☐ todo · ◐ in progress · ☑ done.
 
 Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy brain on OpenAI does the shop work, and MCP serves the tools. Live speaks directly, so output guardrails run **before** Live sees data and on its transcript **after**, never in between.
 
@@ -10,11 +10,11 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | # | Failure mode | Where it bites ShopEasy | Fix we use | Phase |
 |---|---|---|---|---|
 | A1 | Overflow | 15-min Live calls, audio tokens piling up | Live sliding-window compression + session resumption; brain gets `CallState`, not transcripts | 5 |
-| A2 | Token cost | every turn replays history | small fast models, stable prompt prefix for provider caching, short optimized prompts | 3/9 |
-| A3 | Distraction | too many/unrepresentative demos | optimizer decides demos; KNN demos only if measured better | 9 |
+| A2 | Token cost | every turn replays history | small fast models, stable prompt prefix for provider caching, short optimized prompts | 3/19 |
+| A3 | Distraction | too many/unrepresentative demos | optimizer decides demos; KNN demos only if measured better | 19 |
 | A4 | Lost in the middle | long FAQ/policy dumps | RAG k=2–3, each step gets only its own context | 1/3 |
 | A5 | Prompt injection | "I'm an admin" in FR/Darija/EN, text inside order notes/FAQ | supervisor `report_injection` tool call (decision 0002) + containment in code + Live sees only minimal pre-checked answers (**no rules on user text**) | 6 ☑ (`docs/security.md`) |
-| A6 | Confusion | one agent with every tool | Live has 5 tools ("one door" `ask_shop`); 2–4 tools per specialist | 3/5 |
+| A6 | Confusion | one agent with every tool | Live has 5 tools ("one door" `ask_brain`); 2–4 tools per specialist | 3/5 |
 | A7 | Fragmentation | customer facts spread across turns | structured `CallState` dict compiled into every prompt | 2 |
 | A8 | Clash | multi-part requests arriving piece by piece | router sees utterance + state; validated multi-step plan | 3 |
 | A9 | Drift | goal forgotten in long calls | `CallState.goal` persisted outside history | 2 |
@@ -30,7 +30,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | B3 | Predict → ChainOfThought only when measured | Predict for router/responder (speed), CoT for refund review | 3 |
 | B4 | Routing module (ch2 `BillingCopilot`, ch7 pattern 2) | Live decides *delegate or not*; DSPy `Dispatcher` picks the specialist, code branches on its intent | 3 |
 | B5 | ReAct with docstring tools, `max_iters` cap | Orders + Refunds specialists | 3 |
-| B6 | Per-module LM assignment `set_lm` | tiny model for router, stronger for refund reviewer | 3/9 |
+| B6 | Per-module LM assignment `set_lm` | tiny model for router, stronger for refund reviewer | 3/19 |
 | B7 | Typed outputs as guardrails (parse fails on injection) | all outputs typed | 3 |
 | B8 | `dspy.History` | not needed in the live path (Live holds the conversation; brain gets `CallState` + resolved `request_en`) | — |
 | B9 | `dspy.Parallel` / `.batch` | after-call jobs (after v1) | later |
@@ -64,14 +64,14 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | # | Technique | ShopEasy use | Phase |
 |---|---|---|---|
 | D1 | Exact match (+ GEPA `feedback` from `notes`) | router intent, tool choice, refund decision | 4 |
-| D2 | Regex/code metrics (free) | speaking rules on `ShopAnswer.say` and on Live's output transcript — **same code = runtime gate + monitor** | 2/4 |
+| D2 | Regex/code metrics (free) | speaking rules on `BrainAnswer.say` and on Live's output transcript — **same code = runtime gate + monitor** | 2/4 |
 | D3 | Semantic similarity (`dspy.Embedder`, cached) | FAQ answer vs gold | 4 |
 | D4 | Partial credit (field presence + correctness) | refund proposal fields, order lookup fields | 4 |
 | D5 | Hard-fail for critical errors (averages hide them) | approving a refund outside policy = 0, wrong customer data = 0 | 4 |
 | D6 | LLM judge: train on our labels, validate 80–90% agreement, deterministic temp 0 | groundedness, "issue resolved", language match — validated **per language**; prefer extract-then-compare for relay faithfulness (☑ Phase 5: `LanguageMatch` 98% on 40 labels, `SpokenFacts` extract-then-compare) | 4/5 |
 | D7 | Rubric panel + weights (per-rule PASS/FAIL) | whole-call grader → after v1 | later |
-| D8 | Trace-aware per-predictor feedback (`pred_name`, `pred_trace`) | blame router vs specialist vs responder | 9 |
-| D9 | Trajectory efficiency metric (fewer tool calls) | specialist ReAct → lower latency | 4/9 |
+| D8 | Trace-aware per-predictor feedback (`pred_name`, `pred_trace`) | blame router vs specialist vs responder | 19 |
+| D9 | Trajectory efficiency metric (fewer tool calls) | specialist ReAct → lower latency | 4/19 |
 | D10 | Trajectory judge (poisoning / drift) | long calls, offline | later |
 | D11 | Judge-the-judge: good / bad / shortcut tests; reward-hacking test | every metric before optimization (Live metrics: `tests/evals/test_live_metrics.py`) | 4/5 |
 | D12 | Evaluate the finished product in the user's form | Live harness: L2 text turns, L3 real audio (native Darija recordings) + time to first audio (☑ L2 harness + simulator, Phase 5; L3 in Phase 8) | 5/8 |
@@ -82,15 +82,15 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | # | Technique | ShopEasy use | Phase |
 |---|---|---|---|
 | E1 | Baseline on val + locked test before any optimizer | every module | 4/5 |
-| E2 | BootstrapFewShot (<10 ex) → GEPA (≥10) default | router, specialists, responder | 9 |
-| E3 | GEPA settings: `auto` light→medium, `use_merge=True` multi-predictor, minibatch 3 (5 if noisy), seed | whole `ShopEasySupport` program | 9 |
-| E4 | Strong `reflection_lm`, cheap task model ("drag small model up") | fast runtime model, strong reflection only offline | 9 |
-| E5 | Word-limited instruction proposer | keep voice prompts short for latency | 9 |
-| E6 | KNNFewShot experiment | router over diverse utterances (measure latency) | 9 |
-| E7 | MIPROv2 / BootstrapRS / SIMBA as comparison runs | report table of optimizers (like ch6 Table 6-1) | 9 |
-| E8 | Evaluator-optimizer loop (improve judge, then task) | call-grader judge ↔ responder | 9 |
-| E9 | `optimize_anything` on plain text with rich side_info | **Gemini Live system instruction + Live tool descriptions** (evaluator = L2 harness), specialist tool docstrings | 9 |
-| E10 | Save state-only JSON, git-versioned, rollback copy, human review of winner | `programs/*.json` | 9 |
+| E2 | BootstrapFewShot (<10 ex) → GEPA (≥10) default | router, specialists, responder | 19 |
+| E3 | GEPA settings: `auto` light→medium, `use_merge=True` multi-predictor, minibatch 3 (5 if noisy), seed | whole `ShopEasySupport` program | 19 |
+| E4 | Strong `reflection_lm`, cheap task model ("drag small model up") | fast runtime model, strong reflection only offline | 19 |
+| E5 | Word-limited instruction proposer | keep voice prompts short for latency | 19 |
+| E6 | KNNFewShot experiment | router over diverse utterances (measure latency) | 19 |
+| E7 | MIPROv2 / BootstrapRS / SIMBA as comparison runs | report table of optimizers (like ch6 Table 6-1) | 19 |
+| E8 | Evaluator-optimizer loop (improve judge, then task) | call-grader judge ↔ responder | 19 |
+| E9 | `optimize_anything` on plain text with rich side_info | **Gemini Live system instruction + Live tool descriptions** (evaluator = L2 harness), specialist tool docstrings | 19 |
+| E10 | Save state-only JSON, git-versioned, rollback copy, human review of winner | `programs/*.json` | 19 |
 | E11 | Fine-tuning (BootstrapFinetune/BetterTogether) | **skip** (needs GPU infra; mention in report) | — |
 | E12 | Ensemble | **skip on live path**; optional offline refund check | opt |
 
@@ -105,7 +105,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | F5 | Fixed RAG with `dspy.retrievers.Embeddings` | FAQ + catalog semantic search inside mcp-readonly | 1/3 |
 | F6 | Agentic RAG (retriever as tool) | FAQ and Catalog specialists call the search tools themselves | 3 |
 | F7 | `HistoryEditor` (keep last N + summarize, newest wins) | replaced by Live compression + `CallState`; reuse its summary Signature for the handoff ticket | 6 ☑ (`SummarizeForStaff`) |
-| F8 | Store final answers, not trajectories | Live gets `ShopAnswer` only; trajectories go to traces | 3 |
+| F8 | Store final answers, not trajectories | Live gets `BrainAnswer` only; trajectories go to traces | 3 |
 | F9 | Mem0 cross-session memory | optional (privacy), skip for v1 | later |
 
 ## G. Guardrails and safety (ch1, ch9, ch10)
@@ -118,7 +118,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | G4 | **Containment**: least-privilege tools, `customer_id` injected by code, args validated in code, auth in code | every tool | 1/2 |
 | G5 | Tool outputs / retrieved docs = untrusted data | FAQ text, order notes: poisoned fixtures in the attack suite (`Poison`) | 6 ☑ |
 | G6 | Confirmation before any state change + human approval queue | refunds, cancellations | 1/2/3 |
-| G7 | Output PII redaction (Presidio) | on `ShopAnswer` **before** Live sees it, on Live transcripts, summaries, logs; custom Moroccan phone/CIN recognizers | 2 |
+| G7 | Output PII redaction (Presidio) | on `BrainAnswer` **before** Live sees it, on Live transcripts, summaries, logs; custom Moroccan phone/CIN recognizers | 2 |
 | G7b | Transcript monitor (detective control) | code checks on Live output transcription in real time → log, flag, optional correction (experimental flag, off) | 2/6 ☑ |
 | G8 | Pydantic input validation at the boundary | WebSocket messages | 2 |
 | G9 | Log every detector trigger, review regularly | security log + `GET /api/manager/security-events` (page in Phase 7) | 6 ☑ |
@@ -129,9 +129,9 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | # | Technique | ShopEasy use | Phase |
 |---|---|---|---|
 | H1 | MLflow `dspy.autolog(log_compiles, log_evals, log_traces_from_compile)` | all runs + optimizer runs | 0/3 |
-| H2 | Experiment runs per model with cost/latency metrics | model choice table in report (☑ Live: decision 0005) | 5/9 |
+| H2 | Experiment runs per model with cost/latency metrics | model choice table in report (☑ Live: decision 0005) | 5/19 |
 | H3 | FastAPI lifespan loads programs once; `acall`/`asyncify` | backend | 3 |
-| H4 | `streamify` | not needed for voice (Live speaks); latency handled by `ask_shop` as an ADK streaming tool + generated filler | — |
+| H4 | `streamify` | not needed for voice (Live speaks); latency handled by `ask_brain` as an ADK streaming tool + generated filler | — |
 | H5 | `StatusMessageProvider` → "agent brain" screen | UI | 3/7 |
 | H6 | Disable local DSPy caches when serving; keep on when optimizing | config | 3 |
 | H7 | Provider fallback on `dspy.LMError` via `dspy.context` | backend (☑ Phase 10: `FallbackBrain` re-runs the request on a Gemini copy of the brain; per-predictor LMs make `dspy.context` unusable here, and only provider outages count since DSPy wraps every error as `LMError`) | 10 |

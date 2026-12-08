@@ -10,13 +10,13 @@ from shopeasy.observability.events import EventBus, Observer
 def test_only_calls_with_a_signal_are_listed_with_their_transcript_and_a_scenario_stub(tmp_path):
     obs = Observer(EventBus(), tmp_path)
     obs.emit("calm", "transcript", {"role": "customer", "text": "Salam"})
-    obs.emit("calm", "tool_call", {"tool": "ask_shop", "status": "answered"})
+    obs.emit("calm", "tool_call", {"tool": "ask_brain", "status": "answered"})
     obs.emit("rough", "transcript", {"role": "customer", "text": "Ra9mi 0600140135"})
     obs.emit("rough", "transcript", {"role": "sara", "text": "Wach nti Salma?"})
     obs.emit("rough", "tool_call", {"tool": "confirm_identity", "status": "wait_for_answer"})
     obs.emit("rough", "transcript_flag", {"kind": "template_leak", "hard": False})
     obs.emit("rough", "brain_step", {"step": "fallback"})
-    obs.emit("rough", "tool_call", {"tool": "ask_shop", "status": "answered", "offer_human": True})
+    obs.emit("rough", "tool_call", {"tool": "ask_brain", "status": "answered", "offer_human": True})
 
     calls = load_calls(tmp_path, days=7)
     assert [c for c, _ in calls] == ["calm", "rough"]
@@ -25,7 +25,7 @@ def test_only_calls_with_a_signal_are_listed_with_their_transcript_and_a_scenari
         "confirm_identity: wait_for_answer",
         "transcript: template_leak",
         "provider fallback",
-        "ask_shop: answered (offer a person)",
+        "ask_brain: answered (offer a person)",
     ]
     text = sheet(calls, 7, "2026-12-06")
     assert (

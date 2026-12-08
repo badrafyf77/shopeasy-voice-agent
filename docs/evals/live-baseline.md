@@ -33,7 +33,7 @@ Timings on val + test (seconds from the customer's turn; typed text, so no speec
 | | p50 | p95 |
 |---|---|---|
 | Sara's first audio | 0.96 | 1.31 |
-| `ask_shop` called | 0.44 | 3.55 |
+| `ask_brain` called | 0.44 | 3.55 |
 | filler starts after the call | 0.55 | 0.70 |
 | answer starts (fixture brain, instant) | 4.91 | 18.48 |
 

@@ -13,7 +13,7 @@ import dspy
 from shopeasy.core.state import Language
 
 CALL_STATE_DESC = (
-    "Compact facts about this call kept by code: language, whether the caller is verified, the goal, "
+    "Compact facts about this call kept by code: today's date, language, whether the caller is verified, the goal, "
     "the active order and proposals waiting for the customer's yes"
 )
 CUSTOMER_WORDS_DESC = (
@@ -69,9 +69,13 @@ class SpecialistTask(dspy.Signature):
     customer_words: str = dspy.InputField(desc=CUSTOMER_WORDS_DESC)
     call_state: dict[str, Any] = dspy.InputField(desc=CALL_STATE_DESC)
     max_words: int = dspy.InputField(desc="Hard limit on the number of words in `say`")
+    max_sentences: int = dspy.InputField(
+        desc="Hard limit on the number of sentences in `say` (other specialists may answer the same turn)"
+    )
     say: str = dspy.OutputField(
-        desc="What to tell the customer, in English, as plain speech: at most `max_words` words, one or "
-        "two sentences, no lists, markdown or links; never promise an outcome the shop has not decided"
+        desc="What to tell the customer, in English, as plain speech: at most `max_words` words and "
+        "`max_sentences` sentences, no lists, markdown or links; never promise an outcome the shop has not "
+        "decided"
     )
     facts: list[str] = dspy.OutputField(
         desc="Exact values the customer must hear unchanged (amounts in DH, dates, statuses, products; order "
@@ -85,15 +89,23 @@ class OrdersTask(SpecialistTask):
     Find the order (FIND_ORDER), then answer. To cancel, call
     propose_cancellation: it only prepares the cancellation, and the customer must confirm it. Say what
     will happen and ask for the yes. Shipped orders cannot be cancelled: offer to refuse the delivery
-    or start a return. {RULES}"""
+    or start a return. A delivery marked late (its ETA is before today) is not "on its way": say it is
+    late, that you are sorry, and offer to have a colleague follow it up with the carrier and call back;
+    never give the passed ETA as the day it will arrive. Make the same offer when the customer says the
+    delivery is not what the tracking shows (it arrived, or never came although marked delivered): do not
+    repeat the tracking to them as the truth. {RULES}"""
 
 
 class ReturnsRefundsTask(SpecialistTask):
     """You are ShopEasy's returns and refunds specialist. Find the order (FIND_ORDER)
     and check it against the return policy, then
     prepare a return (propose_return) or a refund (propose_refund) only when the customer asked for one
-    and gave the needed details (which item, the reason, unused or opened, and for cash-on-delivery
-    orders: store credit or bank transfer). If a detail is missing, ask for it in `say`. A proposal only
+    and gave the needed details (which item, the reason, unused or opened unless it is defective, and
+    for cash-on-delivery orders: store credit or bank transfer). A defective item is returnable within
+    30 days whatever its state: never ask a defective item's customer whether it is unused.
+    get_return_policy with the order id already lists the order's items (order_item_id, name) and what
+    each allows: once you know the order, do not call get_order for a return (every call makes the
+    customer wait). If a detail is missing, ask for it in `say`. A proposal only
     prepares the action: the customer must confirm it, and every refund then needs a person's approval,
     so never promise the refund. {RULES}"""
 

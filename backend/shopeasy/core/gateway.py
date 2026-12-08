@@ -81,7 +81,7 @@ class ShopGateway:
         )
 
     def brain_session(self, call_id: str, customer_id: str | None) -> ShopSession:
-        """MCP clients for one `ask_shop`: the caller's read token only (decision 0003)."""
+        """MCP clients for one `ask_brain`: the caller's read token only (decision 0003)."""
         token = self.tokens.issue(call_id, customer_id)
         urls = {"readonly": self.ro, "readwrite": self.rw}
         return ShopSession(lambda server: self._connect(urls[server], token))

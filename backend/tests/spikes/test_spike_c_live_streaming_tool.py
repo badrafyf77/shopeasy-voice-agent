@@ -15,8 +15,8 @@ from shopeasy.live.fake_live import FakeLive, call, say
 PENDING = "The function is running asynchronously and the results are pending."
 
 
-async def ask_shop(request_en: str):
-    """Ask the shop."""
+async def ask_brain(request_en: str):
+    """Ask the brain."""
     await asyncio.sleep(0.05)
     yield {"status": "still_working"}
     await asyncio.sleep(0.05)
@@ -25,7 +25,7 @@ async def ask_shop(request_en: str):
 
 def respond(sent):
     if sent.text == "where is my order":
-        return call("ask_shop", request_en="order status")
+        return call("ask_brain", request_en="order status")
     if any(fr.response.get("status") == "answered" for fr in sent.function_responses):
         return say("It ships tomorrow.")
     return []
@@ -33,7 +33,7 @@ def respond(sent):
 
 async def test_streaming_tool_sends_pending_then_each_yield_with_the_same_call_id():
     model = FakeLive(respond=respond)
-    agent = Agent(name="sara", model=model, instruction="x", tools=[ask_shop])
+    agent = Agent(name="sara", model=model, instruction="x", tools=[ask_brain])
     sessions = InMemorySessionService()
     await sessions.create_session(app_name="a", user_id="u", session_id="s")
     runner = Runner(app_name="a", agent=agent, session_service=sessions)
@@ -63,9 +63,9 @@ async def test_streaming_tool_sends_pending_then_each_yield_with_the_same_call_i
         (True, call_id, {"status": "answered", "say": "Your order ships tomorrow."}),
     ]
     # 3. only the "pending" response shows up as a run_live event: the code layer's observer is what
-    #    records the real ask_shop results (UI, harness).
+    #    records the real ask_brain results (UI, harness).
     parts = [p for e in events for p in (e.content and e.content.parts) or []]
     assert [p.function_response.response for p in parts if p.function_response] == [{"status": PENDING}]
     # 4. the tool declaration reaches the model with the docstring as its description.
     [decl] = [d for t in model.requests[0].config.tools for d in t.function_declarations]
-    assert (decl.name, decl.description) == ("ask_shop", "Ask the shop.")
+    assert (decl.name, decl.description) == ("ask_brain", "Ask the brain.")

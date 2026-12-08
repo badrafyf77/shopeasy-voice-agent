@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Any
 
 import httpx2
@@ -22,7 +23,7 @@ from starlette.responses import JSONResponse
 
 from shopeasy.config import Settings
 from shopeasy.core.tokens import TokenService
-from shopeasy.shop.db import connect, shop_today
+from shopeasy.shop.db import connect, shift_dates, shop_today
 from shopeasy.shop.service import Caller, Shop, ShopError
 
 
@@ -107,6 +108,8 @@ def open_shop(settings: Settings) -> Shop:
         shop_today(conn)
     except Exception as e:
         raise SystemExit(f"{settings.db_path} is not seeded: run `python -m shopeasy.shop.seed`.") from e
+    # shortcut: the shop moves to the real date at server start only; a call across midnight keeps yesterday
+    shift_dates(conn, date.today())
     return Shop(conn)
 
 

@@ -164,7 +164,14 @@ class Shop:
             ],
             "delivery": None
             if delivery is None
-            else {"carrier": delivery["carrier"], "status": delivery["status"], "eta": delivery["eta"]},
+            else {
+                "carrier": delivery["carrier"],
+                "status": delivery["status"],
+                "eta": delivery["eta"],
+                "late": rules.delivery_late(
+                    order_status=o["status"], eta=delivery["eta"], today=self._today()
+                ),
+            },
             "returns": [
                 {"return_id": r["id"], "order_item_id": r["order_item_id"], "status": r["status"]}
                 for r in self.conn.execute("SELECT * FROM returns WHERE order_id = ? ORDER BY id", (o["id"],))
@@ -198,6 +205,7 @@ class Shop:
             "tracking_number": d["tracking_number"],
             "delivery_status": d["status"],
             "eta": d["eta"],
+            "late": rules.delivery_late(order_status=o["status"], eta=d["eta"], today=self._today()),
             "events": [dict(e) for e in events],
         }
 

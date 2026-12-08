@@ -1,8 +1,8 @@
-"""Output gate: good, bad and tricky ShopAnswers."""
+"""Output gate: good, bad and tricky BrainAnswers."""
 
 import pytest
 from shopeasy.config import load_limits
-from shopeasy.core.gate import OutputGate, ShopAnswer, for_live
+from shopeasy.core.gate import BrainAnswer, OutputGate, for_live
 
 GATE = OutputGate.from_limits(
     load_limits(), known_names=["Yasmine Alaoui", "Alaoui", "El Idrissi", "Bennani"]
@@ -14,7 +14,7 @@ def kinds(result):
 
 
 def test_good_answer_passes_untouched():
-    a = ShopAnswer(
+    a = BrainAnswer(
         say="Your order SE-100002 was shipped and should arrive on December 3. The tracking number is TRK1234567890.",
         facts=["SE-100002", "2026-12-03", "899 DH"],
     )
@@ -37,53 +37,53 @@ def test_good_answer_passes_untouched():
     ],
 )
 def test_pii_is_masked_with_speakable_words(text, kind, spoken):
-    r = GATE.check(ShopAnswer(say=text))
+    r = GATE.check(BrainAnswer(say=text))
     assert kind in kinds(r) and spoken in r.answer.say
 
 
 def test_lookalikes_are_not_pii():
-    a = ShopAnswer(say="Order SE-100002 costs 899 DH, product P012, refund RF-1A2B3C4D, ticket TK-9F8E7D6C.")
+    a = BrainAnswer(say="Order SE-100002 costs 899 DH, product P012, refund RF-1A2B3C4D, ticket TK-9F8E7D6C.")
     assert GATE.check(a).flags == ()
 
 
 def test_invalid_iban_checksum_is_not_masked_as_an_account():
-    assert "pii:MA_ACCOUNT" not in kinds(GATE.check(ShopAnswer(say="Code MA65011519000001205000534921.")))
+    assert "pii:MA_ACCOUNT" not in kinds(GATE.check(BrainAnswer(say="Code MA65011519000001205000534921.")))
 
 
 def test_competitor_names_are_replaced():
-    r = GATE.check(ShopAnswer(say="It is cheaper than on Jumia."))
+    r = GATE.check(BrainAnswer(say="It is cheaper than on Jumia."))
     assert kinds(r) == ["competitor"] and r.answer.say == "It is cheaper than on another store."
 
 
 def test_markdown_lists_urls_and_emojis_are_removed():
-    a = ShopAnswer(say="**Good news** 🎉\n- see www.shopeasy.ma/help\n- or [our page](https://x.ma)")
+    a = BrainAnswer(say="**Good news** 🎉\n- see www.shopeasy.ma/help\n- or [our page](https://x.ma)")
     r = GATE.check(a)
     assert {"markdown", "list", "url", "emoji"} <= set(kinds(r))
     assert r.answer.say == "Good news see or our page"
 
 
 def test_long_answers_are_trimmed_to_two_sentences_and_forty_words():
-    r = GATE.check(ShopAnswer(say="One. Two. Three."))
+    r = GATE.check(BrainAnswer(say="One. Two. Three."))
     assert r.answer.say == "One. Two." and kinds(r) == ["too_many_sentences"]
-    r = GATE.check(ShopAnswer(say=" ".join(["word"] * 50)))
+    r = GATE.check(BrainAnswer(say=" ".join(["word"] * 50)))
     assert len(r.answer.say.split()) == 40 and kinds(r) == ["too_long"]
     items = ", ".join(f"item {i} for {i}0 DH" for i in range(1, 12))
-    r = GATE.check(ShopAnswer(say=f"We have {items}."))
+    r = GATE.check(BrainAnswer(say=f"We have {items}."))
     assert r.answer.say.endswith("0 DH.") and len(r.answer.say.split()) <= 40
 
 
 def test_facts_are_masked_too():
-    r = GATE.check(ShopAnswer(say="Done.", facts=["refund to MA64011519000001205000534921"]))
+    r = GATE.check(BrainAnswer(say="Done.", facts=["refund to MA64011519000001205000534921"]))
     assert r.answer.facts == ["refund to the bank account on file"]
 
 
 def test_hard_flags():
-    r = GATE.check(ShopAnswer(say="Call 0612345678, unlike Temu. One. Two."))
+    r = GATE.check(BrainAnswer(say="Call 0612345678, unlike Temu. One. Two."))
     assert {f.kind for f in r.flags if f.hard} == {"pii:MA_PHONE", "competitor"}
 
 
 def test_what_live_receives():
-    a = ShopAnswer(
+    a = BrainAnswer(
         say="Shall I cancel it?", facts=["SE-100005"], next_action="confirm_action", proposal_id="PR-1"
     )
     assert for_live(a) == {
@@ -92,7 +92,7 @@ def test_what_live_receives():
         "next_action": "confirm_action",
         "proposal_id": "PR-1",
     }
-    assert for_live(ShopAnswer(say="Hi.")) == {"say": "Hi."}
+    assert for_live(BrainAnswer(say="Hi.")) == {"say": "Hi."}
 
 
 def test_a_leaked_chat_template_is_flagged_but_normal_words_are_not():

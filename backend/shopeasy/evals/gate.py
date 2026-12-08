@@ -18,6 +18,7 @@ import json
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -151,11 +152,26 @@ def main() -> None:
         p.add_argument(f"--{level.lower()}", type=Path, nargs="+", help=f"use these finished {level} runs")
     p.add_argument("--reports", type=Path, default=REPORTS)
     args = p.parse_args()
-    tests_ok = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=REPO_ROOT).returncode == 0
-    runs = {
-        level: getattr(args, level.lower()) or [_run(level) for _ in range(REPEATS[level])]
-        for level in COMMANDS
-    }
+
+    def runs_of(level: str) -> list[Path]:
+        return getattr(args, level.lower()) or [_run(level) for _ in range(REPEATS[level])]
+
+    def pytest_ok() -> bool:
+        out = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q"], cwd=REPO_ROOT, capture_output=True, text=True
+        )
+        if out.returncode:
+            print(out.stdout[-3000:], out.stderr[-1000:], sep="\n")
+        return out.returncode == 0
+
+    # pytest (free, local) runs beside L1. L1 runs with no other OpenAI work: its score depends on the
+    # brain's latency, and the Live runs' judges share the API key (a timeout in gate-20261208-142911).
+    # L2 and L3 stay one after the other: each already uses the free tier's parallel Live sessions.
+    with ThreadPoolExecutor() as pool:
+        tests = pool.submit(pytest_ok)
+        runs = {"L1": runs_of("L1")}
+        runs |= {level: runs_of(level) for level in ("L2", "L3")}
+        tests_ok = tests.result()
     previous = latest_passed(args.reports)
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()  # fmt: skip
