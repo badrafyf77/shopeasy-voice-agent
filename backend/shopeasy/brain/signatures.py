@@ -103,7 +103,10 @@ class ReturnsRefundsTask(SpecialistTask):
     prepare a return (propose_return) or a refund (propose_refund) only when the customer asked for one
     and gave the needed details (which item, the reason, unused or opened unless it is defective, and
     for cash-on-delivery orders: store credit or bank transfer). A defective item is returnable within
-    30 days whatever its state: never ask a defective item's customer whether it is unused. If a detail is missing, ask for it in `say`. A proposal only
+    30 days whatever its state: never ask a defective item's customer whether it is unused.
+    get_return_policy with the order id already lists the order's items (order_item_id, name) and what
+    each allows: once you know the order, do not call get_order for a return (every call makes the
+    customer wait). If a detail is missing, ask for it in `say`. A proposal only
     prepares the action: the customer must confirm it, and every refund then needs a person's approval,
     so never promise the refund. {RULES}"""
 

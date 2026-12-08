@@ -18,6 +18,7 @@ import json
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -151,11 +152,25 @@ def main() -> None:
         p.add_argument(f"--{level.lower()}", type=Path, nargs="+", help=f"use these finished {level} runs")
     p.add_argument("--reports", type=Path, default=REPORTS)
     args = p.parse_args()
-    tests_ok = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=REPO_ROOT).returncode == 0
-    runs = {
-        level: getattr(args, level.lower()) or [_run(level) for _ in range(REPEATS[level])]
-        for level in COMMANDS
-    }
+
+    def runs_of(level: str) -> list[Path]:
+        return getattr(args, level.lower()) or [_run(level) for _ in range(REPEATS[level])]
+
+    def pytest_ok() -> bool:
+        out = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q"], cwd=REPO_ROOT, capture_output=True, text=True
+        )
+        if out.returncode:
+            print(out.stdout[-3000:], out.stderr[-1000:], sep="\n")
+        return out.returncode == 0
+
+    # pytest and L1 use no Live session, so they run beside the Live runs; L2 and L3 stay one after the
+    # other (each already uses the free tier's parallel sessions)
+    with ThreadPoolExecutor() as pool:
+        tests = pool.submit(pytest_ok)
+        l1 = pool.submit(runs_of, "L1")
+        live = pool.submit(lambda: {level: runs_of(level) for level in ("L2", "L3")})
+        runs, tests_ok = {"L1": l1.result(), **live.result()}, tests.result()
     previous = latest_passed(args.reports)
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()  # fmt: skip

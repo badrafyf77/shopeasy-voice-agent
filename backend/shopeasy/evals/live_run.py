@@ -236,14 +236,15 @@ async def run(args, model=None) -> Path:
                                                  brain_delay_s=getattr(args, "brain_delay", 0.0))  # fmt: skip
                 if not record["error"]:
                     break
-            if judge_lm:
-                record["judges"] = await judge_live_call(record, judge_lm)
+        if judge_lm:  # outside the gate: judging is OpenAI, so the Live slot goes to the next call
+            record["judges"] = await judge_live_call(record, judge_lm)
         async with lock:
             with open(out / "results.jsonl", "a") as f:
                 f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
         print(f"  {s.id}: {'error ' + record['error'] if record['error'] else 'done'}", flush=True)
 
-    await asyncio.gather(*(one(s) for s in chosen))
+    # longest calls first, so a 6-turn call never starts last and stretches the run (same calls, same scores)
+    await asyncio.gather(*(one(s) for s in sorted(chosen, key=lambda s: -len(s.turns))))
     if judge_lm:
         meta["cost"] = sum(h.get("cost") or 0 for h in judge_lm.history)
         (out / "meta.json").write_text(json.dumps(meta))
