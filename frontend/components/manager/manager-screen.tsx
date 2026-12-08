@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ReviewPanel } from "@/components/manager/review-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminToken, api, ApiError, type EvalRun, type Refund, type SecurityEvent, type Ticket } from "@/lib/api";
 
@@ -100,7 +101,12 @@ export function ManagerScreen() {
           </TabsTrigger>
           <TabsTrigger value="security">Security events</TabsTrigger>
           <TabsTrigger value="evals">Eval scores</TabsTrigger>
+          <TabsTrigger value="review">Review calls</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="review">
+          <ReviewPanel />
+        </TabsContent>
 
         <TabsContent value="approvals">
           <Panel title="Refunds waiting for approval" description="Every refund needs a person. Approving pays it (fake payment) and tells the customer; rejecting tells them too.">

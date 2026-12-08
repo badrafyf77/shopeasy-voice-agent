@@ -11,6 +11,7 @@ export type ServerMessage =
   | { type: "interrupted" }
   | { type: "error"; message?: string }
   | { type: "call_event"; kind: string; data: Record<string, unknown> }
+  | { type: "call_started"; call_id: string }
   | { type: "call_ended"; reason?: string }
   | { type: "provenance" };
 
@@ -24,9 +25,10 @@ export type CallState = {
   thinking: boolean; // Sara is waiting on a tool
   endedReason: string | null;
   error: string | null;
+  callId: string | null; // for the caller's "was it solved?" after the call
 };
 
-export const initialCall: CallState = { lines: [], events: [], step: null, thinking: false, endedReason: null, error: null };
+export const initialCall: CallState = { lines: [], events: [], step: null, thinking: false, endedReason: null, error: null, callId: null };
 
 let nextId = 1;
 
@@ -84,6 +86,8 @@ export function reduce(state: CallState, msg: ServerMessage): CallState {
       return { ...state, thinking: false, lines: finishAll(state.lines) };
     case "error":
       return { ...state, error: msg.message ?? "Live session error." };
+    case "call_started":
+      return { ...state, callId: msg.call_id };
     case "call_ended":
       return { ...state, thinking: false, endedReason: msg.reason ?? "ended", lines: finishAll(state.lines) };
     case "call_event": {

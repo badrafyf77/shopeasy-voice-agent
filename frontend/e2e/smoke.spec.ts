@@ -154,3 +154,105 @@ test("the recording page lists the L3 clips and a click fills the clip name", as
   await page.getByRole("button", { name: /Ah, Nadia/ }).click();
   await expect(page.getByLabel("Clip name")).toHaveValue("order-darija-04-t1");
 });
+
+test("after the call the caller says whether the problem was solved", async ({ page }) => {
+  await mockDemo(page);
+  const id = "0b8f1c2e-1111-4222-8333-944455556666";
+  const verdicts: unknown[] = [];
+  await page.route(`${API}/api/calls/${id}/verdict`, (r) => {
+    verdicts.push(r.request().postDataJSON());
+    return r.fulfill({ json: { ok: true } });
+  });
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    ws.send(JSON.stringify({ type: "call_started", call_id: id }));
+    ws.send(JSON.stringify({ type: "call_ended", reason: "time_limit" }));
+    ws.close();
+  });
+  await page.goto("/call");
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  const question = page.getByRole("group", { name: "Was your problem solved?" });
+  await question.getByRole("button", { name: "No" }).click();
+  await expect(page.getByText("Thank you for your answer.")).toBeVisible();
+  expect(verdicts).toEqual([{ solved: false }]);
+});
+
+test("the manager reviews calls one at a time with Pass / Fail / Defer and hotkeys", async ({ page }) => {
+  const summary = (call_id: string, label: object | null) => ({
+    call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, runner: "real", caller_type: "person", customer: "C012",
+    language: "darija", outcome: "handoff", turns: 2, flags: 1, verdict: { solved: false }, audio: false, cost_usd: 0.0021, label,
+  }); // prettier-ignore
+  const labels: Record<string, object[]> = { "call-a": [], "call-b": [] };
+  const trace = (call_id: string) => ({
+    call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, runner: "real", caller_type: "person", customer: "C012",
+    versions: { sara: "a1b2c3d4e5f6", brain: "0f9e8d7c6b5a", live_model: "gemini-4-live" },
+    ended: { outcome: "handoff", language: "darija", customer_id: "C012", ticket_id: "TK-1" },
+    turns: [
+      { turn: 0, role: "sara", text: "Salam, ana Sara.", at: "2026-12-08T15:00:01+00:00", repeated: false },
+      { turn: 1, role: "customer", text: "fin wslat SE-100136?", at: "2026-12-08T15:00:05+00:00", repeated: false },
+      { turn: 1, role: "sara", text: "Ghadi twsel 3 décembre.", at: "2026-12-08T15:00:09+00:00", repeated: false },
+    ],
+    steps: [{ turn: 1, state: "Delegate", kind: "tool_call", at: "2026-12-08T15:00:06+00:00", data: { tool: "ask_brain", ms: 3100 } }],
+    brain_turns: [{
+      turn: 1, request_en: "Where is order SE-100136?", route: [{ name: "ask_orders", args: { question: "where" } }], specialists: ["orders"],
+      shop_calls: [{ specialist: "orders", tool: "track_delivery", args: { order_id: "SE-100136" }, ms: 12, error: null, output: "{\"late\": true}", retrieved: [] }],
+      answer: { say: "Order SE-100136 is late.", facts: [], next_action: "none", proposal_id: null }, gate_flags: [],
+      lm: [{ model: "openai/gpt-6-luna", served: "gpt-6-luna-2026-11-20", ms: 2400, tokens: 900, cost: 0.0021, error: null }],
+      tokens: 900, cost_usd: 0.0021, ms: 3050,
+    }],
+    raw: [{ dir: "out", text: "Ghadi", partial: true, at: "2026-12-08T15:00:08.100+00:00" }],
+    audio: null, verdict: { solved: false }, flags: [{ kind: "speech_without_text", hard: false, turn: 1 }],
+    totals: { lm_calls: 1, tokens: 900, cost_usd: 0.0021, brain_ms: [3050], served_models: ["gpt-6-luna-2026-11-20"] },
+  }); // prettier-ignore
+  await page.route(`${API}/api/manager/**`, async (route) => {
+    const req = route.request();
+    if (req.headers()["authorization"] !== "Bearer s3cret") return route.fulfill({ status: 401, json: { detail: "admin token required" } });
+    const path = new URL(req.url()).pathname;
+    const id = path.split("/")[4];
+    if (path.endsWith("/label")) {
+      const label = { call_id: id, ...req.postDataJSON(), at: `2026-12-08T15:0${labels[id].length}:00` };
+      labels[id].push(label);
+      return route.fulfill({ json: { label, labels: labels[id] } });
+    }
+    if (path === "/api/manager/calls") {
+      const calls = ["call-a", "call-b"].map((c) => summary(c, labels[c].at(-1) ?? null));
+      return route.fulfill({ json: { calls, left: calls.filter((c) => !c.label).length } });
+    }
+    if (id) return route.fulfill({ json: { trace: trace(id), labels: labels[id] } });
+    const empty: Record<string, object> = {
+      "/api/manager/refunds": { refunds: [] }, "/api/manager/tickets": { tickets: [] },
+      "/api/manager/security-events": { events: [] }, "/api/manager/evals": { brain: [], live: [] },
+    }; // prettier-ignore
+    return route.fulfill({ json: empty[path] });
+  });
+  await page.goto("/manager");
+  await page.getByLabel("Admin token").fill("s3cret");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("tab", { name: "Review calls" }).click();
+
+  await expect(page.getByTestId("left")).toHaveText("2 left");
+  await expect(page.getByText("call-a", { exact: true })).toBeVisible();
+  await expect(page.getByText("caller: not solved")).toBeVisible();
+  await page.getByText(/Turn 1 · brain 3.0 s/).click(); // brain steps are collapsed until opened
+  await expect(page.getByText("Order SE-100136 is late.")).toBeVisible();
+
+  await page.keyboard.press("f"); // Fail needs a note: the note box gets the focus
+  await expect(page.getByLabel("Review note")).toBeFocused();
+  await page.getByRole("button", { name: "Save fail" }).click(); // still no note: nothing is saved
+  expect(labels["call-a"]).toEqual([]);
+  await page.getByLabel("Transcript").getByText("Ghadi twsel 3 décembre.").click();
+  await page.getByLabel("State that broke").selectOption("Relay");
+  await page.getByLabel("Review note").fill("said the passed ETA");
+  await page.getByRole("button", { name: "Save fail" }).click();
+  await expect(page.getByText("call-b", { exact: true })).toBeVisible(); // saving moves to the next call
+  await expect(page.getByTestId("left")).toHaveText("1 left");
+  expect(labels["call-a"]).toMatchObject([{ verdict: "fail", note: "said the passed ETA", broke_turn: 1, broke_state: "Relay" }]);
+
+  await page.keyboard.press("d");
+  await expect(page.getByTestId("left")).toHaveText("0 left");
+  await page.keyboard.press("p");
+  await expect(page.getByText("call-a", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Pass" }).click(); // an edit keeps the history
+  await expect(page.getByText("call-b", { exact: true })).toBeVisible(); // saved, moved on
+  await page.keyboard.press("p");
+  await expect(page.getByLabel("Label history").getByRole("listitem")).toHaveCount(2);
+});
