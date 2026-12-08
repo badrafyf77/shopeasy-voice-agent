@@ -46,7 +46,7 @@ Then fill in your keys in `.env.local`. It is gitignored: never commit real keys
 
 ## Fake shop
 
-The fake shop is a SQLite database with 30 customers, 99 products and ~135 orders. The seed is deterministic, and the shop's date is frozen at 2026-12-01, so demo situations never expire.
+The fake shop is a SQLite database with 30 customers, 99 products and ~135 orders. The seed is deterministic and dated 2026-12-01. When the MCP servers start, they move every date so the shop's today is the real date, and demo situations never expire (`docs/decisions/0008-shop-runs-on-the-real-date.md`). Evals work on copies moved back to 2026-12-01.
 
 ```bash
 uv run python -m shopeasy.shop.seed

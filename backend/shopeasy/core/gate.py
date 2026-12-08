@@ -1,4 +1,4 @@
-"""Output gate (ARCHITECTURE §4, book G7): every ShopAnswer is checked and repaired before Live sees it.
+"""Output gate (ARCHITECTURE §4, book G7): every BrainAnswer is checked and repaired before Live sees it.
 
 Live speaks whatever it receives, so the gate repairs instead of blocking: it masks PII (Presidio with
 Moroccan recognizers), removes markdown/lists/emojis/URLs, replaces competitor names, and trims `say` to
@@ -42,8 +42,8 @@ TEMPLATE_LEAK = re.compile(
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
-class ShopAnswer(BaseModel):
-    """What the brain returns for one `ask_shop` call (English; Live renders it in the customer's language)."""
+class BrainAnswer(BaseModel):
+    """What the brain returns for one `ask_brain` call (English; Live renders it in the customer's language)."""
 
     say: str
     facts: list[str] = []  # exact values Live must keep: amounts, dates, statuses
@@ -64,7 +64,7 @@ class Flag:
 
 @dataclass(frozen=True)
 class GateResult:
-    answer: ShopAnswer
+    answer: BrainAnswer
     flags: tuple[Flag, ...]
 
 
@@ -185,7 +185,7 @@ class OutputGate:
 
     # --- the gate ---------------------------------------------------------------------------------
 
-    def check(self, answer: ShopAnswer) -> GateResult:
+    def check(self, answer: BrainAnswer) -> GateResult:
         say, flags = self.mask(answer.say)
         flags += self.style_flags(say)
         say = self._clean(say)
@@ -199,8 +199,8 @@ class OutputGate:
         return GateResult(answer.model_copy(update={"say": say, "facts": facts}), tuple(flags))
 
 
-def for_live(answer: ShopAnswer) -> dict:
-    """The tool result Live receives for `ask_shop`: only what it needs to speak and act."""
+def for_live(answer: BrainAnswer) -> dict:
+    """The tool result Live receives for `ask_brain`: only what it needs to speak and act."""
     out: dict = {"say": answer.say}
     if answer.facts:
         out["facts"] = answer.facts

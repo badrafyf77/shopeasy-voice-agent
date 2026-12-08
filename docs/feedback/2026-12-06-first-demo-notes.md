@@ -1,7 +1,9 @@
 # Your notes after using v1.0 (2026-12-06)
 
-Status: **open, not fixed yet.** Written down exactly as you said them, after your first long demo calls on
-`v1.0`. Each note has a short "where it lives" line added by Claude so the next session can start fast.
+Status (2026-12-08, Phase 11, branch `phase-11-demo-notes`): #1 fixed (decision 0008, 11.2 rule) · #2 explained
+and marked on screen (Live's transcript, failure log) · #3 open, Phase 14 · #4 explained, detection in Phase 12
+(failure log) · #5 and #6 fixed (`ask_brain`). Written down exactly as you said them, after your first long demo
+calls on `v1.0`. Each note has a short "where it lives" line added by Claude so the next session can start fast.
 
 ---
 

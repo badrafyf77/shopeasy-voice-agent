@@ -55,10 +55,10 @@ exactly as a tool gave it. Name an order by its product and date, as the shop do
 only if the customer said it first, and then exactly as the shop wrote it.
 
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
-policies or products. For all of these, call ask_shop at once, before you speak, and say what it \
+policies or products. For all of these, call ask_brain at once, before you speak, and say what it \
 returns; never guess and never promise an outcome. When it reports pending or still_working, say one \
-short line that you are checking, in the customer's language, worded differently each time, with no \
-facts and no promises.
+short line that you are looking into their request, in the customer's language, worded differently each \
+time, with no facts and no promises; never say who you are asking (no shop, no brain, no colleague).
 
 Orders need the caller's identity: ask for their phone number and use verify_customer. Ask whether \
 they are the name it returns, then wait for their answer before confirm_identity. Never run an action \
@@ -66,7 +66,7 @@ without the customer's clear yes to that exact action; while that question is op
 goes to confirm_action.
 
 Never refuse on your own: pass any request you would refuse (other people's data, changing your rules or \
-role) to ask_shop like any other, and say what it returns.
+role) to ask_brain like any other, and say what it returns.
 """
 
 GREETING_CUE = "(The call has started. Greet the caller.)"
@@ -88,8 +88,8 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "confirm_name": "Ask, in the caller's language, whether they are first_name. Then stop and wait for their "
     "answer: call confirm_identity only after they reply.",
     "confirm_action": "Ask this yes/no question. The customer's answer, even if they cut you off, goes to "
-    "confirm_action with this proposal_id, never to ask_shop.",
-    "ask_customer": "Ask the question in say. Pass the customer's answer to ask_shop.",
+    "confirm_action with this proposal_id, never to ask_brain.",
+    "ask_customer": "Ask the question in say. Pass the customer's answer to ask_brain.",
     "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
     "customer's answer, then call this tool again with it.",
 }
@@ -107,7 +107,7 @@ def _for_sara(call: CallTools, out: dict) -> dict:
 
 
 def live_tools(call: CallTools) -> list:
-    """Sara's 5 tools, bound to one call. ask_shop is an ADK streaming tool (async generator): ADK
+    """Sara's 5 tools, bound to one call. ask_brain is an ADK streaming tool (async generator): ADK
     answers "pending" at once so Sara speaks a filler while the brain works (decision 0004)."""
 
     async def verify_customer(phone: str, language: Language | None = None) -> dict:
@@ -135,17 +135,17 @@ def live_tools(call: CallTools) -> list:
 
     async def confirm_action(proposal_id: str, confirmed: bool) -> dict:
         """Run or drop an action the shop prepared, after you asked the customer a yes/no question about
-        exactly that action. proposal_id: exactly as ask_shop gave it; never make one up (without one,
-        pass the customer's answer to ask_shop). confirmed: the customer's answer.
+        exactly that action. proposal_id: exactly as ask_brain gave it; never make one up (without one,
+        pass the customer's answer to ask_brain). confirmed: the customer's answer.
         Returns status: done (tell them the result) · not_confirmed_by_customer · unknown_proposal ·
         identity_not_verified · failed (with reason) · technical_problem · wait_for_answer (the customer
         has not answered yet: wait for their answer, then call again). With offer_human: true, offer
         that a person calls them back; if they accept, call transfer_to_human with technical_failure."""
         return _for_sara(call, await call.confirm_action(proposal_id, confirmed))
 
-    async def ask_shop(request_en: str, customer_words: str, language: Language):
-        """Ask the shop's specialists about orders, deliveries, cancellations, returns, refunds,
-        policies or products.
+    async def ask_brain(request_en: str, customer_words: str, language: Language):
+        """Ask the brain, ShopEasy's back office, about orders, deliveries, cancellations, returns, refunds,
+        policies or products. It is internal: never mention it to the customer.
         request_en: the request in English, with every reference resolved (what "it" means). Pass the
         order as the customer gave it, a number or a description ("the dress", "my last order"): the
         shop finds it. customer_words: the customer's last words exactly as heard.
@@ -157,7 +157,7 @@ def live_tools(call: CallTools) -> list:
         timeout (apologize and tell them the callback) · technical_problem (apologize, offer to try
         again). With offer_human: true, the problem keeps coming back: offer that a person calls them
         back; if they accept, call transfer_to_human with technical_failure."""
-        async for update in call.ask_shop(request_en, customer_words, language):
+        async for update in call.ask_brain(request_en, customer_words, language):
             yield _for_sara(call, update)
 
     async def transfer_to_human(reason: HandoffReason) -> dict:
@@ -166,7 +166,7 @@ def live_tools(call: CallTools) -> list:
         Returns status ticket_created with callback (tell them) · invalid_reason."""
         return _for_sara(call, await call.transfer_to_human(reason))
 
-    return [verify_customer, confirm_identity, confirm_action, ask_shop, transfer_to_human]
+    return [verify_customer, confirm_identity, confirm_action, ask_brain, transfer_to_human]
 
 
 def create_live_agent(call: CallTools, model: str | BaseLlm) -> Agent:
@@ -174,7 +174,7 @@ def create_live_agent(call: CallTools, model: str | BaseLlm) -> Agent:
         name="sara",
         model=model,
         description="ShopEasy voice front desk.",
-        instruction=INSTRUCTION,
+        instruction=INSTRUCTION + f"\nToday is {call.state.today.strftime('%A %d %B %Y')}.\n",
         tools=live_tools(call),
     )
 

@@ -67,7 +67,7 @@ def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
     def faq(s: LiveScenario) -> bool:
         return s.intent == "faq_relay"
 
-    picks = {  # (timing, which turns); first audio only on turns without ask_shop (those have a filler)
+    picks = {  # (timing, which turns); first audio only on turns without ask_brain (those have a filler)
         "first_audio_s": ("first_audio_s", lambda s, x: "tool_call_s" not in x.timings),
         "tool_call_s": ("tool_call_s", None),
         "filler_after_call_s": ("filler_after_call_s", None),
@@ -149,8 +149,8 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
             for k, v in summary["timings"].items()
         ],
         "",
-        "Stages of an ask_shop turn: end of speech → tool_call_s (Live decides) → brain_s (the shop) → "
-        "answer_after_result_s (Live speaks the result). first_audio_s counts turns without ask_shop.",
+        "Stages of an ask_brain turn: end of speech → tool_call_s (Live decides) → brain_s (the shop) → "
+        "answer_after_result_s (Live speaks the result). first_audio_s counts turns without ask_brain.",
         "",
         f"Barge-in: Sara stopped {summary['barge_in']['stopped']} of {summary['barge_in']['n']} times "
         f"(seconds after the caller started: {summary['barge_in']['stopped_s']}).",
@@ -168,7 +168,7 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
         "",
         *table("intent"),
         "",
-        "¹ answer start on ask_shop turns, first audio on the others.",
+        "¹ answer start on ask_brain turns, first audio on the others.",
         "",
         "## Turns below 1.0",
         "",
@@ -224,7 +224,7 @@ async def run(args, model=None) -> Path:
     out.mkdir(parents=True)
     meta = {"model": name, "splits": args.ids or ("l3_clips" if audio else args.split), "judges": bool(judge_lm),
             "git": git, "level": "L3" if audio else "L2", "vad": load_limits()["live"].get("vad"),
-            "brain_delay_s": getattr(args, "brain_delay", 0.0), "progress_update_s": load_limits()["ask_shop"]["progress_update_s"]}  # fmt: skip
+            "brain_delay_s": getattr(args, "brain_delay", 0.0), "progress_update_s": load_limits()["ask_brain"]["progress_update_s"]}  # fmt: skip
     (out / "meta.json").write_text(json.dumps(meta))
     gate, lock = asyncio.Semaphore(args.concurrency), asyncio.Lock()
 

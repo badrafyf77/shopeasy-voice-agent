@@ -315,6 +315,8 @@ Not planned (design appendix A):
 | 11.8 | PR "Phase 11" | merged |
 
 Note #3 (the Darija sounds unnatural) is not fixed here: it needs your examples and a rubric (14.3, 14.4).
+Result (2026-12-08): 11.1–11.6 done on `phase-11-demo-notes` (decision 0008, failure log rows of 2026-12-08,
+`docs/evals/phase11-spec-skim.md`); 11.7 gate and 11.8 PR left.
 **Exit:** notes 1, 2, 4, 5 and 6 closed or explained. **Evals book:** A3, A4, A6, A14, D1, E18, H1.
 
 ---
@@ -329,7 +331,7 @@ Note #3 (the Darija sounds unnatural) is not fixed here: it needs your examples 
 
 | ID | Task | Done when |
 |---|---|---|
-| 12.1 | **One trace per call** that joins the call log, the brain steps (MLflow), tool calls (args, result or error), retrieved FAQ/product ids with rank, the gate result, guardrail trips with the action taken, latency per step, tokens and $ | a test call gives one trace with every part |
+| 12.1 | **One trace per call** that joins the call log, the brain steps (MLflow), tool calls (args, result or error), retrieved FAQ/product ids with rank, the gate result, guardrail trips with the action taken, latency per step, tokens and $. From Phase 11: Live's raw input and output transcript messages, and each Sara turn's audio length next to its word count (notes #2 and #4) | a test call gives one trace with every part |
 | 12.2 | **Versions in every trace:** hash of Sara's instruction, hash of the brain program, exact model ids. Pin dated model ids where providers offer them; otherwise log the id the provider served | versions shown per trace |
 | 12.3 | **Runners.** The brain-text, Live-typed and Live-audio harnesses write the same trace format, with runner, caller type and language fields. They stop being "levels" | a synthetic trace and a real one look alike |
 | 12.4 | **Pipeline states** (`Hear` … `Act`) tagged on each step, so a failure can be blamed on the first state that broke and drawn in the heatmap | states in the trace |

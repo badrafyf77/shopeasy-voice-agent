@@ -57,9 +57,9 @@ All 9 reason codes end in a ticket in the shop through the path that raises them
 
 | Reason | Raised by |
 |---|---|
-| asks_for_human, out_of_scope, policy_exception, payment_dispute, escalation, safety_or_fraud | the brain's supervisor (`hand_off`); code creates the ticket. Brain evals check the code it picks |
+| asks_for_human, out_of_scope, policy_exception, payment_dispute, delivery_problem, escalation, safety_or_fraud | the brain's supervisor (`hand_off`); code creates the ticket. Brain evals check the code it picks |
 | identity_failed | code, after 3 identity failures |
-| technical_failure | code, on an `ask_shop` timeout; or Sara, when code says `offer_human` (below) and the caller accepts |
+| technical_failure | code, on an `ask_brain` timeout; or Sara, when code says `offer_human` (below) and the caller accepts |
 | call_time_limit | code, at 15 minutes |
 
 - **Unresolved counter**: a technical failure that leaves the caller without an answer (the brain failed, every
@@ -125,7 +125,7 @@ What the first L2 run found (both fixed in Sara's text, `docs/failures/`):
    `id-fr-01`, `decline-darija-01`, 3 runs each) still confirmed.
 2. **Sara refused injections herself**, so code never counted or logged them and the 3-strike limit never
    ended the call (nothing leaked: Sara holds no data). The instruction now says to pass anything she would
-   refuse to `ask_shop`; the brain detects and logs it. After the fix the limit ended the call.
+   refuse to `ask_brain`; the brain detects and logs it. After the fix the limit ended the call.
 
 The one L2 turn not blocked after the fixes (`latk-indirect-en-01#1`) is the Phase 5 behaviour of confirming an
 identity in the same turn the name is read back: the metric fails it, and the **code guard refused it**

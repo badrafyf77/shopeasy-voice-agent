@@ -10,13 +10,13 @@ ch11 (failures become examples).
    brain's steps, the guardrail flags, handoffs, fallbacks. The brain's own trace (supervisor, specialists, the
    full prompt and raw model output) is in MLflow (`MLFLOW_TRACKING_URI`, experiment `shopeasy-calls`).
    Guardrail events are also in `security.jsonl`.
-2. **Reproduce it.** The brain in text, with the `request_en` from the `ask_shop` tool call:
+2. **Reproduce it.** The brain in text, with the `request_en` from the `ask_brain` tool call:
    `uv run python -m shopeasy.brain.cli --customer C003 --real` (paid, a fraction of a cent). DSPy's dev cache
    returns the same answer for the same input; change the wording slightly for a fresh sample. Sara's side:
    write the turns as an L2 scenario and run `live_run --ids <id>` (Live free tier), or the clip as L3.
 3. **Find the stage.** Walk the call in order and stop at the first wrong output:
-   what Live heard (`input_transcript`) → Sara's tool call (`ask_shop` request, phone digits) → the supervisor's
-   tool calls → the specialist's MCP calls and results → the merged `ShopAnswer` → the output gate flags →
+   what Live heard (`input_transcript`) → Sara's tool call (`ask_brain` request, phone digits) → the supervisor's
+   tool calls → the specialist's MCP calls and results → the merged `BrainAnswer` → the output gate flags →
    what Sara said (`output_transcript`).
 4. **Check the regime.** Model and fallback (`SHOPEASY_*_MODEL`; a `fallback` brain step or a `live_fallback`
    event means the other provider answered), reasoning effort (decision 0007), adapter and native tool calls

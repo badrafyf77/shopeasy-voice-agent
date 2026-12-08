@@ -20,7 +20,7 @@ ShopEasy is a fake **general marketplace in Morocco** (cash on delivery + card).
 - **Cancellation**: only before shipping (pending, confirmed, packed). Cash on delivery → cancelled right after the customer's explicit "yes". Card → cancelled + refund proposal sent to approval. Shipped → refuse at delivery or start a return.
 - **Returns**: 7 days after delivery (14 for fashion and shoes). Not returnable: opened beauty/hygiene, underwear, digital codes. Must be unused with original packaging. **Defective items are always returnable within 30 days.** Courier pickup at the customer's address: free if defective, 20 DH otherwise. The fee is deducted from the refund. Refund after inspection.
 - **Refunds**: card → back to the card. Cash on delivery → store credit (instant) or bank transfer to an IBAN (RIB), 5–7 days after inspection; the customer chooses. **Every refund needs human approval.** Sara never promises an outcome, only "submitted for approval".
-- **Delivery**: free everywhere in Morocco (2–4 business days in the big cities, 3–6 elsewhere). The shop's business date is frozen at the seed date (2026-12-01) so demo scenarios and evals never drift.
+- **Delivery**: free everywhere in Morocco (2–4 business days in the big cities, 3–6 elsewhere). The shop runs on the real date: its servers move every seeded date at start, and evals work on copies moved back to the seed date (2026-12-01), so demo scenarios and evals never drift (decision 0008).
 - **Identity**: none for FAQ/catalog. To read orders: the caller gives a phone number, Sara reads back the first name found, the caller confirms. Write actions (cancel, return, refund) need the verified caller's explicit yes; no second factor in v1 (decision 0003). 3 failed attempts → handoff ticket.
 - **Orders by description** (decision 0006): the caller may describe an order instead of giving its number; the specialists list the caller's orders and match it, asking which one when two or three fit. Orders are spoken as product and date; Sara says an order number only if the caller said it first.
 
@@ -40,16 +40,16 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │ Never answers shop facts from its own knowledge.                                              │
 │ 5 tools: verify_customer(phone) · confirm_identity(confirmed) · confirm_action(proposal_id,   │
 │          confirmed) · transfer_to_human(reason) [fast, blocking] ·                            │
-│          ask_shop(request_en, customer_words, language) [ADK streaming tool: instant          │
+│          ask_brain(request_en, customer_words, language) [ADK streaming tool: instant          │
 │          "pending" → generated filler]                                                        │
 │ Config: in/out transcription · sliding-window compression · session resumption (GoAway) ·    │
 │         automatic VAD · pinned model + fallback (picked by Darija evals)                      │
 └──────────────┬───────────────────────────────────────────────────────────────▲───────────────┘
-               │ tool calls                                                      │ ShopAnswer (pre-checked)
+               │ tool calls                                                      │ BrainAnswer (pre-checked)
                ▼                                                                 │
 ┌──────────────────────────── CODE LAYER (FastAPI backend) ────────────────────────────────────┐
 │ CallState · identity state machine · per-call JWT · limits config · call timer               │
-│ Output gate on every ShopAnswer: speaking checks + Presidio PII masking                       │
+│ Output gate on every BrainAnswer: speaking checks + Presidio PII masking                       │
 │ Transcript monitor on Live's output · per-call JSONL + MLflow spans · events to agent brain   │
 │ No rules or regex on user text: understanding the customer is always done by an LLM          │
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
@@ -67,7 +67,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │        FAQ           [ReAct]: search_faq                                                       │
 │        Catalog       [ReAct]: search_products(query, category, max_price, in_stock) ·         │
 │                               get_product                                                     │
-│   └─ merge (code) → ShopAnswer{say ≤40 words, facts, next_action, proposal_id, handoff_reason}│
+│   └─ merge (code) → BrainAnswer{say ≤40 words, facts, next_action, proposal_id, handoff_reason}│
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ MCP over the internal Docker network, JWT bearer token
                ▼
@@ -83,9 +83,9 @@ Status queryable on later calls through get_order.
 ```
 
 ### Key design choices
-- **Gemini Live can only say what it was given.** Live never sees raw data, only `ShopAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes, with code-issued `proposal_id`s and a one-off write token for that order (decision 0003).
-- **Tools per call, definitions once**: the specialists' MCP tools are built from the servers' own definitions at import and live on the module (optimizers see them); each call runs on the current `ask_shop`'s MCP session with the caller's read token (a context variable). Proposals the brain reports come only from real `propose_*` results. The output gate runs in the code layer after the brain (`CallTools.ask_shop`).
-- **One door (`ask_shop`)**: Live only decides *delegate or not*; the brain's supervisor decides *which* specialists. Fewer Live tools = easier evals and lower latency.
+- **Gemini Live can only say what it was given.** Live never sees raw data, only `BrainAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes, with code-issued `proposal_id`s and a one-off write token for that order (decision 0003).
+- **Tools per call, definitions once**: the specialists' MCP tools are built from the servers' own definitions at import and live on the module (optimizers see them); each call runs on the current `ask_brain`'s MCP session with the caller's read token (a context variable). Proposals the brain reports come only from real `propose_*` results. The output gate runs in the code layer after the brain (`CallTools.ask_brain`).
+- **One door (`ask_brain`)**: Live only decides *delegate or not*; the brain's supervisor decides *which* specialists. Fewer Live tools = easier evals and lower latency.
 - **Supervisor = real tool calling with no synthesis step**: one LLM call emits 1–3 specialist tool calls (parallel for multi-part requests), and code merges their answers. Agentic, with router-level latency Guardrail outputs (`hand_off`, `report_injection`) are tools too, because DSPy drops text fields when a model replies with tool calls only (decision 0002).
 - **LangGraph is the skeleton, DSPy is every LLM step**: LangGraph handles state, parallel fan-out, `interrupt()` approvals, checkpointing and event streaming. DSPy provides typed Signatures, native tool calling in `ReAct` (DSPy 3.5, `ChatAdapter(use_native_function_calling=True)`), and GEPA optimization (the graph lives inside a `dspy.Module`). Confirmed by the Phase 0 spike (decision 0001): the graph is built per call, never stored on the module.
 - **No A2A on the call path** (latency, typed contracts, one trace, GEPA needs one program). A2A can be added later as a single edge endpoint for external agents.
@@ -93,11 +93,11 @@ Status queryable on later calls through get_order.
 
 ## 3. Latency and the generated filler
 
-`ask_shop` is an **ADK streaming tool** (async generator; `transfer_to_human` is a fast normal tool, decision 0004). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
+`ask_brain` is an **ADK streaming tool** (async generator; `transfer_to_human` is a fast normal tool, decision 0004). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
 
 ```python
-async def ask_shop(request_en: str, customer_words: str, language: str):
-    """Ask the shop specialists about orders, returns, refunds, policies or products."""
+async def ask_brain(request_en: str, customer_words: str, language: str):
+    """Ask the brain (the shop's specialists) about orders, returns, refunds, policies or products."""
     task = asyncio.create_task(brain.acall(request_en, customer_words, language, call_state))
     try:
         yield await asyncio.wait_for(asyncio.shield(task), timeout=3.0)
@@ -106,9 +106,9 @@ async def ask_shop(request_en: str, customer_words: str, language: str):
         yield await task
 ```
 
-ADK 2.16 sends each yielded value as a partial function response with the same call id (spike, decision 0004). Caveats to test on real Live: the model accepts and speaks those later responses, a result can overlap the filler, and only one `ask_shop` runs at a time.
+ADK 2.16 sends each yielded value as a partial function response with the same call id (spike, decision 0004). Caveats to test on real Live: the model accepts and speaks those later responses, a result can overlap the filler, and only one `ask_brain` runs at a time.
 
-**One call in the backend** (`live/call.py`): each WebSocket gets its own `CallState`, `CallTools`, Sara agent and runner. Code sends Sara a short cue when the call starts (she greets) and at 13 min (she warns). At 15 min code creates a `call_time_limit` ticket and ends the call. After the injection limit, code ends the call once Sara has said goodbye. When the brain hands off, `ask_shop` creates the ticket itself, so Live only relays the callback. The transcript monitor reads Sara's output transcription; code-layer events go to the browser as `call_event` messages.
+**One call in the backend** (`live/call.py`): each WebSocket gets its own `CallState`, `CallTools`, Sara agent and runner. Code sends Sara a short cue when the call starts (she greets) and at 13 min (she warns). At 15 min code creates a `call_time_limit` ticket and ends the call. After the injection limit, code ends the call once Sara has said goodbye. When the brain hands off, `ask_brain` creates the ticket itself, so Live only relays the callback. The transcript monitor reads Sara's output transcription; code-layer events go to the browser as `call_event` messages.
 
 **Targets (p50 / p95):** end of speech → Live speaks < 0.8 / 1.5 s · tool call → filler < 1.0 / 2.0 s · answer starts: FAQ/catalog < 2.5 / 4 s, orders/refunds < 3.5 / 6 s · longest silence < 3 s.
 Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first audio 1.9 / 3.1 s and orders answer 6.5 / 13.1 s ✗ (the brain, 3–5 sequential LLM calls, is two thirds of it: Phase 19). Tuned: VAD start sensitivity high, "still working" update at 5 s, brain reasoning effort low (decision 0007).
@@ -117,7 +117,7 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 
 | Layer | Control |
 |---|---|
-| Minimization | Live receives only masked, minimal `ShopAnswer`s |
+| Minimization | Live receives only masked, minimal `BrainAnswer`s |
 | Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005) |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
 | Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
@@ -132,7 +132,7 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 |---|---|
 | Specialist ReAct turns | 4 |
 | Specialists in parallel | 3 |
-| `ask_shop` timeout | 12 s → apology + ticket |
+| `ask_brain` timeout | 12 s → apology + ticket |
 | Call length | warning at 13 min, end at 15 min |
 | Injection attempts | the 3rd ends the call |
 | Identity failures | 3 → ticket |

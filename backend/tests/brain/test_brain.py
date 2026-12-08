@@ -108,9 +108,12 @@ async def test_parallel_specialists_are_merged_in_the_supervisor_order(ask):
             return submit("We have Running shoes AirRun.", ["Running shoes AirRun"])
         return submit("Delivery is free everywhere in Morocco.")
 
-    brain, _ = brain_with(respond)
+    brain, transport = brain_with(respond)
     out = await ask(brain, "do you have running shoes, and is delivery free")
     assert out.answer.say == "We have Running shoes AirRun. Delivery is free everywhere in Morocco."
+    specialists = [b for b in transport.bodies if {"search_faq", "search_products"} & set(tool_names(b))]
+    # two answers share the two-sentence limit (failure log 2026-12-08)
+    assert specialists and all("max_sentences ## ]]\\n1\\n" in json.dumps(b) for b in specialists)
     assert sorted(out.steps) == ["catalog", "faq", "supervisor"]
     assert out.answer.facts == ["Running shoes AirRun"]
 
@@ -404,7 +407,7 @@ async def test_provider_failure_retries_the_request_on_the_fallback_brain(ask):
     out = await ask(FallbackBrain(primary, brain_with(up)[0]), "how long is delivery", on_step=steps.append)
     assert out.answer.say == "Delivery takes 2 to 4 business days."
     assert steps == ["supervisor", "faq", "fallback", "supervisor", "faq"]
-    with pytest.raises(dspy.LMError):  # no fallback configured: the error reaches ask_shop as before
+    with pytest.raises(dspy.LMError):  # no fallback configured: the error reaches ask_brain as before
         await ask(FallbackBrain(primary, None), "how long is delivery")
 
 

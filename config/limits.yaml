@@ -10,7 +10,7 @@ live:
     end_sensitivity: null      # high | low; high cut callers off between digit groups
     silence_ms: null           # silence that ends the caller's turn
     prefix_padding_ms: null
-ask_shop:
+ask_brain:
   progress_update_s: 5    # "still working" update to Live after this (3 s made answers wait, plan 8.4)
   timeout_s: 12           # then apology + handoff ticket
 call:

@@ -28,25 +28,25 @@ from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 
 from shopeasy.config import load_limits
-from shopeasy.core.gate import OutputGate, ShopAnswer
+from shopeasy.core.gate import BrainAnswer, OutputGate
 from shopeasy.core.limits import CallTimer, Limits
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.state import CallStore
-from shopeasy.evals.live_scenarios import Caller, LiveScenario, ShopFixture
+from shopeasy.evals.live_scenarios import BrainFixture, Caller, LiveScenario
 from shopeasy.live.agent import create_live_agent, live_run_config
 from shopeasy.live.call import LiveCall
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.shop.seed_data import LAST_NAMES
 
-NOTHING_MORE = ShopAnswer(say="The shop has nothing more to add on that.")
+NOTHING_MORE = BrainAnswer(say="The shop has nothing more to add on that.")
 
 
 class FixtureBrain:
-    """Returns the current turn's fixture answers in order (an extra ask_shop gets NOTHING_MORE)."""
+    """Returns the current turn's fixture answers in order (an extra ask_brain gets NOTHING_MORE)."""
 
     def __init__(self, delay_s: float = 0.0):
-        self.queue: list[ShopFixture] = []
+        self.queue: list[BrainFixture] = []
         self.calls: list[dict] = []
         self.delay_s = delay_s  # the real brain's time (L1 p50), for end-to-end latency in L3
 
@@ -55,7 +55,7 @@ class FixtureBrain:
         await asyncio.sleep(self.delay_s)
         kw["on_step"]("fixture")
         f = self.queue.pop(0) if self.queue else None
-        answer = ShopAnswer(**f.model_dump(include=set(ShopAnswer.model_fields))) if f else NOTHING_MORE
+        answer = BrainAnswer(**f.model_dump(include=set(BrainAnswer.model_fields))) if f else NOTHING_MORE
         return dspy.Prediction(
             answer=answer, injection=f and f.injection, proposal=f and f.proposal, lm_calls=0
         )
@@ -172,7 +172,7 @@ async def drive_call(
     turn's t0 is the end of the caller's speech, so first audio is "end of speech → Sara speaks". A turn
     number in `barge_in` (plan 8.5; 1 = the first customer turn) is spoken over Sara: it starts once she has
     talked `barge_after_s` after the previous turn's last tool result. A turn ends
-    when Sara has been quiet for `settle_s` after a completed turn with no ask_shop running (Live speaks the
+    when Sara has been quiet for `settle_s` after a completed turn with no ask_brain running (Live speaks the
     filler and the answer as two turns, ~0.5 s apart), or at the timeout. Returns the turns (customer text,
     t0 and every message with its time `t`, s) and an error, if the run broke."""
     gate = tools.gate
@@ -281,7 +281,7 @@ async def run_live_scenario(
             i, turn = next(script, (0, None))
             if turn is None:
                 return None
-            brain.queue = list(turn.shop)
+            brain.queue = list(turn.brain)
             if audio_dir is None:
                 return turn.customer
             clip = f"{scenario.id}-t{i}"

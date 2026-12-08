@@ -1,9 +1,10 @@
 """Shop service (behind the MCP tools): data, refusals and containment. Demo customers: seed.py."""
 
 import json
+from datetime import date
 
 import pytest
-from shopeasy.shop.db import connect
+from shopeasy.shop.db import connect, shift_dates
 from shopeasy.shop.search import build_indexes
 from shopeasy.shop.service import Caller, Shop, ShopError
 
@@ -67,12 +68,44 @@ def test_order_details_and_tracking(shop):
     )
     track = shop.track_delivery(caller("C001"), oid)
     assert track["shipped"] and track["eta"] == "2026-12-03" and track["events"][-1]["status"] == "in_transit"
+    assert track["late"] is False and order["delivery"]["late"] is False
     pending = first_order(shop, "C003", "pending")
     assert shop.track_delivery(caller("C003"), pending) == {
         "order_id": pending,
         "order_status": "pending",
         "shipped": False,
     }
+
+
+def test_a_passed_eta_is_late_and_shifting_the_date_keeps_it_late(shop):
+    late = first_order(shop, "C012", "shipped")  # ETA 3 days before the seed's today (demo note #1)
+    track = shop.track_delivery(caller("C012"), late)
+    assert (
+        track["late"] and track["eta"] == "2026-11-28" and track["events"][-1]["happened_on"] == "2026-11-26"
+    )
+    assert shift_dates(shop.conn, date(2026, 12, 8)) == 7  # the real date, at server start
+    track = shop.track_delivery(caller("C012"), late)
+    assert (
+        track["late"] and track["eta"] == "2026-12-05" and track["events"][-1]["happened_on"] == "2026-12-03"
+    )
+    assert shift_dates(shop.conn, date(2026, 12, 8)) == 0
+
+
+def test_shift_keeps_days_ago_and_leaves_call_made_rows(shop):
+    def codes():
+        item = shop.get_return_policy(caller("C004"), orders_of(shop, "C004")[0])["items"][0]
+        return item["if_unused_and_unopened"]["code"], item["if_defective"]["code"]
+
+    before = codes()
+    shop.conn.execute("PRAGMA foreign_keys=OFF")  # a fake proposal id
+    rid = shop.conn.execute("SELECT id FROM refunds LIMIT 1").fetchone()[0]
+    shop.conn.execute(
+        "UPDATE refunds SET proposal_id = 'PR-x', created_on = '2026-12-01' WHERE id = ?", (rid,)
+    )
+    shift_dates(shop.conn, date(2027, 1, 10))
+    assert codes() == before  # still delivered 20 days ago
+    made = shop.conn.execute("SELECT created_on FROM refunds WHERE id = ?", (rid,)).fetchone()[0]
+    assert made == "2026-12-01"  # made during a call: the real day it happened
 
 
 def test_return_policy_per_item_uses_the_rules(shop):

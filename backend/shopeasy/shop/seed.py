@@ -47,6 +47,7 @@ REQUIRED_SITUATIONS = {
     "non_returnable_digital", "non_returnable_underwear", "hygiene_item_returnable_if_unopened",
     "return_pickup_scheduled",
     "refund_pending_approval", "refund_approved", "refund_rejected", "refund_paid",
+    "delivery_late",
 }  # fmt: skip
 
 STATUS_FLOW = ["pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered"]
@@ -196,6 +197,17 @@ def _demo_orders(b: _Builder) -> None:
     o("C012", "pending", "card", 0, [("Office suite licence", 1)])
 
 
+def _late_order(b: _Builder) -> None:
+    """C012 Reda: a shipped order whose ETA passed 3 days ago, last scanned 5 days ago (demo note #1)."""
+    oid = b.order("C012", "shipped", "cod", 8, [("Redmi Note 14 smartphone", 1)])
+    did = f"D-{oid[3:]}"
+    b.conn.execute("UPDATE deliveries SET eta = ? WHERE id = ?", (b.d(3), did))
+    b.conn.execute(
+        "UPDATE tracking_events SET happened_on = ? WHERE delivery_id = ? AND happened_on > ?",
+        (b.d(5), did, b.d(5)),
+    )
+
+
 def _random_orders(b: _Builder, customer_ids: list[str]) -> None:
     names = sorted(b.products)
     statuses = ["delivered"] * 6 + [
@@ -260,6 +272,7 @@ def seed(path: str | Path, today: date = DEFAULT_TODAY, seed_value: int = DEFAUL
     b = _Builder(conn, rng, today)
     _demo_orders(b)
     _random_orders(b, [c[0] for c in customers[len(DEMO_CUSTOMERS) :]])
+    _late_order(b)  # last, so every earlier id and random draw stays as it was
     conn.executemany("INSERT INTO faq VALUES (?,?,?,?,?,?)", FAQ)
     conn.executemany("INSERT INTO policies VALUES (?,?,?,?)", POLICIES)
     conn.execute("COMMIT")
@@ -273,6 +286,9 @@ def situations_for(conn: sqlite3.Connection, customer_id: str) -> set[str]:
     found = {f"payment_{o['payment_method']}" for o in orders} | {f"status_{o['status']}" for o in orders}
     found.add("no_orders" if not orders else "multiple_orders" if len(orders) > 1 else "one_order")
     for o in orders:
+        eta = conn.execute("SELECT eta FROM deliveries WHERE order_id = ?", (o["id"],)).fetchone()
+        if eta and rules.delivery_late(order_status=o["status"], eta=eta["eta"], today=today):
+            found.add("delivery_late")
         items = conn.execute(
             "SELECT p.category, p.return_rule FROM order_items i JOIN products p ON p.id = i.product_id "
             "WHERE i.order_id = ?",

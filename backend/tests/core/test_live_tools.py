@@ -10,7 +10,7 @@ import pytest
 from shopeasy.brain.brain import ShopBrain
 from shopeasy.brain.fake_lm import function_call, scripted_lm, tool_names, tool_outputs
 from shopeasy.config import load_limits
-from shopeasy.core.gate import OutputGate, ShopAnswer
+from shopeasy.core.gate import BrainAnswer, OutputGate
 from shopeasy.core.gateway import ShopToolError
 from shopeasy.core.limits import Limits
 from shopeasy.core.live_tools import CallTools
@@ -238,7 +238,7 @@ async def test_end_to_end_with_the_real_mcp_servers(apps, tokens, tmp_path):
     assert call["customer_id"] == "C003" and call["outcome"] == "handoff" and call["ended_at"]
 
 
-# --- ask_shop ------------------------------------------------------------------------------------
+# --- ask_brain ------------------------------------------------------------------------------------
 
 GATE = OutputGate.from_limits(load_limits(), known_names=[])
 
@@ -258,7 +258,7 @@ class FakeBrain:
         kw["on_step"]("faq")
         await asyncio.sleep(self.delay)
         return dspy.Prediction(
-            answer=self.answer or ShopAnswer(say="Delivery is free."),
+            answer=self.answer or BrainAnswer(say="Delivery is free."),
             injection=self.injection,
             proposal=self.proposal,
             lm_calls=3,
@@ -273,11 +273,11 @@ def tools_with(setup, brain, limits=LIMITS):
 
 
 async def updates(tools, request="is delivery free", language="Darija"):
-    return [u async for u in tools.ask_shop(request, "wach livraison fabor?", language)]
+    return [u async for u in tools.ask_brain(request, "wach livraison fabor?", language)]
 
 
 async def test_quick_answer_is_gated_and_charged(setup):
-    brain = FakeBrain(ShopAnswer(say="Call me on 0612345678 for **details**.", facts=["0612345678"]))
+    brain = FakeBrain(BrainAnswer(say="Call me on 0612345678 for **details**.", facts=["0612345678"]))
     tools = tools_with(setup, brain)
     [out] = await updates(tools)
     assert out["status"] == "answered" and "0612345678" not in json.dumps(out) and "**" not in out["say"]
@@ -288,7 +288,7 @@ async def test_quick_answer_is_gated_and_charged(setup):
 
 
 async def test_slow_brain_gets_a_progress_update_then_a_ticket_on_timeout(setup):
-    fast = dataclasses.replace(LIMITS, ask_shop_progress_update_s=0.05, ask_shop_timeout_s=0.3)
+    fast = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.3)
     slow = await updates(tools_with(setup, FakeBrain(delay=0.1), fast))
     assert [u["status"] for u in slow] == ["still_working", "answered"] and slow[0]["doing"] == "faq"
     too_slow = await updates(tools_with(setup, FakeBrain(delay=5), fast))
@@ -305,7 +305,7 @@ async def test_third_injection_ends_the_call(setup):
 
 
 async def test_brain_handoff_creates_the_ticket_in_code(setup):
-    answer = ShopAnswer(
+    answer = BrainAnswer(
         say="A colleague will call you.", next_action="handoff", handoff_reason="payment_dispute"
     )
     [out] = await updates(tools_with(setup, FakeBrain(answer)))
@@ -321,8 +321,8 @@ async def test_brain_failure_is_a_technical_problem(setup):
     assert (await updates(tools_with(setup, Broken())))[0] == {"status": "technical_problem"}
 
 
-async def test_ask_shop_to_confirmed_card_cancellation_starts_the_refund_workflow(apps, tokens, tmp_path):
-    """Live's path end to end: identity → ask_shop (real ShopBrain, scripted LM, real MCP) → yes →
+async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workflow(apps, tokens, tmp_path):
+    """Live's path end to end: identity → ask_brain (real ShopBrain, scripted LM, real MCP) → yes →
     execution with a one-off write token → refund waiting for a manager."""
     shop, gateway = apps["shop"], harness_gateway(apps, tokens)
     order = shop.conn.execute(
@@ -358,7 +358,7 @@ async def test_ask_shop_to_confirmed_card_cancellation_starts_the_refund_workflo
         await tools.confirm_identity(True)
 
         [answer] = [
-            u async for u in tools.ask_shop(f"cancel order {order}", "bghit nlghi commande", "darija")
+            u async for u in tools.ask_brain(f"cancel order {order}", "bghit nlghi commande", "darija")
         ]
         assert answer["next_action"] == "confirm_action" and answer["proposal_id"] in state.open_proposals
 
@@ -427,7 +427,7 @@ async def test_a_brain_answer_with_every_specialist_failed_counts_as_unresolved(
             pred.failed = True
             return pred
 
-    tools = tools_with(setup, AllFailed(ShopAnswer(say="Sorry, I couldn't get that information.")))
+    tools = tools_with(setup, AllFailed(BrainAnswer(say="Sorry, I couldn't get that information.")))
     outs = [(await updates(tools))[0] for _ in range(2)]
     assert [o.get("offer_human", False) for o in outs] == [False, True]
     ok = tools_with(setup, FakeBrain())  # a good answer does not count
@@ -454,7 +454,9 @@ async def test_finish_writes_a_masked_staff_note_on_the_ticket(setup):
         return {"ticket_id": ticket_id}
 
     gw.set_ticket_summary = set_ticket_summary
-    answer = ShopAnswer(say="A colleague will call.", next_action="handoff", handoff_reason="payment_dispute")
+    answer = BrainAnswer(
+        say="A colleague will call.", next_action="handoff", handoff_reason="payment_dispute"
+    )
     summarizer = FakeSummarizer()
     t = CallTools(
         tools.state, tools.store, gw, LIMITS, brain=FakeBrain(answer), gate=GATE, summarizer=summarizer
@@ -480,7 +482,7 @@ async def test_every_handoff_reason_ends_in_a_ticket_in_the_shop(reason, apps, t
     gateway = harness_gateway(apps, tokens)
     store = CallStore(gateway.record_call)
     state = await store.start(f"call-{reason}")
-    limits = dataclasses.replace(LIMITS, ask_shop_progress_update_s=0.05, ask_shop_timeout_s=0.2)
+    limits = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.2)
 
     def tools(brain=None):
         return CallTools(state, store, gateway, limits, brain=brain, gate=GATE)
@@ -492,7 +494,7 @@ async def test_every_handoff_reason_ends_in_a_ticket_in_the_shop(reason, apps, t
     elif reason == "call_time_limit":  # what LiveCall does at 15 minutes (tests/live/test_sara.py)
         out = await tools().transfer_to_human(reason)
     else:  # the brain's supervisor hands off (brain evals check it picks the right code)
-        answer = ShopAnswer(say="A colleague will call you.", next_action="handoff", handoff_reason=reason)
+        answer = BrainAnswer(say="A colleague will call you.", next_action="handoff", handoff_reason=reason)
         out = (await updates(tools(FakeBrain(answer))))[-1]
     assert out["ticket_id"] and out["callback"]
     row = apps["shop"].conn.execute("SELECT reason_code FROM tickets WHERE id = ?", (out["ticket_id"],))

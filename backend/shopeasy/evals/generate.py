@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import tempfile
 from pathlib import Path
 from typing import Literal
 
 import dspy
 
+from shopeasy.brain.cli import scratch_shop
 from shopeasy.config import load_settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.evals.plan import Slot, plan_slots
@@ -85,7 +87,8 @@ def main() -> None:
     settings = load_settings()
     lm = _fake_lm() if args.fake else dspy.LM(settings.judge_model, api_key=settings.openai_api_key,
                                               temperature=1.0, max_tokens=16000)  # fmt: skip
-    slots = plan_slots(connect(settings.db_path))
+    with tempfile.TemporaryDirectory() as tmp:
+        slots = plan_slots(connect(scratch_shop(settings.db_path, Path(tmp))))
     kept = {}
     if args.update and args.out.exists():
         old = {s.id: s for s in load(args.out)}

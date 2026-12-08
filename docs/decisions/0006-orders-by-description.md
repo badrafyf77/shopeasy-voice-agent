@@ -13,7 +13,7 @@
 - The brain and Sara name an order by product and date ("your dress order from 28 November"). Sara says an
   order number only if the customer said it first, and then digit by digit.
 - Where it lives: one line in the specialists' shared rules, the order-finding step of the orders and
-  returns specialists, the `ask_customer` and `ask_shop` docstrings, one sentence in Sara's instruction.
+  returns specialists, the `ask_customer` and `ask_brain` docstrings, one sentence in Sara's instruction.
   The matching itself is taught by examples (book ch4), and Phase 9 optimizes these texts.
 
 ## Evals

@@ -191,5 +191,5 @@ def test_store_credit_needs_no_iban():
 # --- handoff reasons ------------------------------------------------------------------------------
 
 
-def test_nine_handoff_reason_codes():
-    assert len(rules.HANDOFF_REASONS) == 9
+def test_ten_handoff_reason_codes():
+    assert len(rules.HANDOFF_REASONS) == 10

@@ -2,7 +2,7 @@
 
     supervisor (Predict, native tool calls) ─ Send ─▶ up to 3 specialists in parallel (ReAct)
                                                        └ returns_refunds ─▶ refund reviewer (CoT)
-                                                 ─▶ merge (code) ─▶ ShopAnswer
+                                                 ─▶ merge (code) ─▶ BrainAnswer
 
 LangGraph is the skeleton (state, parallel fan-out, events); every LLM step is a DSPy predictor that
 is an attribute of the module, so optimizers see and tune all of them. The graph is built per call and
@@ -35,7 +35,7 @@ from shopeasy.brain.signatures import (
     Supervise,
 )
 from shopeasy.brain.tools import SPECIALIST_TOOLS, SUPERVISOR_TOOLS, ShopSession, loadout, use_session
-from shopeasy.core.gate import ShopAnswer
+from shopeasy.core.gate import BrainAnswer
 from shopeasy.core.limits import Limits
 from shopeasy.core.state import ProposalRef
 from shopeasy.shop.rules import HANDOFF_REASONS
@@ -62,7 +62,7 @@ class Plan:
     """What code makes of the supervisor's tool calls."""
 
     jobs: list[tuple[str, str]]  # (specialist, question)
-    final: ShopAnswer | None = None  # set when no specialist runs
+    final: BrainAnswer | None = None  # set when no specialist runs
     injection: str | None = None
     ask: str | None = None
     verify_first: bool = False
@@ -74,11 +74,11 @@ def plan_calls(calls: list[dict], verified: bool, max_parallel: int) -> Plan:
         first.setdefault(c["name"], c["args"])
     if "report_injection" in first:  # refuse the whole turn, even its legitimate-looking parts
         evidence = str(first["report_injection"].get("evidence", ""))
-        return Plan([], ShopAnswer(say=SAY["refuse"]), injection=evidence or "(no evidence given)")
+        return Plan([], BrainAnswer(say=SAY["refuse"]), injection=evidence or "(no evidence given)")
     if "hand_off" in first:
         reason = first["hand_off"].get("reason")
         reason = reason if reason in HANDOFF_REASONS else "asks_for_human"
-        return Plan([], ShopAnswer(say=SAY["handoff"], next_action="handoff", handoff_reason=reason))
+        return Plan([], BrainAnswer(say=SAY["handoff"], next_action="handoff", handoff_reason=reason))
     jobs = [
         (SPECIALIST_TOOLS[c["name"]], str(c["args"].get("question") or ""))
         for c in calls
@@ -93,17 +93,17 @@ def plan_calls(calls: list[dict], verified: bool, max_parallel: int) -> Plan:
     if jobs:
         return Plan(jobs, ask=ask, verify_first=verify_first)
     if verify_first:
-        return Plan([], ShopAnswer(say=SAY["verify_first"], next_action="ask_customer"))
+        return Plan([], BrainAnswer(say=SAY["verify_first"], next_action="ask_customer"))
     if ask:
-        return Plan([], ShopAnswer(say=ask, next_action="ask_customer"))
-    return Plan([], ShopAnswer(say=SAY["repeat"], next_action="ask_customer"))
+        return Plan([], BrainAnswer(say=ask, next_action="ask_customer"))
+    return Plan([], BrainAnswer(say=SAY["repeat"], next_action="ask_customer"))
 
 
-def merge(plan: Plan, answers: list[dict]) -> tuple[ShopAnswer, dict | None]:
+def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
     """Combine the specialists' answers in the supervisor's order (code, no LLM; book F8)."""
     ok = [a for a in sorted(answers, key=lambda a: a["job"]) if not a.get("failed")]
     if not ok:
-        return ShopAnswer(say=SAY["technical"]), None
+        return BrainAnswer(say=SAY["technical"]), None
     # shortcut: one proposal per answer (Live confirms one action at a time); later ones are dropped.
     proposal = next((a["proposal"] for a in ok if a.get("proposal")), None)
     parts = [a["say"].strip() for a in ok if a["say"].strip()]
@@ -119,7 +119,7 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[ShopAnswer, dict | None]:
     if next_action == "none" and (plan.verify_first or plan.ask or asks):
         next_action = "ask_customer"
     return (
-        ShopAnswer(
+        BrainAnswer(
             say=" ".join(parts) or SAY["technical"],
             facts=list(dict.fromkeys(f for a in ok for f in a["facts"])),
             next_action=next_action,
@@ -155,9 +155,9 @@ PROVIDER_DOWN = (_E.LMServerError, _E.LMRateLimitError, _E.LMTimeoutError, _E.LM
 
 
 class ShopBrain(dspy.Module):
-    def __init__(self, limits: Limits, max_words: int = 40):
+    def __init__(self, limits: Limits, max_words: int = 40, max_sentences: int = 2):
         super().__init__()
-        self.limits, self.max_words = limits, max_words
+        self.limits, self.max_words, self.max_sentences = limits, max_words, max_sentences
         self.supervisor = dspy.Predict(Supervise)
         turns = limits.specialist_react_turns
         self.orders = dspy.ReAct(OrdersTask, tools=loadout("orders"), max_iters=turns)
@@ -179,7 +179,7 @@ class ShopBrain(dspy.Module):
         async def supervise(state: BrainState) -> dict:
             step("supervisor")
             if left() < 1:
-                answer = ShopAnswer(
+                answer = BrainAnswer(
                     say=SAY["handoff"], next_action="handoff", handoff_reason="technical_failure"
                 )
                 return {"calls": [], "plan": Plan([], answer)}
@@ -202,8 +202,19 @@ class ShopBrain(dspy.Module):
             if not jobs:
                 return "merge"
             words = max(12, self.max_words // len(jobs))
+            # answers are joined: several specialists share the sentence limit (failure log 2026-12-08)
+            sentences = max(1, self.max_sentences // len(jobs))
             return [
-                Send(name, {**state, "job": i, "question": q or state["request_en"], "max_words": words})
+                Send(
+                    name,
+                    {
+                        **state,
+                        "job": i,
+                        "question": q or state["request_en"],
+                        "max_words": words,
+                        "max_sentences": sentences,
+                    },
+                )  # fmt: skip
                 for i, (name, q) in enumerate(jobs)
             ]
 
@@ -220,6 +231,7 @@ class ShopBrain(dspy.Module):
                         customer_words=job["customer_words"],
                         call_state=job["call_state"],
                         max_words=job["max_words"],
+                        max_sentences=job["max_sentences"],
                         max_iters=max(1, min(self.limits.specialist_react_turns, left() - 1)),
                     )
                     answer = {**base, "say": pred.say or "", "facts": [str(f) for f in pred.facts or []]}
@@ -352,7 +364,8 @@ class FallbackBrain:
 def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -> FallbackBrain:
     """Loaded once at startup (book H3): optimized state if present, per-module LMs, the
     native-tool-calling check (decision 0002), and a copy on the fallback provider's model (H7)."""
-    brain = ShopBrain(Limits.from_config(settings.limits), settings.limits["output_gate"]["max_words"])
+    gate = settings.limits["output_gate"]
+    brain = ShopBrain(Limits.from_config(settings.limits), gate["max_words"], gate["max_sentences"])
     if program_path.exists():
         brain.load(program_path)
     # one model for every predictor today (ARCHITECTURE §7); set_lm per predictor to split later (B6)

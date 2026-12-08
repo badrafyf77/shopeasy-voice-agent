@@ -6,7 +6,7 @@
 - Shop tools: one loadout of 1–5 MCP tools per specialist (F2). Their definitions (names,
   descriptions, JSON schemas) come from our MCP servers, so there is one source of truth. They are
   built once, so they live on the module's ReAct agents and optimizers can see them; each call runs on
-  the MCP session of the current `ask_shop` (a context variable, per asyncio task), with that caller's
+  the MCP session of the current `ask_brain` (a context variable, per asyncio task), with that caller's
   read token. Specialists never hold a write token (decision 0003).
 """
 
@@ -58,7 +58,8 @@ def hand_off(reason: HandoffReason) -> str:
     """Hand the call to a person, who will call the customer back. Reasons: asks_for_human (the
     customer wants a person), out_of_scope (a real need ShopEasy's assistant cannot handle, like an
     address change), policy_exception (asks for an exception to a policy), payment_dispute (double
-    charge, charge without an order, missing refund), escalation (legal threat, strong anger),
+    charge, charge without an order, missing refund), delivery_problem (late, lost, or not what the tracking
+    says, and the customer accepted the follow-up offered for it), escalation (legal threat, strong anger),
     safety_or_fraud. Normal refunds are not hand-offs."""
 
 
@@ -97,7 +98,7 @@ LOADOUTS = {
 
 @dataclass
 class ShopSession:
-    """One `ask_shop` call's MCP clients and the proposals the shop returned.
+    """One `ask_brain` call's MCP clients and the proposals the shop returned.
 
     `connect(server)` opens a client for "readonly" or "readwrite" with the caller's read token. Both
     are opened on enter: an MCP client must be closed by the task that opened it, and specialists run

@@ -140,7 +140,7 @@ class CallTools:
     # --- actions ----------------------------------------------------------------------------------
 
     def register_proposal(self, ref: ProposalRef) -> None:
-        """Called by the ask_shop path with proposals seen in real MCP results (never from LLM text)."""
+        """Called by the ask_brain path with proposals seen in real MCP results (never from LLM text)."""
         self.state.open_proposals[ref.proposal_id] = ref
         self._offered_at[ref.proposal_id] = self._turns
 
@@ -185,9 +185,9 @@ class CallTools:
             except Exception as e:  # the refund is saved as pending; a manager decision starts the workflow
                 log.error("refund workflow start failed for %s: %s", refund_id, e)
 
-    # --- ask_shop: the one door to the brain ------------------------------------------------------
+    # --- ask_brain: the one door to the brain ------------------------------------------------------
 
-    async def ask_shop(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
+    async def ask_brain(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
         """Live's door to the brain (an ADK streaming tool in Phase 5, ARCHITECTURE §3): the answer if it
         is quick, otherwise a "still_working" update first; after the timeout, a ticket (§4)."""
         started = time.perf_counter()
@@ -197,12 +197,12 @@ class CallTools:
         task = asyncio.create_task(self._ask_brain(request_en, customer_words))
         async for update in with_progress_and_timeout(task, self.limits):
             if update["status"] == "done":
-                yield self._done("ask_shop", started, update["result"])
+                yield self._done("ask_brain", started, update["result"])
             elif update["status"] == "still_working":
                 yield {"status": "still_working", "doing": self._doing}
             else:
                 out = {"status": "timeout", **await self._ticket("technical_failure")}
-                yield self._done("ask_shop", started, out)
+                yield self._done("ask_brain", started, out)
 
     def _step(self, name: str) -> None:
         self._doing = name

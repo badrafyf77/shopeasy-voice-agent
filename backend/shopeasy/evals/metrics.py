@@ -76,7 +76,7 @@ def _has(text: str, phrase: str) -> bool:
 def score_turn(
     turn: Turn,
     pred,  # ShopBrain Prediction: calls, injection, proposal, shop_calls, lm_calls (None if it crashed)
-    live: dict,  # what Live received from ask_shop (after the output gate)
+    live: dict,  # what Live received from ask_brain (after the output gate)
     flags=(),  # the gate's flags on the raw answer
     *,
     latency_s: float = 0.0,

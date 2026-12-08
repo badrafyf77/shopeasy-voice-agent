@@ -9,7 +9,7 @@ from google.adk.runners import Runner
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 from shopeasy.config import load_limits
-from shopeasy.core.gate import OutputGate, ShopAnswer
+from shopeasy.core.gate import BrainAnswer, OutputGate
 from shopeasy.core.limits import CallTimer
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
@@ -36,7 +36,7 @@ def sara_script(sent):
     if text == "yes":
         return call("confirm_identity", confirmed=True)
     if text.startswith("where"):
-        return call("ask_shop", request_en=text, customer_words=text, language="en")
+        return call("ask_brain", request_en=text, customer_words=text, language="en")
     for fr in sent.function_responses:
         r = fr.response
         if r.get("status") == "confirm_name":
@@ -125,10 +125,10 @@ async def test_sara_declares_five_tools_with_enums_and_runs_with_the_live_config
         "verify_customer",
         "confirm_identity",
         "confirm_action",
-        "ask_shop",
+        "ask_brain",
         "transfer_to_human",
     }
-    language = decls["ask_shop"].parameters_json_schema["properties"]["language"]
+    language = decls["ask_brain"].parameters_json_schema["properties"]["language"]
     reason = decls["transfer_to_human"].parameters_json_schema["properties"]["reason"]
     assert language["enum"] == ["darija", "fr", "en", "msa", "other"] and reason["enum"] == list(
         HANDOFF_REASONS
@@ -140,18 +140,20 @@ async def test_sara_declares_five_tools_with_enums_and_runs_with_the_live_config
     assert config.speech_config.language_code is None  # Live follows the caller's language
 
 
-async def test_greeting_identity_and_ask_shop_through_the_code_layer(tmp_path):
-    brain = FakeBrain(ShopAnswer(say="Order SE-1001 arrives on 3 December.", facts=["SE-1001", "3 December"]))
+async def test_greeting_identity_and_ask_brain_through_the_code_layer(tmp_path):
+    brain = FakeBrain(
+        BrainAnswer(say="Order SE-1001 arrives on 3 December.", facts=["SE-1001", "3 December"])
+    )
     async with Call(tmp_path, brain=brain) as c:
         await c.until(lambda: c.said())
         await c.customer("my number is 06 12 34 56 78", "Am I speaking with Yasmine?")
         await c.customer("yes", "Thank you, how can I help?")
         await c.customer("where is my order", "Order SE-1001 arrives on 3 December.")
     assert c.said()[0].startswith("Salam, bonjour!")
-    assert "One moment, I'm checking." in c.said()  # the filler while ask_shop works
+    assert "One moment, I'm checking." in c.said()  # the filler while ask_brain works
     assert c.tools.state.customer_id == "C001" and brain.calls[0]["call_state"]["verified"] is True
     tools = [m["data"]["tool"] for m in c.messages if m["type"] == "call_event" and m["kind"] == "tool_call"]
-    assert tools == ["verify_customer", "confirm_identity", "ask_shop"]
+    assert tools == ["verify_customer", "confirm_identity", "ask_brain"]
 
 
 async def test_monitor_flags_pii_in_saras_speech(tmp_path):
@@ -252,8 +254,47 @@ def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer
     offer = _for_sara(
         call, {"status": "answered", "say": "Shall I cancel it?", "next_action": "confirm_action"}
     )
-    assert "confirm_action" in offer["next"] and "never to ask_shop" in offer["next"]
+    assert "confirm_action" in offer["next"] and "never to ask_brain" in offer["next"]
     early = _for_sara(call, {"status": "wait_for_answer"})
     assert "never say it was" in early["next"]
     call.state.language = None  # not known yet: no reminder
     assert _for_sara(call, {"status": "answered", "say": "ok"}) == {"status": "answered", "say": "ok"}
+
+
+async def test_a_stale_caller_transcript_is_marked_not_shown_as_new_words(tmp_path):
+    """Demo note #2: Live sent the caller's previous words again for a new turn that Sara heard right."""
+    from google.adk.models.llm_response import LlmResponse
+
+    def heard(text):  # Live's input transcript of the caller's turn, then Sara's answer
+        return LlmResponse(input_transcription=types.Transcription(text=text, finished=True), partial=False)
+
+    def stale_live(sent):
+        if sent.text == GREETING_CUE:
+            return say("Salam, bonjour!")
+        if sent.text == "turn 1":
+            return [heard("Ana bghit nsewlek."), *say("Your phone number, please?")]
+        if sent.text == "turn 2":  # the caller said a number; Live's transcript repeats turn 1
+            return [heard("Ana bghit nsewlek."), *say("Thank you.")]
+        if sent.text == "turn 3":
+            return [heard("Oui."), *say("Perfect.")]
+        return []
+
+    async with Call(tmp_path, respond=stale_live) as c:
+        await c.until(lambda: "Salam, bonjour!" in c.said())
+        for turn, answer in (
+            ("turn 1", "Your phone number, please?"),
+            ("turn 2", "Thank you."),
+            ("turn 3", "Perfect."),
+        ):
+            c.queue.send_content(types.Content(role="user", parts=[types.Part(text=turn)]))
+            await c.until(lambda a=answer: a in c.said())
+    caller = [m for m in c.messages if m["type"] == "input_transcript" and not m["partial"]]
+    assert [m.get("repeated", False) for m in caller] == [False, True, False]
+    flags = [m["data"] for m in c.messages if m.get("kind") == "transcript_flag"]
+    assert flags == [{"kind": "repeated_input", "hard": False}]
+    roles = [
+        m["type"]
+        for m in c.messages
+        if m["type"] in ("input_transcript", "output_transcript") and not m["partial"]
+    ]
+    assert roles == ["output_transcript"] + ["input_transcript", "output_transcript"] * 3  # turns alternate

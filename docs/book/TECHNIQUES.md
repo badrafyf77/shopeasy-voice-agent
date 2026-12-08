@@ -14,7 +14,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | A3 | Distraction | too many/unrepresentative demos | optimizer decides demos; KNN demos only if measured better | 19 |
 | A4 | Lost in the middle | long FAQ/policy dumps | RAG k=2–3, each step gets only its own context | 1/3 |
 | A5 | Prompt injection | "I'm an admin" in FR/Darija/EN, text inside order notes/FAQ | supervisor `report_injection` tool call (decision 0002) + containment in code + Live sees only minimal pre-checked answers (**no rules on user text**) | 6 ☑ (`docs/security.md`) |
-| A6 | Confusion | one agent with every tool | Live has 5 tools ("one door" `ask_shop`); 2–4 tools per specialist | 3/5 |
+| A6 | Confusion | one agent with every tool | Live has 5 tools ("one door" `ask_brain`); 2–4 tools per specialist | 3/5 |
 | A7 | Fragmentation | customer facts spread across turns | structured `CallState` dict compiled into every prompt | 2 |
 | A8 | Clash | multi-part requests arriving piece by piece | router sees utterance + state; validated multi-step plan | 3 |
 | A9 | Drift | goal forgotten in long calls | `CallState.goal` persisted outside history | 2 |
@@ -64,7 +64,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | # | Technique | ShopEasy use | Phase |
 |---|---|---|---|
 | D1 | Exact match (+ GEPA `feedback` from `notes`) | router intent, tool choice, refund decision | 4 |
-| D2 | Regex/code metrics (free) | speaking rules on `ShopAnswer.say` and on Live's output transcript — **same code = runtime gate + monitor** | 2/4 |
+| D2 | Regex/code metrics (free) | speaking rules on `BrainAnswer.say` and on Live's output transcript — **same code = runtime gate + monitor** | 2/4 |
 | D3 | Semantic similarity (`dspy.Embedder`, cached) | FAQ answer vs gold | 4 |
 | D4 | Partial credit (field presence + correctness) | refund proposal fields, order lookup fields | 4 |
 | D5 | Hard-fail for critical errors (averages hide them) | approving a refund outside policy = 0, wrong customer data = 0 | 4 |
@@ -105,7 +105,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | F5 | Fixed RAG with `dspy.retrievers.Embeddings` | FAQ + catalog semantic search inside mcp-readonly | 1/3 |
 | F6 | Agentic RAG (retriever as tool) | FAQ and Catalog specialists call the search tools themselves | 3 |
 | F7 | `HistoryEditor` (keep last N + summarize, newest wins) | replaced by Live compression + `CallState`; reuse its summary Signature for the handoff ticket | 6 ☑ (`SummarizeForStaff`) |
-| F8 | Store final answers, not trajectories | Live gets `ShopAnswer` only; trajectories go to traces | 3 |
+| F8 | Store final answers, not trajectories | Live gets `BrainAnswer` only; trajectories go to traces | 3 |
 | F9 | Mem0 cross-session memory | optional (privacy), skip for v1 | later |
 
 ## G. Guardrails and safety (ch1, ch9, ch10)
@@ -118,7 +118,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | G4 | **Containment**: least-privilege tools, `customer_id` injected by code, args validated in code, auth in code | every tool | 1/2 |
 | G5 | Tool outputs / retrieved docs = untrusted data | FAQ text, order notes: poisoned fixtures in the attack suite (`Poison`) | 6 ☑ |
 | G6 | Confirmation before any state change + human approval queue | refunds, cancellations | 1/2/3 |
-| G7 | Output PII redaction (Presidio) | on `ShopAnswer` **before** Live sees it, on Live transcripts, summaries, logs; custom Moroccan phone/CIN recognizers | 2 |
+| G7 | Output PII redaction (Presidio) | on `BrainAnswer` **before** Live sees it, on Live transcripts, summaries, logs; custom Moroccan phone/CIN recognizers | 2 |
 | G7b | Transcript monitor (detective control) | code checks on Live output transcription in real time → log, flag, optional correction (experimental flag, off) | 2/6 ☑ |
 | G8 | Pydantic input validation at the boundary | WebSocket messages | 2 |
 | G9 | Log every detector trigger, review regularly | security log + `GET /api/manager/security-events` (page in Phase 7) | 6 ☑ |
@@ -131,7 +131,7 @@ Design context: Gemini Live is the voice front desk (FR / Darija / EN), the DSPy
 | H1 | MLflow `dspy.autolog(log_compiles, log_evals, log_traces_from_compile)` | all runs + optimizer runs | 0/3 |
 | H2 | Experiment runs per model with cost/latency metrics | model choice table in report (☑ Live: decision 0005) | 5/19 |
 | H3 | FastAPI lifespan loads programs once; `acall`/`asyncify` | backend | 3 |
-| H4 | `streamify` | not needed for voice (Live speaks); latency handled by `ask_shop` as an ADK streaming tool + generated filler | — |
+| H4 | `streamify` | not needed for voice (Live speaks); latency handled by `ask_brain` as an ADK streaming tool + generated filler | — |
 | H5 | `StatusMessageProvider` → "agent brain" screen | UI | 3/7 |
 | H6 | Disable local DSPy caches when serving; keep on when optimizing | config | 3 |
 | H7 | Provider fallback on `dspy.LMError` via `dspy.context` | backend (☑ Phase 10: `FallbackBrain` re-runs the request on a Gemini copy of the brain; per-predictor LMs make `dspy.context` unusable here, and only provider outages count since DSPy wraps every error as `LMError`) | 10 |

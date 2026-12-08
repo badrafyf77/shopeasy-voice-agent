@@ -1,5 +1,6 @@
 import asyncio
 import dataclasses
+from datetime import date
 
 import pytest
 from shopeasy.config import load_limits
@@ -30,10 +31,15 @@ def test_customer_id_only_once_verified():
 
 def test_prompt_state_is_compact_and_structured():
     s = CallState(
-        call_id="c1", language="darija", goal="cancel the blender order", active_order_id="SE-100005"
+        call_id="c1",
+        language="darija",
+        goal="cancel the blender order",
+        active_order_id="SE-100005",
+        today=date(2026, 12, 1),
     )
     s.open_proposals["PR-1"] = ProposalRef(proposal_id="PR-1", type="cancellation", order_id="SE-100005")
     assert s.for_prompt() == {
+        "today": "Tuesday 01 December 2026",
         "language": "darija",
         "verified": False,
         "goal": "cancel the blender order",
@@ -69,7 +75,7 @@ async def test_outcome_set_earlier_wins_at_end():
 
 
 def test_limits_come_from_the_config_file():
-    assert (LIMITS.specialist_react_turns, LIMITS.ask_shop_timeout_s, LIMITS.brain_llm_calls_per_call) == (
+    assert (LIMITS.specialist_react_turns, LIMITS.ask_brain_timeout_s, LIMITS.brain_llm_calls_per_call) == (
         4,
         12,
         40,
@@ -104,7 +110,7 @@ def test_brain_call_budget():
     assert not charge_brain_calls(s, LIMITS, 1) and brain_budget_left(s, LIMITS) == 0
 
 
-FAST = dataclasses.replace(LIMITS, ask_shop_progress_update_s=0.05, ask_shop_timeout_s=0.2)
+FAST = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.2)
 
 
 async def stream(delay):

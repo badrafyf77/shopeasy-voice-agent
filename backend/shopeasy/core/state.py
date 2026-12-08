@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -33,6 +33,9 @@ class Counters(BaseModel):
 class CallState(BaseModel):
     call_id: str
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    today: date = Field(
+        default_factory=date.today
+    )  # the shop's date; evals pin it to the seed's (decision 0008)
     language: Language | None = None
     identity: Identity = Identity()
     goal: str | None = None  # what the customer wants, kept even when Live's history is compressed
@@ -50,6 +53,7 @@ class CallState(BaseModel):
     def for_prompt(self) -> dict:
         """The compact state the brain gets with every request (no history, no raw tool payloads)."""
         return {
+            "today": self.today.strftime("%A %d %B %Y"),
             "language": self.language,
             "verified": self.customer_id is not None,
             "goal": self.goal,

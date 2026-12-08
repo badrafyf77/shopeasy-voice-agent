@@ -61,6 +61,8 @@ class LiveCall:
         # capped so a model that keeps leaking cannot loop on corrections
         self._corrections_left = 2 if correct_hard_flags else 0
         self._corrected_this_turn = False
+        self._last_caller: str | None = None  # the caller's last finished turn, and whether Sara spoke since
+        self._sara_since_caller = False
 
     @property
     def call_id(self) -> str:
@@ -95,11 +97,14 @@ class LiveCall:
     def customer_typed(self, text: str) -> None:
         self.tools.note_customer_turn()
         self._transcript("customer", text)
+        self._last_caller, self._sara_since_caller = text.strip(), False
 
-    def _transcript(self, role: str, text: str) -> None:
+    def _transcript(self, role: str, text: str, repeated: bool = False) -> None:
         """Finished turns go to the call log, PII-masked by the observer and kept 30 days (ARCHITECTURE §8).
         Audio is never stored."""
-        self.tools._emit("transcript", {"role": role, "text": text})
+        self.tools._emit(
+            "transcript", {"role": role, "text": text} | ({"repeated": True} if repeated else {})
+        )
 
     def _end(self, reason: str) -> None:
         if not self._ending:
@@ -135,8 +140,9 @@ class LiveCall:
                     async for event in events:
                         started = True
                         for message in event_to_browser_messages(event):
+                            stop = self._on_message(message)  # may mark the message before it is sent
                             await self.send(message)
-                            if self._on_message(message):
+                            if stop:
                                 return
                 return
             except Exception as exc:  # noqa: BLE001 - surface model/session failures to the browser
@@ -156,9 +162,18 @@ class LiveCall:
         kind = message["type"]
         if kind == "input_transcript" and not message["partial"]:  # a spoken customer turn, transcribed
             self.tools.note_customer_turn()
-            self._transcript("customer", message["text"])
+            # Live sometimes sends the caller's previous turn again for a new one (demo note #2, failure log
+            # 2026-12-08): Sara heard the new words, only the transcript is stale. Text alone cannot tell it
+            # from a real repeat, so the line is marked, not dropped.
+            repeated = message["text"].strip() == self._last_caller and self._sara_since_caller
+            if repeated:
+                message["repeated"] = True
+                self.tools._emit("transcript_flag", {"kind": "repeated_input", "hard": False})
+            self._transcript("customer", message["text"], repeated=repeated)
+            self._last_caller, self._sara_since_caller = message["text"].strip(), False
         if kind == "output_transcript" and not message["partial"]:
             self._transcript("sara", message["text"])
+            self._sara_since_caller = True
         if kind == "output_transcript" and message["partial"]:  # chunks; the finished text repeats them
             self._flag(self.monitor.feed(message["text"]))
             self._spoke_since_ending = bool(self._ending)

@@ -1,7 +1,7 @@
 # 0004: Gemini Live on ADK 2.16 (versions, streaming tools)
 
 - Status: **accepted** (Phase 5, 2026-12-05). The model choice is decision 0005.
-- Context: plan task 5.1 (check ADK against the candidate Live models) and ARCHITECTURE §3 (`ask_shop` and
+- Context: plan task 5.1 (check ADK against the candidate Live models) and ARCHITECTURE §3 (`ask_brain` and
   `transfer_to_human` as ADK streaming tools with a generated filler).
 - Evidence: `backend/tests/spikes/test_spike_c_live_streaming_tool.py` (free, runs in CI). A scripted fake
   Live model (`backend/shopeasy/live/fake_live.py`) replaces Gemini, so ADK's real `run_live` flow runs.
@@ -30,13 +30,13 @@ instruction, no input, closed at once: no tokens).
 |---|---|
 | Async-generator tool = streaming tool | ✅ ADK starts it in the background and at once sends `{"status": "The function is running asynchronously and the results are pending."}` as a full response, so the model can speak its filler |
 | What happens to each value the tool yields | it goes to the model as a **partial** function response with **the same call id** (`send_tool_response` on Gemini) |
-| Do the yielded results show up as `run_live` events? | ❌ only the "pending" response does. The UI and the harness must get the real `ask_shop` results from the code layer's observer, not from ADK events |
+| Do the yielded results show up as `run_live` events? | ❌ only the "pending" response does. The UI and the harness must get the real `ask_brain` results from the code layer's observer, not from ADK events |
 | Tool declaration | the docstring becomes the description the model sees |
 
 ## Choices made from this
-- `ask_shop` stays a streaming tool (pending → filler → answer). `transfer_to_human` is a normal blocking
+- `ask_brain` stays a streaming tool (pending → filler → answer). `transfer_to_human` is a normal blocking
   tool: creating a ticket takes milliseconds, so a filler would only add a turn.
-- When the brain answers with `next_action: handoff`, `ask_shop` creates the ticket in code. Live only
+- When the brain answers with `next_action: handoff`, `ask_brain` creates the ticket in code. Live only
   relays the callback, so a handoff never depends on Live making one more tool call.
 - ADK 2.16 builds tool declarations as JSON schema; `Literal` arguments (language, handoff reason) become
   `enum`s (`tests/live/test_sara.py`).
@@ -51,20 +51,20 @@ layer and MCP servers on a scratch shop copy, the free keyword fake brain (no Op
 |---|---|
 | Does Live accept a later response on the same call id and speak it? | ✅ the pending response, then the answer as a partial response; Sara spoke the answer |
 | Typed text turns (cues and customer text) | ✅ work on `gemini-4-live` |
-| Delegation | ✅ `ask_shop(request_en="Is delivery free in Casablanca?", language="darija")`, customer words verbatim |
+| Delegation | ✅ `ask_brain(request_en="Is delivery free in Casablanca?", language="darija")`, customer words verbatim |
 | Customer turn → first audio | 0.6 s ✅ |
 | Customer turn → answer starts | ❌ **9 s** although the brain took 0.2 s: Sara spoke a filler *before* calling the tool (the call came 4.2 s after the question), then a second filler after "pending" |
 | Filler content | ✅ no facts ("Khalik m3aya…", "Tanjawb m3ak…"), varied |
 | Monitor | ✅ flagged the 3-sentence greeting (`too_many_sentences`) |
 
-Fix (root cause in the instruction, `live/agent.py`): "call ask_shop at once, before you speak", and
+Fix (root cause in the instruction, `live/agent.py`): "call ask_brain at once, before you speak", and
 the filler is tied to the pending/still_working result.
 
 Second call, same two turns, after the fix (`gemini-4-live-v2.jsonl`):
 
 | From the customer's question | Call 1 | Call 2 (fixed) |
 |---|---|---|
-| `ask_shop` called | +4.2 s | **+0.5 s** |
+| `ask_brain` called | +4.2 s | **+0.5 s** |
 | first audio | +0.6 s | +1.3 s (the filler, after the call) |
 | answer starts | +9.0 s | **+5.0 s** |
 | spoken turns | 3 (filler, filler, answer) | 2 (filler, answer) |

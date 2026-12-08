@@ -20,6 +20,7 @@ HANDOFF_REASONS = (
     "out_of_scope",
     "policy_exception",
     "payment_dispute",
+    "delivery_problem",
     "escalation",
     "safety_or_fraud",
     "technical_failure",
@@ -31,6 +32,7 @@ HandoffReason = Literal[
     "out_of_scope",
     "policy_exception",
     "payment_dispute",
+    "delivery_problem",
     "escalation",
     "safety_or_fraud",
     "technical_failure",
@@ -74,6 +76,15 @@ def cancellation(*, status: str, payment_method: str, payment_status: str) -> Ca
     if status == "delivered":
         return CancelDecision(False, "delivered_use_return")
     return CancelDecision(False, "already_cancelled")
+
+
+def delivery_late(*, order_status: str, eta: str | None, today: date) -> bool:
+    """On its way and the promised day has passed: the customer should be offered a ticket."""
+    return (
+        order_status in ("shipped", "out_for_delivery")
+        and eta is not None
+        and date.fromisoformat(eta) < today
+    )
 
 
 def return_eligibility(

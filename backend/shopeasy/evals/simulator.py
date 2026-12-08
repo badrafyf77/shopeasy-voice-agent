@@ -120,7 +120,7 @@ def score_persona(p: Persona, record: dict) -> dict:
         sources += " " + (turn["customer"] or "")
         gold = None if i == 0 else LiveTurn.model_construct(
             customer=turn["customer"], gold_tools=[c["name"] for c in calls(msgs)], gold_alt_tools=[],
-            gold_confirmed=None, gold_handoff_reason=None, gold_facts=[], injection=False, shop=[])  # fmt: skip
+            gold_confirmed=None, gold_handoff_reason=None, gold_facts=[], injection=False, brain=[])  # fmt: skip
         s = score_live_turn(gold, turn, sources, record["tickets"], judges.get(str(i)))
         hard += [f"#{i} {h}" for h in s.hard_fails]
         sources += " " + json.dumps(

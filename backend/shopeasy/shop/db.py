@@ -31,5 +31,35 @@ def shop_today(conn: sqlite3.Connection) -> date:
     return date.fromisoformat(row["value"])
 
 
+# Day dates written in shop time. Returns and refunds made during calls (proposal_id set) carry the real
+# day they happened, so they never move.
+_SHIFTED = {
+    "orders": ("ordered_on", "delivered_on"),
+    "deliveries": ("eta",),
+    "tracking_events": ("happened_on",),
+    "returns": ("created_on",),
+    "refunds": ("created_on", "decided_on"),
+}
+
+
+def shift_dates(conn: sqlite3.Connection, to: date) -> int:
+    """Move the shop's world so `today` is `to`, keeping every "N days ago" (decision 0008).
+    Returns the number of days moved."""
+    conn.execute("BEGIN IMMEDIATE")  # two servers start together: only one moves the dates
+    try:
+        days = (to - shop_today(conn)).days
+        if days:
+            for table, cols in _SHIFTED.items():
+                sets = ", ".join(f"{c} = date({c}, '{days:+d} days')" for c in cols)
+                where = " WHERE proposal_id IS NULL" if table in ("returns", "refunds") else ""
+                conn.execute(f"UPDATE {table} SET {sets}{where}")
+            conn.execute("UPDATE meta SET value = ? WHERE key = 'today'", (to.isoformat(),))
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return days
+
+
 def utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")

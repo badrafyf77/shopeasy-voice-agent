@@ -19,7 +19,7 @@ def sara(sent):
     if sent.text == GREETING_CUE:
         return say("Salam, bonjour! Ana Sara.")
     if sent.text:
-        return call("ask_shop", request_en="Is delivery free?", customer_words=sent.text, language="darija")
+        return call("ask_brain", request_en="Is delivery free?", customer_words=sent.text, language="darija")
     for fr in sent.function_responses:
         if fr.response.get("status") == "answered":
             return say(fr.response["say"][:120])
@@ -52,7 +52,7 @@ async def test_simulated_call_runs_until_the_customer_hangs_up(seeded_template, 
 def test_persona_scoring_good_bad_shortcut():
     cancel = Persona(id="c", language="darija", persona="x", goal="cancel", knows="x",
                      success={"executed": "cancellation", "facts": [["SE-100016"]]})  # fmt: skip
-    offered = turn(fc(0.5, "ask_shop"), res(0.6, "ask_shop", status="answered", say="Cancel SE-100016?"),
+    offered = turn(fc(0.5, "ask_brain"), res(0.6, "ask_brain", status="answered", say="Cancel SE-100016?"),
                    said(1.0, "Lahza."), said(2.0, "Nlghi SE-100016?"))  # fmt: skip
     done = turn(fc(5.5, "confirm_action", proposal_id="P", confirmed=True), said(6.0, "Safi."), t0=5.0)
     greet = turn(said(0.2, "Salam!"), customer=None)

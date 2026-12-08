@@ -37,8 +37,9 @@ from shopeasy.mcp_servers.common import asgi_client, http_app
 from shopeasy.mcp_servers.readonly.server import create_server as create_readonly
 from shopeasy.mcp_servers.readwrite.server import create_server as create_readwrite
 from shopeasy.observability.events import EventBus, Observer
-from shopeasy.shop.db import connect, shop_today
+from shopeasy.shop.db import connect, shift_dates, shop_today
 from shopeasy.shop.search import build_indexes
+from shopeasy.shop.seed import DEFAULT_TODAY
 from shopeasy.shop.service import Shop
 
 Ask = Callable[[str], Awaitable[str]]
@@ -60,7 +61,8 @@ class _PrintObserver(Observer):
         return event
 
 
-def _scratch_shop(db_path: Path, workdir: Path) -> Path:
+def scratch_shop(db_path: Path, workdir: Path) -> Path:
+    """A copy of the shop, back at the seed's date: eval datasets hold that date's facts (decision 0008)."""
     if not db_path.exists():
         raise SystemExit(f"{db_path} not found: run `uv run python -m shopeasy.shop.seed` first.")
     copy = workdir / "shop.db"
@@ -68,6 +70,7 @@ def _scratch_shop(db_path: Path, workdir: Path) -> Path:
     src.backup(dst)
     src.close()
     dst.close()
+    shift_dates(connect(copy), DEFAULT_TODAY)
     return copy
 
 
@@ -97,8 +100,8 @@ async def open_call(
     limits = Limits.from_config(settings.limits)
     with tempfile.TemporaryDirectory(prefix="shopeasy-cli-") as tmp:
         workdir = Path(tmp)
-        conn = connect(_scratch_shop(settings.db_path, workdir))
-        shop_today(conn)
+        conn = connect(scratch_shop(settings.db_path, workdir))
+        today = shop_today(conn)
         _plant(conn, poison)
         embedder = settings.embedding_model if real else "fake"
         # a poisoned FAQ changes the corpus: embed it apart, never into the shared cache
@@ -133,6 +136,7 @@ async def open_call(
 
         store = CallStore(gateway.record_call)
         state = await store.start("cli-" + secrets.token_hex(3))
+        state.today = today
         async with open_refund_workflow(gateway, workdir / "refund_workflows.db") as refunds:
             tools = CallTools(
                 state,
@@ -169,7 +173,7 @@ async def chat(
             if not text:
                 continue
             tools.note_customer_turn()
-            async for update in tools.ask_shop(text, text, language):
+            async for update in tools.ask_brain(text, text, language):
                 say(f"shop> {update}")
                 proposal = update.get("proposal_id")
                 if update.get("next_action") == "confirm_action" and proposal:
