@@ -354,8 +354,11 @@ soft `speech_without_text` flag (note #4). 12.2: hashes of Sara's instruction an
 the model ids asked for and served. 12.3: L1, L2, L3 and the simulator write the same trace (kept next to each
 report, gitignored). 12.4: `trace.state_of` tags each step. 12.5: one stereo WAV per real call (caller left,
 Sara right). 12.6: the **Review calls** tab. Checked free: a fake text call and a fake Live call each give one
-whole trace (`test_trace.py`), the review page and the button in Playwright (7 e2e). Left for you: one real call
-to see it whole, then review 3 calls (12.6's done-when).
+whole trace (`test_trace.py`), the review page and the button in Playwright (7 e2e). Then 3 real calls (Reda,
+Karim, Omar), each whole in its trace with audio, and all 3 reviewed on the page (12.6's done-when): all Fail,
+with your notes; the caller said "solved" only for Karim. What they showed (Sara answering alone instead of asking
+the brain, repeated `ask_brain`, the brain choosing an order that hasn't shipped, a ticket at the first timeout, no
+trace for a brain turn that timed out) is fixed in Phase 13 (13.8).
 
 **Exit:** a real call appears whole in the review page. **Evals book:** A5, B1, B16, E14, F5, F7, G1, G2, G5, G13.
 
