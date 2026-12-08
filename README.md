@@ -74,7 +74,8 @@ docker compose up --build
 
 - Backend health: http://127.0.0.1:8000/health
 - MLflow UI: http://127.0.0.1:5000
-- The app: http://127.0.0.1:8080/call (manager desk: `/manager`, with `SHOPEASY_ADMIN_TOKEN`)
+- The app: http://127.0.0.1:8080/call (manager desk: `/manager`, with `SHOPEASY_ADMIN_TOKEN`; its **Review calls** tab shows one call at a time: audio, transcript, brain steps, versions, $, and your Pass / Fail / Defer labels, keys N/P/F/D)
+- Real calls are recorded (`data/call-audio/`, one stereo WAV per call; `SHOPEASY_RECORD_CALLS=false` turns it off) and each call's log in `data/logs/calls/` is its whole trace (decision 0009)
 
 Without Docker:
 

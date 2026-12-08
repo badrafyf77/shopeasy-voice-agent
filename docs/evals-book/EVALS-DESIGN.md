@@ -497,10 +497,10 @@ Paid runs (brain calls on synthetic traces, judge runs) each get a cost estimate
 
 - **Q1.** Can we record the audio of friends' calls? It would use fake customers and stay in `data/`, which git ignores.
   Without audio we cannot tell an ASR error (`Hear`) or a missing transcript (`Speak`, demo note #4) from an agent
-  error (ch8).
+  error (ch8). **Answered 2026-12-08: yes** (decision 0009).
 - **Q2.** Which friend is the second Darija annotator?
 - **Q3.** How is the caller's "was it solved?" asked: does Sara ask at the end, or is there a thumbs button on the call
-  page?
+  page? **Answered 2026-12-08: a Yes / No button on the call page after hanging up** (decision 0009).
 - **Q4.** What threshold does each failure mode get? Decide this after the first prevalence table, not before.
 
 ---

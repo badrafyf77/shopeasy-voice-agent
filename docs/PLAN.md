@@ -345,6 +345,18 @@ same Sara prompt the same hour. The gate also runs faster (12 → 9.5 min). 11.8
 | 12.6 | **Minimal review page** in `/manager`. It shows one call at a time: audio, transcript, collapsible brain steps and tools, versions, latency and $. Pass / Fail / Defer, with a note required on Fail; you can mark the turn that broke. Hotkeys N/P/F/D, a "N left" counter, and labels editable with history | you review 3 calls with it |
 | 12.7 | PR "Phase 12" | merged |
 
+**Result (2026-12-08, branch `phase-12-tracing`, decision 0009):** your answers: Q1 = yes (real calls are recorded),
+Q3 = a Yes / No button on the call page. 12.1: the call log is the trace (MLflow is not reachable here, so the
+trace does not depend on it); a `brain_turn` per `ask_brain` holds the route, each shop call with its result, ms
+and retrieved ids by rank, the answer before and after the gate, and every LM call (served model, ms, tokens,
+$); Live's raw transcript messages and each Sara turn's audio seconds next to her word count are in it, with a
+soft `speech_without_text` flag (note #4). 12.2: hashes of Sara's instruction and tools and of the brain program,
+the model ids asked for and served. 12.3: L1, L2, L3 and the simulator write the same trace (kept next to each
+report, gitignored). 12.4: `trace.state_of` tags each step. 12.5: one stereo WAV per real call (caller left,
+Sara right). 12.6: the **Review calls** tab. Checked free: a fake text call and a fake Live call each give one
+whole trace (`test_trace.py`), the review page and the button in Playwright (7 e2e). Left for you: one real call
+to see it whole, then review 3 calls (12.6's done-when).
+
 **Exit:** a real call appears whole in the review page. **Evals book:** A5, B1, B16, E14, F5, F7, G1, G2, G5, G13.
 
 ---
