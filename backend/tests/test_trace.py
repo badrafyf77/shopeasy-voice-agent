@@ -28,6 +28,7 @@ async def test_a_text_call_leaves_one_trace_with_every_part(shop_db, tmp_path):
                          trace={"scenario": "demo"}) as tools:  # fmt: skip
         for words in ("where is my order", "is delivery free"):
             tools._emit("transcript", {"role": "customer", "text": words})
+            tools.note_customer_turn()
             async for _ in tools.ask_brain(words, words, "en"):
                 pass
     t = only_trace(tmp_path)

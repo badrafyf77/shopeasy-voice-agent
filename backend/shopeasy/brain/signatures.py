@@ -48,7 +48,9 @@ class Supervise(dspy.Signature):
 
 FIND_ORDER = (
     "by its number if the customer gave one; otherwise list the customer's orders and match what they "
-    "describe: product, date, payment, or the last one. If two or three orders fit, ask which one, naming "
+    'describe: product, date, payment, or the last one. "The last one" is the newest order that fits what '
+    "they say: if it arrived, or they want to return it, the most recently delivered order, not a newer one "
+    "still on its way. If two or three orders fit, ask which one, naming "
     "each by product and date. A number that is not one of the customer's orders may have been misheard "
     "on the phone: list their orders and ask which one, by product and date"
 )
@@ -105,7 +107,9 @@ class ReturnsRefundsTask(SpecialistTask):
     30 days whatever its state: never ask a defective item's customer whether it is unused.
     get_return_policy with the order id already lists the order's items (order_item_id, name) and what
     each allows: once you know the order, do not call get_order for a return (every call makes the
-    customer wait). If a detail is missing, ask for it in `say`. A proposal only
+    customer wait). If a detail is missing, ask for it in `say`. An order not delivered yet
+    cannot be returned: if it has not shipped, say it can still be cancelled and ask whether they want
+    that; never tell them to wait for the delivery. A proposal only
     prepares the action: the customer must confirm it, and every refund then needs a person's approval,
     so never promise the refund. {RULES}"""
 

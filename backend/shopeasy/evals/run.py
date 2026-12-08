@@ -63,6 +63,7 @@ async def run_scenario(
             tools._emit(
                 "transcript", {"role": "customer", "text": turn.customer_words}
             )  # as a real call's trace
+            tools.note_customer_turn()
             started = time.perf_counter()
             updates = [
                 u async for u in tools.ask_brain(turn.request_en, turn.customer_words, scenario.language)

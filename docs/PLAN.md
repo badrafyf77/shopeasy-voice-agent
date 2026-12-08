@@ -384,6 +384,16 @@ trace for a brain turn that timed out) is fixed in Phase 13 (13.8).
 | 13.10 | PR "Phase 13" | merged |
 
 PAID (ask, ~$1): brain calls during the real and synthetic calls, LLM-written caller lines, axial grouping.
+Your call (2026-12-08): $2 at most for the whole phase, no need to ask per run below that.
+**13.8 first (2026-12-08, your call):** the 5 failures of your 3 Phase 12 calls are fixed before the friends call,
+so their calls show new failures. 1: one `ask_brain` per customer turn (a repeat gets `already_asked`); 2: one
+retry after a timeout, a ticket only after the second; 3: Sara asks the brain for every follow-up, also after a
+ticket, promises nothing "later", and a wanted follow-up/ticket goes to `transfer_to_human`; 4: the brain's "last
+order" that arrived is the latest delivered one, an unshipped order is offered a cancellation; 5: a timed-out
+brain attempt leaves an `unfinished` brain turn in the trace. Checked: tests (free); Karim's turns replayed on the
+brain; golden-case candidates `evals/datasets/golden_candidates.yaml` 3/3 on Live; the v1 gate failed on known
+flakes only (failure log, 2026-12-08). Spent ~$0.09. Seen on the way: a normal brain turn is 9–11 s against
+the 12 s timeout.
 **Exit:** taxonomy, ~100 labeled calls and the prevalence table. **Evals book:** P2, P3, P4, A1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, E6.
 
 ---

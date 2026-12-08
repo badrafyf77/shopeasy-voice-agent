@@ -12,7 +12,7 @@ live:
     prefix_padding_ms: null
 ask_brain:
   progress_update_s: 5    # "still working" update to Live after this (3 s made answers wait, plan 8.4)
-  timeout_s: 12           # then apology + handoff ticket
+  timeout_s: 12           # then the brain is asked once more; a second timeout: apology + handoff ticket
 call:
   warning_min: 13
   end_min: 15

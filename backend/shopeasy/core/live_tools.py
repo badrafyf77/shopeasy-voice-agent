@@ -60,6 +60,7 @@ class CallTools:
         # customer turns seen (typed or transcribed): a confirm needs one after the question (decision 0004)
         self._turns, self._turn_seen = 0, asyncio.Event()
         self._named_at = 0
+        self._asking, self._asked_at = False, -1  # one ask_brain per customer turn (real calls, 2026-12-08)
         self._offered_at: dict[str, int] = {}
         self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
         self.last_flags: tuple = ()
@@ -190,20 +191,32 @@ class CallTools:
 
     async def ask_brain(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
         """Live's door to the brain (an ADK streaming tool in Phase 5, ARCHITECTURE §3): the answer if it
-        is quick, otherwise a "still_working" update first; after the timeout, a ticket (§4)."""
+        is quick, otherwise a "still_working" update first. After a timeout the brain is asked once more
+        ("retrying"); a second timeout creates a ticket (§4). One ask per customer turn: Live asked 2–3 times
+        for one question on real calls, so a repeat gets "already_asked" and runs nothing."""
         started = time.perf_counter()
-        language = language.strip().lower()
-        self.state.language = language if language in get_args(Language) else "other"
-        self._doing = "starting"
-        task = asyncio.create_task(self._ask_brain(request_en, customer_words))
-        async for update in with_progress_and_timeout(task, self.limits):
-            if update["status"] == "done":
-                yield self._done("ask_brain", started, update["result"])
-            elif update["status"] == "still_working":
-                yield {"status": "still_working", "doing": self._doing}
-            else:
-                out = {"status": "timeout", **await self._ticket("technical_failure")}
-                yield self._done("ask_brain", started, out)
+        if self._asking or not await self._answered_since(self._asked_at):
+            yield self._done("ask_brain", started, {"status": "already_asked"})
+            return
+        self._asking = True
+        try:
+            language = language.strip().lower()
+            self.state.language = language if language in get_args(Language) else "other"
+            self._doing = "starting"
+            for attempt in (1, 2):
+                task = asyncio.create_task(self._ask_brain(request_en, customer_words))
+                async for update in with_progress_and_timeout(task, self.limits):
+                    if update["status"] == "done":
+                        yield self._done("ask_brain", started, update["result"])
+                        return
+                    if update["status"] == "still_working" and attempt == 1:
+                        yield {"status": "still_working", "doing": self._doing}
+                if attempt == 1:
+                    yield self._done("ask_brain", started, {"status": "retrying"})
+            out = {"status": "timeout", **await self._ticket("technical_failure")}
+            yield self._done("ask_brain", started, out)
+        finally:
+            self._asking, self._asked_at = False, self._turns
 
     def _step(self, name: str) -> None:
         self._doing = name
@@ -212,6 +225,8 @@ class CallTools:
     async def _ask_brain(self, request_en: str, customer_words: str) -> dict:
         s = self.state
         started = time.perf_counter()
+        steps: list[str] = []
+        session = None
         try:
             async with self.gateway.brain_session(s.call_id, s.customer_id) as session:
                 pred = await self.brain.acall(
@@ -221,8 +236,15 @@ class CallTools:
                     call_state=s.for_prompt(),
                     session=session,
                     budget=brain_budget_left(s, self.limits),
-                    on_step=self._step,
+                    on_step=lambda name: (steps.append(name), self._step(name)),
                 )
+        except asyncio.CancelledError:  # timed out (or the call ended): the trace still shows how far it got
+            shop_log = list(getattr(session, "log", None) or [])
+            self._emit(
+                "brain_turn",
+                _unfinished_turn(request_en, customer_words, s.language, steps, shop_log, started),
+            )
+            raise
         except Exception:
             log.exception("brain failed")
             return self._unresolved({"status": "technical_problem"})
@@ -326,6 +348,45 @@ class CallTools:
             f"Reason: {reason}. Caller: {who}. Language: {s.language or 'unknown'}. "
             f"Goal: {s.goal or last or 'not stated'}. Active order: {s.active_order_id or 'none'}."
         )
+
+
+def _unfinished_turn(
+    request_en: str, customer_words: str, language, steps: list[str], shop_log: list, started: float
+) -> dict:
+    """A brain turn cut off before it answered, in the same shape as `_brain_turn` (the review page reads both).
+    shortcut: LM calls still running are not listed (the counter lives inside the brain); add them if a hang needs it."""
+    last = steps[-1] if steps else "start"
+    return {
+        "request_en": request_en,
+        "customer_words": customer_words,
+        "language": language,
+        "unfinished": True,
+        "route": [],
+        "specialists": [],
+        "steps": steps,
+        "shop_calls": [
+            {k: c.get(k) for k in ("job", "specialist", "tool", "args", "ms", "error")}
+            | {
+                "output": (c.get("output") or "")[:1000],
+                "retrieved": retrieved(c["tool"], c.get("output") or ""),
+            }
+            for c in shop_log
+        ],
+        "brain_answer": None,
+        "answer": {
+            "say": f"(no answer: stopped during {last})",
+            "facts": [],
+            "next_action": "none",
+            "proposal_id": None,
+        },
+        "gate_flags": [],
+        "injection": False,
+        "proposal": None,
+        "lm": [],
+        "tokens": 0,
+        "cost_usd": 0,
+        "ms": round((time.perf_counter() - started) * 1000),
+    }
 
 
 def _brain_turn(pred, request_en: str, customer_words: str, language, checked, started: float) -> dict:

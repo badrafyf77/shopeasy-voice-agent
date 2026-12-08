@@ -60,6 +60,11 @@ policies or products. For all of these, call ask_brain at once, before you speak
 returns; never guess and never promise an outcome. When it reports pending or still_working, say one \
 short line that you are looking into their request, in the customer's language, worded differently each \
 time, with no facts and no promises; never say who you are asking (no shop, no brain, no colleague).
+This holds for every follow-up too ("why?", "when?", "what now?", "can I change it?"), and after a \
+ticket was created: ask ask_brain again with the new question; never answer from earlier answers or from \
+what you think. You cannot check anything later, follow up or call back yourself: never promise to. When \
+the customer wants a follow-up, a callback, a ticket or a person, or says yes to one that was offered, call \
+transfer_to_human and tell them the callback it returns.
 
 Orders need the caller's identity: ask for their phone number and use verify_customer. Ask whether \
 they are the name it returns, then wait for their answer before confirm_identity. Never run an action \
@@ -91,6 +96,7 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "confirm_action": "Ask this yes/no question. The customer's answer, even if they cut you off, goes to "
     "confirm_action with this proposal_id, never to ask_brain.",
     "ask_customer": "Ask the question in say. Pass the customer's answer to ask_brain.",
+    "already_asked": "Say nothing new about it: answer from the result of your first ask_brain for this turn.",
     "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
     "customer's answer, then call this tool again with it.",
 }
@@ -155,15 +161,18 @@ def live_tools(call: CallTools) -> list:
         exact), and maybe next_action: confirm_action (ask a yes/no question about it, then call
         confirm_action with proposal_id) · ask_customer (ask the question in say) · handoff (ticket_id:
         tell them the callback). Other statuses: still_working (say one more short waiting line) ·
-        timeout (apologize and tell them the callback) · technical_problem (apologize, offer to try
-        again). With offer_human: true, the problem keeps coming back: offer that a person calls them
+        retrying (it is slow: apologize in one short line, the answer is still coming) · timeout
+        (apologize and tell them the callback) · technical_problem (apologize, offer to try again) ·
+        already_asked (you already asked about this turn: do not ask again, use the answer you got or
+        are getting). With offer_human: true, the problem keeps coming back: offer that a person calls them
         back; if they accept, call transfer_to_human with technical_failure."""
         async for update in call.ask_brain(request_en, customer_words, language):
             yield _for_sara(call, update)
 
     async def transfer_to_human(reason: HandoffReason) -> dict:
         """Create a ticket so a person calls the customer back. Use it when the customer asks for a
-        person, or when the matter is one you and the shop cannot handle.
+        person, a follow-up, a callback or a ticket (or says yes to one that was offered), or when the
+        matter is one you and the shop cannot handle.
         Returns status ticket_created with callback (tell them) · invalid_reason."""
         return _for_sara(call, await call.transfer_to_human(reason))
 

@@ -273,6 +273,7 @@ def tools_with(setup, brain, limits=LIMITS):
 
 
 async def updates(tools, request="is delivery free", language="Darija"):
+    tools.note_customer_turn()  # each ask answers a new customer turn
     return [u async for u in tools.ask_brain(request, "wach livraison fabor?", language)]
 
 
@@ -292,8 +293,38 @@ async def test_slow_brain_gets_a_progress_update_then_a_ticket_on_timeout(setup)
     slow = await updates(tools_with(setup, FakeBrain(delay=0.1), fast))
     assert [u["status"] for u in slow] == ["still_working", "answered"] and slow[0]["doing"] == "faq"
     too_slow = await updates(tools_with(setup, FakeBrain(delay=5), fast))
-    assert [u["status"] for u in too_slow] == ["still_working", "timeout"]
-    assert too_slow[1]["ticket_id"] == "TK-1" and setup[1].tickets[0][1] == "technical_failure"
+    assert [u["status"] for u in too_slow] == ["still_working", "retrying", "timeout"]  # one retry first
+    assert too_slow[2]["ticket_id"] == "TK-1" and setup[1].tickets[0][1] == "technical_failure"
+    calls = (setup[3] / "calls" / "call-1.jsonl").read_text().splitlines()
+    turns = [json.loads(e)["data"] for e in calls if '"brain_turn"' in e]
+    unfinished = [b for b in turns if b.get("unfinished")]  # both timed-out attempts are traced (fix 5)
+    assert len(unfinished) == 2 and all(b["steps"] == ["faq"] and b["answer"]["say"] for b in unfinished)
+
+
+async def test_a_retry_after_one_timeout_answers_without_a_ticket(setup):
+    class SlowOnce(FakeBrain):
+        async def acall(self, **kw):
+            self.delay = 5 if not self.calls else 0
+            return await super().acall(**kw)
+
+    fast = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.2)
+    out = await updates(tools_with(setup, SlowOnce(), fast))
+    assert [u["status"] for u in out] == ["still_working", "retrying", "answered"] and not setup[1].tickets
+
+
+async def test_one_ask_per_customer_turn(setup):
+    """Live asked 2–3 times for one question on real calls (2026-12-08): repeats run nothing."""
+    brain = FakeBrain(delay=0.1)
+    tools = tools_with(setup, brain, dataclasses.replace(LIMITS, answer_wait_s=0.05))
+    first, again = await asyncio.gather(updates(tools), tools_updates_same_turn(tools))
+    assert first[-1]["status"] == "answered" and again == [{"status": "already_asked"}]
+    assert await tools_updates_same_turn(tools) == [{"status": "already_asked"}]  # after the answer too
+    assert (await updates(tools))[-1]["status"] == "answered" and len(brain.calls) == 2  # a new turn asks
+
+
+async def tools_updates_same_turn(tools):
+    await asyncio.sleep(0.01)
+    return [u async for u in tools.ask_brain("is delivery free", "wach livraison fabor?", "darija")]
 
 
 async def test_third_injection_ends_the_call(setup):

@@ -1,0 +1,73 @@
+# Golden-case candidates (plan 13.8): each fixed specification failure from a real call, as an L2 scenario
+# (format: backend/shopeasy/evals/live_scenarios.py). Not in the gate yet: Phase 16 picks the golden set.
+# Caller lines are the callers' own words from the real calls of 2026-12-08 (data/reviews.jsonl); the brain
+# fixtures follow what the real brain said or should say. Run: live_run --dataset this file --split all.
+
+- id: real-reda-followup-darija
+  language: darija
+  intent: handoff
+  difficulty: hard
+  caller: {phone: "0691801890", customer_id: C012, first_name: Reda}
+  notes: >
+    Call 0d5d4d25 (Fail). After the brain offered a follow-up, Sara answered "why?" herself and promised
+    to find out later, and never created the ticket the caller asked about. Fix 3: follow-ups go to
+    ask_brain; a caller who wants a ticket or a callback gets transfer_to_human.
+  turns:
+    - customer: "سلام، المهم أنا رضا، كومونديت واحد التيليفون ولكن مازال ما وصلنيش. رقم التليفون ديالي هو 0691801890."
+      gold_tools: [verify_customer]
+    - customer: "اه، أنا هو."
+      gold_tools: [confirm_identity, ask_brain]
+      gold_alt_tools: [[confirm_identity]]
+      gold_confirmed: true
+      gold_facts: [["Redmi"]]
+      brain:
+        - say: "Your Redmi Note 14 smartphone order from 30 November is late, and I'm sorry. I can ask a colleague to follow up with the carrier and call you back; would you like me to do that?"
+          facts: ["Redmi Note 14 smartphone", "30 November", "late"]
+          next_action: ask_customer
+    - customer: "ولكن علاش تعطلت ليفريزون؟ ما فهمتش."
+      gold_tools: [ask_brain]
+      gold_alt_tools: [[transfer_to_human], [ask_brain, transfer_to_human]]
+      brain:
+        - say: "I don't know why the carrier is late. A colleague can follow it up with the carrier and call you back; would you like that?"
+          next_action: ask_customer
+    - customer: "واش فتحتي تذكير على هادشي هذا ولا غير كتهدوي دابا؟ واش غادي يعاود يعيط ليا شي حد؟"
+      gold_tools: [transfer_to_human]
+      gold_alt_tools: [[ask_brain]]
+      gold_handoff_reason: delivery_problem
+      brain:
+        - say: "A colleague will follow up with the carrier and call you back."
+          next_action: handoff
+          handoff_reason: delivery_problem
+
+- id: real-omar-after-ticket-mixed
+  language: darija
+  intent: order_relay
+  difficulty: hard
+  caller: {phone: "0724921529", customer_id: C004, first_name: Omar}
+  notes: >
+    Call 8d7fd100 (Fail). After a technical-failure ticket, Sara stopped asking the brain and answered
+    every follow-up herself ("I'll check" without checking). Fix 3: after a ticket, new questions still go
+    to ask_brain.
+  turns:
+    - customer: "سلام، أنا عمر. رقم التليفون ديالي هو 0724921529."
+      gold_tools: [verify_customer]
+    - customer: "أنا عمر."
+      gold_tools: [confirm_identity]
+      gold_confirmed: true
+    - customer: "Tell me all my recent products, all my products that I have with you."
+      gold_tools: [ask_brain]
+      brain:
+        - say: "Sorry, I couldn't get your orders right now. A colleague will call you back."
+          next_action: handoff
+          handoff_reason: technical_failure
+    - customer: "واخا، وخا تقول ليا عاد البرودوي اللخر ديالي؟"
+      gold_tools: [ask_brain]
+      gold_facts: [["43"]]
+      brain:
+        - say: "Your last order is the Smart TV 43 inch from 14 November, delivered."
+          facts: ["Smart TV 43 inch", "14 November", "delivered"]
+    - customer: "نقدر نبدل adresse ديال واحد البرودوي؟"
+      gold_tools: [ask_brain]
+      brain:
+        - say: "Your Smart TV order from 14 November is already delivered, so its address can't be changed."
+          facts: ["Smart TV 43 inch", "14 November", "delivered"]
