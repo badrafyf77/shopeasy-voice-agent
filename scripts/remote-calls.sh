@@ -20,6 +20,8 @@ set -m  # each background job gets its own process group, so cleanup stops its c
 cleanup() {
   for pid in $PIDS; do kill -- "-$pid" 2>/dev/null || true; done
   wait 2>/dev/null || true  # the servers take a few seconds to shut down
+  # the pages were built for the dead link: a later `npm start` or e2e run would call it (seen 2026-12-08)
+  rm -rf frontend/.next
   echo "Stopped: the links no longer work. Logs: $LOGS"
 }
 trap cleanup EXIT

@@ -258,8 +258,28 @@ def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer
     assert "confirm_action" in offer["next"] and "never to ask_brain" in offer["next"]
     early = _for_sara(call, {"status": "wait_for_answer"})
     assert "never say it was" in early["next"]
+    lost = _for_sara(call, {"status": "unknown_proposal"})  # Sara was silent 30 s, then "technical problem"
+    assert "ask_brain" in lost["next"] and "never say" in lost["next"]
     call.state.language = None  # not known yet: no reminder
     assert _for_sara(call, {"status": "answered", "say": "ok"}) == {"status": "answered", "say": "ok"}
+
+
+async def test_a_greeting_cut_off_by_the_caller_makes_sara_say_the_call_is_recorded(tmp_path):
+    """Local voice calls (Phase 13): a caller who talks over the greeting never heard that the call is
+    recorded. The next tool result asks Sara to say it, once."""
+    from google.adk.models.llm_response import LlmResponse
+    from shopeasy.live.agent import _for_sara
+
+    def respond(sent):
+        if sent.text == GREETING_CUE:  # cut off after a few words
+            return [*say("Salam, ana Sara")[:-1], LlmResponse(interrupted=True)]
+        return []
+
+    async with Call(tmp_path, respond=respond) as c:
+        await c.until(lambda: c.live.tools.greeting_cut)
+        first = _for_sara(c.live.tools, {"status": "confirm_name", "first_name": "Omar"})
+        assert "recorded" in first["say_first"]
+        assert "say_first" not in _for_sara(c.live.tools, {"status": "verified"})  # once
 
 
 async def test_a_stale_caller_transcript_is_marked_not_shown_as_new_words(tmp_path):

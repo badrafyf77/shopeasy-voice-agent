@@ -99,13 +99,21 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "already_asked": "Say nothing new about it: answer from the result of your first ask_brain for this turn.",
     "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
     "customer's answer, then call this tool again with it.",
+    "unknown_proposal": "Nothing was done and nothing is waiting for a yes: never say there was a technical "
+    "problem. Pass the customer's words to ask_brain now.",  # Sara was silent 30 s (Phase 13 voice calls)
 }
+RECORDING_NOTE = (
+    "The caller talked over your greeting: before anything else, tell them in one short sentence, in their "
+    "language, that this call is recorded and transcribed."
+)
 
 
 def _for_sara(call: CallTools, out: dict) -> dict:
     """Every tool result reminds Sara of the caller's language and, when an answer is expected, what to do
     with it (code knows the state; Sara drifted to French on real Darija calls)."""
     out = dict(out)
+    if getattr(call, "greeting_cut", False):
+        out["say_first"], call.greeting_cut = RECORDING_NOTE, False
     if note := NEXT.get(out.get("status")) or NEXT.get(out.get("next_action")):
         out["next"] = note
     if name := LANGUAGE_NAMES.get(call.state.language or ""):

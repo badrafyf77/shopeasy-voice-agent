@@ -24,6 +24,13 @@ from shopeasy.shop.search import SemanticIndex
 CALLBACK_PROMISE = "A person will call you back within 24 hours, on business days from 9:00 to 18:00."
 
 
+def _order_key(order_id: str) -> str:
+    """Reads "SE100017", "se 100017" or "S.E.-100017" as "SE-100017": Live transcribes order numbers without the
+    dash, and the brain passes them on as heard (Phase 13 voice calls)."""
+    key = re.sub(r"[\s.\-_]", "", order_id).upper()
+    return f"SE-{key[2:]}" if re.fullmatch(r"SE\d+", key) else order_id.strip().upper()
+
+
 class ShopError(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(f"{code}: {message}")
@@ -72,7 +79,7 @@ class Shop:
     def _own_order(self, caller: Caller, order_id: str) -> sqlite3.Row:
         row = self.conn.execute(
             "SELECT * FROM orders WHERE id = ? AND customer_id = ?",
-            (order_id.strip().upper(), self._customer(caller)),
+            (_order_key(order_id), self._customer(caller)),
         ).fetchone()
         if row is None:
             raise ShopError("order_not_found", f"No order {order_id} for this customer.")

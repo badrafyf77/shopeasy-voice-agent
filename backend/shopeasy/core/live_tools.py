@@ -61,6 +61,7 @@ class CallTools:
         self._turns, self._turn_seen = 0, asyncio.Event()
         self._named_at = 0
         self._asking, self._asked_at = False, -1  # one ask_brain per customer turn (real calls, 2026-12-08)
+        self.greeting_cut = False  # the caller talked over the greeting: they never heard it is recorded
         self._offered_at: dict[str, int] = {}
         self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
         self.last_flags: tuple = ()

@@ -69,6 +69,7 @@ class LiveCall:
         self.recorder = recorder  # the call's audio (plan 12.5, Q1 = yes); None: not recorded
         self._served: str | None = None  # the Live model version the provider served (plan 12.2)
         self._sara_audio_s, self._sara_words = 0.0, 0  # this Sara turn (demo note #4)
+        self._sara_turns = 0
 
     @property
     def call_id(self) -> str:
@@ -214,6 +215,9 @@ class LiveCall:
         if not audio_s and not words:
             return
         self.tools._emit("sara_turn", {"audio_s": audio_s, "words": words, "interrupted": interrupted})
+        self._sara_turns += 1
+        if self._sara_turns == 1 and interrupted:
+            self.tools.greeting_cut = True
         # shortcut: speech runs at ~2-3 words/s; under 0.5 words/s over 2 s is flagged. Tune it on real calls.
         if not interrupted and audio_s >= 2.0 and words < audio_s * 0.5:
             self.tools._emit("transcript_flag", {"kind": "speech_without_text", "hard": False,
