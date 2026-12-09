@@ -3,16 +3,19 @@ brain:
   specialist_react_turns: 4
   parallel_specialists: 3
   llm_calls_per_call: 40
+  lm_step_timeout_s: 8      # one brain LM request; normal steps took <= 5.6 s (p95 4.3 s), one hung 22 s (2026-12-09)
 live:
   answer_wait_s: 2         # a confirm before the customer answered waits this long for their words
+  confirm_check_timeout_s: 10  # the brain reads the yes before any action (decision 0010); no verdict = nothing runs
   vad:                     # Live's voice detection (plan 8.4); a missing key = Gemini's default
     start_sensitivity: high    # high | low; high hears a short "Ah." (docs/evals/l3-audio.md)
     end_sensitivity: null      # high | low; high cut callers off between digit groups
     silence_ms: null           # silence that ends the caller's turn
     prefix_padding_ms: null
 ask_brain:
-  progress_update_s: 5    # "still working" update to Live after this (3 s made answers wait, plan 8.4)
-  timeout_s: 12           # then apology + handoff ticket
+  progress_update_s: 12   # "still working" update to Live after this (5 s made Sara repeat "I'm looking" on real
+                          # calls; 3 s made answers wait, plan 8.4)
+  timeout_s: 30           # a brain turn took 17–20 s on 2026-12-08 (4 LM calls at 4–7 s); then one retry, then a ticket
 call:
   warning_min: 13
   end_min: 15
@@ -27,4 +30,4 @@ output_gate:
   max_words: 40
   competitors: [Jumia, Amazon, AliExpress, Temu, Shein, Avito, Electroplanet, Marjane]
 privacy:
-  retention_days: 30       # call logs (masked transcripts, events) and the security log
+  retention_days: 30       # call logs (masked transcripts, events) and the security log; labelled calls are kept

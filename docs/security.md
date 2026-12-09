@@ -88,7 +88,8 @@ turn and two per call. Audio cannot be un-said, so this only limits the damage; 
   Tested: the WAV is written and the logs never contain the audio (`test_live_endpoint.py`).
 - **Transcripts** (finished turns, typed or transcribed) go to the per-call log, PII-masked by the observer.
   They are not sent back to the browser (it already has them).
-- **Retention**: call logs and call audio older than 30 days and older security-log lines are deleted at startup and daily
+- **Retention**: call logs and call audio older than 30 days and older security-log lines are deleted at startup and daily,
+  except calls you labelled in the review page: those are kept until you delete them (Phase 13, decision 0009)
   (`config/limits.yaml` `privacy.retention_days`; `test_observability.py::test_retention_…`).
 - **Dev recording mode** (`SHOPEASY_DEV_RECORDING`, off): when on, `PUT /api/dev/recordings/{name}` saves a
   WAV clip to `data/audio/` (gitignored). Admin token, safe names, WAV header and a 10 MB cap. When off, the

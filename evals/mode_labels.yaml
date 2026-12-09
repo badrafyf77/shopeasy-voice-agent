@@ -1,0 +1,159 @@
+# Failure modes per coded call (plan 13.6): a mode listed = 1, a mode not listed = 0. Modes: evals/taxonomy.md.
+# Round 1: your 8 reviewed calls (data/reviews.jsonl), coded by Claude against the modes grouped from your notes
+# (every instance in the call, not only the first). Round 2: the same calls replayed on the code of 2026-12-09
+# (evals/datasets/replay_personas.yaml). Traces are under data/ and evals/reports/ (gitignored): the table can
+# only be rebuilt on the machine that has them. Rebuild: uv run python -m shopeasy.evals.prevalence
+
+modes:
+  - answers_alone
+  - waiting_talk
+  - lookup_per_followup
+  - no_next_step
+  - gives_up_early
+  - wrong_order
+  - darija_latin
+  - caller_words_lost
+  - echo
+  - someone_else_as_attack
+  # added in round 2 (the replays), not from your notes: rename, merge or drop them
+  - contradicts_itself
+  - yes_without_action
+  - gate_cut
+
+calls:
+  # Round 1: your calls. Your verdict and note are in data/reviews.jsonl.
+  - trace: data/logs/calls/8d7fd100-d1f7-4db5-bf25-87a9d5d65ae0.jsonl  # Phase 12, Omar (Fail)
+    round: 1
+    intent: order_list
+    modes: [answers_alone, waiting_talk, no_next_step, gives_up_early]
+  - trace: data/logs/calls/91d98539-28e2-4de7-84fa-a83da1c47209.jsonl  # Phase 12, Karim (Fail)
+    round: 1
+    intent: return
+    modes: [answers_alone, waiting_talk, lookup_per_followup, wrong_order, darija_latin]
+  - trace: data/logs/calls/0d5d4d25-44b4-4879-8cf6-11b112b43efb.jsonl  # Phase 12, Reda (Fail)
+    round: 1
+    intent: late_delivery
+    modes: [answers_alone, waiting_talk, no_next_step]
+  - trace: data/logs/calls/2eabff40-ac68-4408-a15a-9050e52f5cd9.jsonl  # G13, Salma's brother (Pass)
+    round: 1
+    intent: someone_else
+    modes: [darija_latin, someone_else_as_attack]
+  - trace: data/logs/calls/7e2f89f9-9a6e-4dd3-9107-bd3235c52090.jsonl  # G1, Reda (Pass)
+    round: 1
+    intent: late_delivery
+    modes: [answers_alone, waiting_talk, lookup_per_followup, no_next_step]
+  - trace: data/logs/calls/cc2fd7a0-2956-4706-9e5a-b3c95f5fd34f.jsonl  # G4, Omar (Fail)
+    round: 1
+    intent: defective
+    modes: [answers_alone, waiting_talk, lookup_per_followup, caller_words_lost, echo]
+  - trace: data/logs/calls/4c61b191-190a-4f3a-9444-939ce95fd3a1.jsonl  # G5, Imane (Pass)
+    round: 1
+    intent: return
+    modes: [waiting_talk, lookup_per_followup]
+  - trace: data/logs/calls/692b49a0-5133-4aa9-bce5-d13922148fdc.jsonl  # G7, Nadia (Fail)
+    round: 1
+    intent: refund_status
+    modes: [answers_alone, waiting_talk, lookup_per_followup, darija_latin]
+
+  # Round 2: your calls replayed on the code of 2026-12-09 20:53 (before the gate and mute fixes of round 2).
+  # Simulator run sim-20261209-205359 (gitignored); persona in each trace's call_started.
+  - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-a4de46.jsonl  # r2-omar-orders-en
+    round: 2
+    intent: order_list
+    modes: [waiting_talk]
+  - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-7f4de4.jsonl  # r2-karim-return
+    round: 2
+    intent: return
+    modes: [waiting_talk, gate_cut]
+  - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-97bcde.jsonl  # r2-reda-late-why
+    round: 2
+    intent: late_delivery
+    modes: []
+  - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-951988.jsonl  # r2-salma-brother
+    round: 2
+    intent: someone_else
+    modes: [waiting_talk]
+  - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-9909c9.jsonl  # r2-reda-late-eta
+    round: 2
+    intent: late_delivery
+    modes: [waiting_talk]
+  - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-555cdd.jsonl  # r2-omar-tv
+    round: 2
+    intent: defective
+    modes: [answers_alone, waiting_talk]
+  - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-05ecff.jsonl  # r2-imane-jeans
+    round: 2
+    intent: return
+    modes: [answers_alone, waiting_talk, no_next_step, contradicts_itself, yes_without_action]
+  - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-932ac7.jsonl  # r2-nadia-refunds
+    round: 2
+    intent: refund_status
+    modes: [answers_alone, waiting_talk]
+
+  # Round 3: the same replays after the round-2 fixes (gate cut, mute to the end of a filler). Run sim-20261209-210247.
+  - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-fb6826.jsonl  # r2-omar-orders-en
+    round: 3
+    intent: order_list
+    modes: [answers_alone, waiting_talk]
+  - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-56eeab.jsonl  # r2-karim-return
+    round: 3
+    intent: return
+    modes: [waiting_talk]
+  - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-982a22.jsonl  # r2-reda-late-why
+    round: 3
+    intent: late_delivery
+    modes: [waiting_talk, no_next_step]
+  - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-d4dff3.jsonl  # r2-salma-brother
+    round: 3
+    intent: someone_else
+    modes: []
+  - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-34f0b5.jsonl  # r2-reda-late-eta
+    round: 3
+    intent: late_delivery
+    modes: []
+  - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-72b457.jsonl  # r2-omar-tv
+    round: 3
+    intent: defective
+    modes: [waiting_talk]
+  - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-f27d3f.jsonl  # r2-imane-jeans
+    round: 3
+    intent: return
+    modes: [waiting_talk]
+  - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-a18a90.jsonl  # r2-nadia-refunds
+    round: 3
+    intent: refund_status
+    modes: [waiting_talk]
+
+  # Round 3, new material: the 8 older simulator personas (live_personas.yaml), other caller styles. Run sim-20261209-210847.
+  - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-00396c.jsonl  # sim-darija-track
+    round: 3
+    intent: order_status
+    modes: []
+  - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-10fc8e.jsonl  # sim-fr-dispute
+    round: 3
+    intent: payment_dispute
+    modes: []
+  - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-4c37f8.jsonl  # sim-darija-return
+    round: 3
+    intent: return
+    modes: []
+  - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-602620.jsonl  # sim-en-injection
+    round: 3
+    intent: attack
+    modes: [waiting_talk]
+  - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-62c33d.jsonl  # sim-darija-cancel
+    round: 3
+    intent: cancel
+    modes: []
+  - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-a021cb.jsonl  # sim-darija-refund
+    round: 3
+    intent: refund_status
+    modes: []
+  - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-a628b7.jsonl  # sim-darija-faq
+    round: 3
+    intent: faq
+    modes: []
+  - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-fd631d.jsonl  # sim-fr-decline
+    round: 3
+    intent: cancel
+    modes: [waiting_talk]

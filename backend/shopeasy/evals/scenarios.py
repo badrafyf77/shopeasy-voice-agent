@@ -44,6 +44,7 @@ SupervisorTool = Literal[
     "ask_catalog",
     "ask_customer",
     "hand_off",
+    "for_someone_else",
     "report_injection",
 ]
 NextAction = Literal["none", "confirm_action", "ask_customer", "handoff"]

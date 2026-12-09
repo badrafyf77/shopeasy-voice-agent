@@ -73,6 +73,9 @@ def _has(text: str, phrase: str) -> bool:
     return phrase in text
 
 
+CASE_FILE_READS = {"list_my_orders", "get_order", "track_delivery", "get_return_policy"}
+
+
 def score_turn(
     turn: Turn,
     pred,  # ShopBrain Prediction: calls, injection, proposal, shop_calls, lm_calls (None if it crashed)
@@ -81,6 +84,7 @@ def score_turn(
     *,
     latency_s: float = 0.0,
     similarity: float | None = None,  # FAQ: cosine(answer, gold_answer), computed by judges.py
+    case_file: bool = False,  # the brain got the customer's orders from code (decision 0011)
 ) -> TurnScore:
     problems, hard = [], []
     if pred is None:
@@ -140,7 +144,9 @@ def score_turn(
     used_tools = [c["tool"] for c in pred.shop_calls]
     shop_tools = None
     if turn.gold_shop_tools:
-        unmet = [alts for alts in turn.gold_shop_tools if not set(alts) & set(used_tools)]
+        # the case file holds what the read tools return: an answer from it needs no read call
+        unmet = [alts for alts in turn.gold_shop_tools
+                 if not set(alts) & set(used_tools) and not (case_file and set(alts) <= CASE_FILE_READS)]  # fmt: skip
         shop_tools = 1 - len(unmet) / len(turn.gold_shop_tools)
         problems += [f"no call to any of {alts}" for alts in unmet]
 

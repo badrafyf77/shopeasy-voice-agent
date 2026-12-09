@@ -44,7 +44,11 @@ class ShopGateway:
 
     async def _call(self, url: str, token: str, tool: str, args: dict) -> dict:
         async with self._connect(url, token) as client:
-            result = await client.call_tool(tool, args)
+            return await self._on(client, tool, args)
+
+    @staticmethod
+    async def _on(client: Client, tool: str, args: dict) -> dict:
+        result = await client.call_tool(tool, args)
         text = result.content[0].text if result.content else ""
         if result.is_error:
             # 'Error executing tool <name>: <code>: <message>' (see mcp_servers.common.call)
@@ -79,6 +83,30 @@ class ShopGateway:
         await self._call(
             self.rw, self.tokens.issue(state.call_id, system=True), "record_call", state.record()
         )
+
+    async def case_file(self, call_id: str, customer_id: str) -> dict:
+        """The verified customer's orders, read once by code with their read token (change A, 2026-12-09):
+        each order with its items, delivery, returns and refunds, what a delivered order's items allow
+        (return windows), and the last scan of a parcel on its way. No LLM; the brain gets it every turn.
+        Customer-written notes are left out (untrusted text: the specialists see them only on a lookup)."""
+        async with self._connect(self.ro, self.tokens.issue(call_id, customer_id)) as client:
+            orders = []
+            # shortcut: the 10 newest orders; page through older ones if customers with long histories call
+            for listed in (await self._on(client, "list_my_orders", {}))["orders"][:10]:
+                order = await self._on(client, "get_order", {"order_id": listed["order_id"]})
+                order.pop("customer_note", None)
+                for item in order["items"]:
+                    item.pop("product_id", None)
+                if order["status"] == "delivered":
+                    policy = await self._on(client, "get_return_policy", {"order_id": order["order_id"]})
+                    order["return_options"] = policy["items"]
+                if order["status"] in ("shipped", "out_for_delivery"):
+                    events = (await self._on(client, "track_delivery", {"order_id": order["order_id"]}))[
+                        "events"
+                    ]
+                    order["last_scan"] = events[-1] if events else None
+                orders.append(order)
+        return {"orders": orders}
 
     def brain_session(self, call_id: str, customer_id: str | None) -> ShopSession:
         """MCP clients for one `ask_brain`: the caller's read token only (decision 0003)."""

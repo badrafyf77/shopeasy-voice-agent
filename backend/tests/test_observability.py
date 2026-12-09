@@ -85,3 +85,20 @@ def test_retention_deletes_old_call_logs_and_old_security_lines(tmp_path):
         Event.model_validate_json(x).call_id for x in (tmp_path / "security.jsonl").read_text().splitlines()
     ] == ["b"]
     assert purge_expired(tmp_path / "missing", 30, now=now) == 0  # nothing to purge is fine
+
+
+def test_retention_keeps_labelled_calls_and_their_audio(tmp_path):
+    import os
+    from datetime import UTC, datetime, timedelta
+
+    from shopeasy.observability.events import purge_expired
+
+    now = datetime(2026, 12, 31, tzinfo=UTC)
+    (tmp_path / "calls").mkdir()
+    (tmp_path / "audio").mkdir()
+    files = [tmp_path / "calls" / f"{c}.jsonl" for c in ("kept", "gone")] + [tmp_path / "audio" / "kept.wav"]
+    for f in files:
+        f.write_text("{}\n")
+        os.utime(f, ((now - timedelta(days=90)).timestamp(),) * 2)
+    assert purge_expired(tmp_path, 30, now=now, audio_dir=tmp_path / "audio", keep=frozenset({"kept"})) == 1
+    assert [f.exists() for f in files] == [True, False, True]

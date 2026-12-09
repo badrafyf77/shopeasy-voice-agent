@@ -1,4 +1,4 @@
-"""mcp-readonly: orders, deliveries, return policy, FAQ and catalog search.
+"""mcp-readonly: orders, deliveries, return policy, FAQ, help-center docs and catalog search.
 
     uvicorn --factory shopeasy.mcp_servers.readonly.server:create_app --port 8001
 
@@ -11,21 +11,23 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 from starlette.applications import Starlette
 
 from shopeasy.config import load_settings
 from shopeasy.core.tokens import TokenService
 from shopeasy.mcp_servers.common import build_server, call, http_app, open_shop, token_service, tool_error
+from shopeasy.shop.docs_rag import DocsSearch, index_dir
 from shopeasy.shop.search import build_indexes
-from shopeasy.shop.service import Shop
+from shopeasy.shop.service import Shop, ShopError
 
 OrderId = Annotated[str, Field(description="Order number, e.g. SE-100042.")]
 Language = Annotated[Literal["en", "fr"], Field(description="Language of the returned text.")]
 Category = Literal["electronics", "fashion", "shoes", "home", "beauty", "digital"]
 
 
-def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
+def create_server(shop: Shop, tokens: TokenService, docs: DocsSearch | None = None) -> MCPServer:
     mcp = build_server(
         "shopeasy-readonly",
         "Read-only ShopEasy data. The customer is identified by the call's token, never by arguments.",
@@ -67,6 +69,27 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
         return {"results": tool_error(shop.search_faq, query, language)}
 
     @mcp.tool()
+    async def search_docs(
+        query: Annotated[str, Field(description="The customer's question, in English.", max_length=500)],
+        topics: Annotated[list[str], Field(description="1-3 broad themes, e.g. ['warranty repair'].")],
+        details: Annotated[
+            list[str],
+            Field(description="2-5 exact things to find, e.g. ['television', '12-month warranty']."),
+        ],
+    ) -> dict:
+        """Search ShopEasy's full help-center documents (delivery, payments, returns, refunds, cancellations,
+        warranty and repairs, account and security, privacy, promotions and gift cards, marketplace sellers,
+        customer service, product sizes, installation and safety), with the FAQ and policies. Longer and more
+        detailed than search_faq: use it when the FAQ does not answer the question. Returns up to 4 passages
+        with their source document, and facts linked to the question."""
+        if docs is None:
+            raise ToolError("docs_unavailable: the help-center docs are not indexed; use search_faq")
+        try:
+            return await docs.search(query, topics, details)
+        except ShopError as e:
+            raise ToolError(f"{e.code}: {e.message}") from e
+
+    @mcp.tool()
     async def search_products(
         query: Annotated[str, Field(description="What the customer is looking for, e.g. 'running shoes'.")],
         category: Category | None = None,
@@ -102,4 +125,7 @@ def create_app() -> Starlette:
     shop = open_shop(settings)
     # shortcut: query embeddings run on the event loop (one short call per search); move to a thread if it lags.
     shop.products, shop.faq = build_indexes(shop.conn, settings.embedding_model, settings.search_cache_dir)
-    return http_app(create_server(shop, token_service(settings)), settings.mcp_allowed_hosts)
+    docs = DocsSearch(
+        index_dir(settings.search_cache_dir, settings.embedding_model), settings.embedding_model
+    )
+    return http_app(create_server(shop, token_service(settings), docs), settings.mcp_allowed_hosts)

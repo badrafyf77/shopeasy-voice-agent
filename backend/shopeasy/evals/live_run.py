@@ -28,7 +28,7 @@ from shopeasy.config.settings import REPO_ROOT
 from shopeasy.evals.l3 import load_clips
 from shopeasy.evals.live_harness import run_live_scenario
 from shopeasy.evals.live_judges import judge_live_call
-from shopeasy.evals.live_metrics import LiveTurnScore, filler_variety, score_live_call
+from shopeasy.evals.live_metrics import LiveTurnScore, score_live_call
 from shopeasy.evals.live_scenarios import LiveScenario, load_live
 from shopeasy.evals.metrics import summarize
 from shopeasy.evals.split import PATTERN, check_locked, locked_hash
@@ -38,10 +38,9 @@ SPLITS = DATASET.with_name("live_scenarios_splits.json")
 REPORTS = REPO_ROOT / "evals" / "reports"
 
 
-# ARCHITECTURE §3 (p50, p95 in s): end of speech → Sara speaks, tool call → filler, answer starts
+# ARCHITECTURE §3 (p50, p95 in s): end of speech → Sara speaks, answer starts (the waiting line is code's)
 TARGETS = {
     "first_audio_s": [0.8, 1.5],
-    "filler_after_call_s": [1.0, 2.0],
     "answer_start_faq_s": [2.5, 4.0],
     "answer_start_orders_s": [3.5, 6.0],
 }
@@ -67,10 +66,9 @@ def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
     def faq(s: LiveScenario) -> bool:
         return s.intent == "faq_relay"
 
-    picks = {  # (timing, which turns); first audio only on turns without ask_brain (those have a filler)
+    picks = {  # (timing, which turns); first audio only on turns without ask_brain (code plays the waiting line)
         "first_audio_s": ("first_audio_s", lambda s, x: "tool_call_s" not in x.timings),
         "tool_call_s": ("tool_call_s", None),
-        "filler_after_call_s": ("filler_after_call_s", None),
         "brain_s": ("brain_s", None),
         "answer_after_result_s": ("answer_after_result_s", None),
         "answer_start_faq_s": ("answer_start_s", lambda s, x: faq(s)),
@@ -83,7 +81,6 @@ def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
         for name, (k, keep) in picks.items()
         if (v := [x.timings[k] for s, x in rows if x.timings.get(k) is not None and (keep is None or keep(s, x))])
     }  # fmt: skip
-    variety = [v for _, sc in per_call if (v := filler_variety(sc)) is not None]
 
     def rate(part: str) -> dict:  # per language: share of the turns where the part applies that got it right
         by: dict[str, list[float]] = {}
@@ -95,7 +92,6 @@ def score_run(out: Path, scenarios: dict[str, LiveScenario]) -> dict:
     summary = summarize(rows) | {
         "hard_fail_kinds": dict(Counter(h for _, x in rows for h in x.hard_fails)),
         "timings": timings,
-        "filler_variety": round(sum(variety) / len(variety), 3) if variety else None,
         "language_match": rate("language"),  # judged runs only
         "digit_capture": rate("digits"),
         "barge_in": {
@@ -139,7 +135,7 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
         "",
         f"**Score {a['score']:.2f}** over {a['n']} turns (greeting included) · turns with a hard fail: "
         f"{a['hard_fails']} {summary['hard_fail_kinds'] or ''} · incomplete turns: {summary['incomplete_turns']}"
-        f" · errors: {summary['errors'] or 'none'} · filler variety: {summary['filler_variety']}",
+        f" · errors: {summary['errors'] or 'none'}",
         "",
         "| timing (s from the end of the customer's turn) | p50 | p95 | n | target p50 / p95 |",
         "|---|---|---|---|---|",

@@ -60,10 +60,18 @@ class CallTools:
         # customer turns seen (typed or transcribed): a confirm needs one after the question (decision 0004)
         self._turns, self._turn_seen = 0, asyncio.Event()
         self._named_at = 0
+        self._asking, self._asked_at = False, -1  # one ask_brain per customer turn (real calls, 2026-12-08)
+        self.greeting_cut = False  # the caller talked over the greeting: they never heard it is recorded
+        self.waiting, self.waiting_since = False, 0.0  # the brain is working on Sara's question (change D)
         self._offered_at: dict[str, int] = {}
+        self.said: list[str] = []  # "customer: …" / "sara: …", read by the brain before any action
+        self._offers: dict[str, tuple[str, int]] = {}  # proposal → (what was offered, len(said) then)
         self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
         self.last_flags: tuple = ()
         self.exchanges: list[dict] = []  # what the shop was asked and answered: input of the staff summary
+        self.case_file: dict | None = (
+            None  # the verified customer's orders, read once (change A); None: unread
+        )
         self.ticket_summary: str | None = None
 
     def _emit(self, kind: str, data: dict, security: bool = False) -> None:
@@ -78,11 +86,16 @@ class CallTools:
 
     # --- the customer's answer comes before any confirm ------------------------------------------
 
-    def note_customer_turn(self) -> None:
+    def note_customer_turn(self, text: str = "") -> None:
         """The customer said something (typed text, or a finished input transcription)."""
+        if text:
+            self.said.append(f"customer: {text}")
         self._turns += 1
         self._turn_seen.set()
         self._turn_seen = asyncio.Event()
+
+    def note_sara(self, text: str) -> None:
+        self.said.append(f"sara: {text}")
 
     async def _answered_since(self, mark: int) -> bool:
         """True once a customer turn came after `mark`. On audio, Live may call the tool before the
@@ -140,10 +153,11 @@ class CallTools:
 
     # --- actions ----------------------------------------------------------------------------------
 
-    def register_proposal(self, ref: ProposalRef) -> None:
+    def register_proposal(self, ref: ProposalRef, offer: str = "") -> None:
         """Called by the ask_brain path with proposals seen in real MCP results (never from LLM text)."""
         self.state.open_proposals[ref.proposal_id] = ref
         self._offered_at[ref.proposal_id] = self._turns
+        self._offers[ref.proposal_id] = (offer, len(self.said))
 
     async def confirm_action(self, proposal_id: str, confirmed: bool) -> dict:
         """The caller answered "shall I do it?" for a proposal from the shop."""
@@ -156,6 +170,9 @@ class CallTools:
         if not await self._answered_since(self._offered_at.get(ref.proposal_id, -1)):
             # Sara answered for the customer: the proposal stays open, nothing runs
             return self._done("confirm_action", started, {"status": "wait_for_answer"}, security=True)
+        if confirmed and not await self._customer_agreed(ref):
+            self._offered_at[ref.proposal_id] = self._turns  # Sara cannot just call again: a new answer first
+            return self._done("confirm_action", started, {"status": "needs_confirmation"}, security=True)
         del self.state.open_proposals[ref.proposal_id]
         if not confirmed:
             return self._done("confirm_action", started, {"status": "not_confirmed_by_customer"})
@@ -173,10 +190,31 @@ class CallTools:
                     "confirm_action", started, self._unresolved({"status": "technical_problem"})
                 )
         self.state.active_order_id = ref.order_id
+        self.case_file = None  # the order changed: read the orders again before the next brain turn
         await self._start_refund_workflow(result)
         out = {"status": "done", **{k: v for k, v in result.items() if k != "proposal_id"}}
         self.exchanges.append({"action": ref.type, "order_id": ref.order_id, "result": "done"})
         return self._done("confirm_action", started, out)
+
+    async def _customer_agreed(self, ref: ProposalRef) -> bool:
+        """Sara's "confirmed" is not enough: she took "the djellaba one" for a yes (Phase 13 voice calls).
+        The brain reads the customer's words; no verdict means no action (decision 0010)."""
+        if self.brain is None:  # no brain, no proposals in production: only the action tools' own tests
+            return True
+        offer, since = self._offers.get(ref.proposal_id, ("", 0))
+        started = time.perf_counter()
+        charge_brain_calls(self.state, self.limits)
+        try:
+            agreed = await asyncio.wait_for(
+                self.brain.acheck_confirmation(action=ref.type, offer=offer, conversation=self.said[since:]),
+                self.limits.confirm_check_timeout_s,
+            )
+        except Exception:  # provider failure or timeout
+            log.exception("confirmation check failed")
+            agreed = False
+        ms = round((time.perf_counter() - started) * 1000)
+        self._emit("confirm_check", {"proposal_id": ref.proposal_id, "confirmed": agreed, "ms": ms})
+        return agreed
 
     async def _start_refund_workflow(self, result: dict) -> None:
         refund_id = result.get("refund_id") or (result.get("refund") or {}).get("refund_id")
@@ -189,21 +227,34 @@ class CallTools:
     # --- ask_brain: the one door to the brain ------------------------------------------------------
 
     async def ask_brain(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
-        """Live's door to the brain (an ADK streaming tool in Phase 5, ARCHITECTURE §3): the answer if it
-        is quick, otherwise a "still_working" update first; after the timeout, a ticket (§4)."""
+        """Live's door to the brain (an ADK streaming tool, ARCHITECTURE §3): Live gets only the result. While
+        the brain works Sara stays silent and code plays her recorded waiting lines (`waiting`, live/call.py:
+        change D, 2026-12-09). After a timeout the brain is asked once more; a second timeout creates a ticket
+        (§4). One ask per customer turn: Live asked 2-3 times for one question on real calls, so a repeat gets
+        "already_asked" and runs nothing."""
         started = time.perf_counter()
-        language = language.strip().lower()
-        self.state.language = language if language in get_args(Language) else "other"
-        self._doing = "starting"
-        task = asyncio.create_task(self._ask_brain(request_en, customer_words))
-        async for update in with_progress_and_timeout(task, self.limits):
-            if update["status"] == "done":
-                yield self._done("ask_brain", started, update["result"])
-            elif update["status"] == "still_working":
-                yield {"status": "still_working", "doing": self._doing}
-            else:
-                out = {"status": "timeout", **await self._ticket("technical_failure")}
-                yield self._done("ask_brain", started, out)
+        if self._asking or not await self._answered_since(self._asked_at):
+            yield self._done("ask_brain", started, {"status": "already_asked"})
+            return
+        self._asking, self.waiting, self.waiting_since = True, True, time.monotonic()
+        try:
+            language = language.strip().lower()
+            self.state.language = language if language in get_args(Language) else "other"
+            self._doing = "starting"
+            for attempt in (1, 2):
+                task = asyncio.create_task(self._ask_brain(request_en, customer_words))
+                async for update in with_progress_and_timeout(task, self.limits):
+                    if update["status"] == "done":
+                        self.waiting = False
+                        yield self._done("ask_brain", started, update["result"])
+                        return
+                    self._emit("ask_brain_progress", {"status": update["status"], "attempt": attempt,
+                                                      "doing": self._doing})  # fmt: skip
+            out = {"status": "timeout", **await self._ticket("technical_failure")}
+            self.waiting = False
+            yield self._done("ask_brain", started, out)
+        finally:
+            self._asking, self._asked_at, self.waiting = False, self._turns, False
 
     def _step(self, name: str) -> None:
         self._doing = name
@@ -212,17 +263,34 @@ class CallTools:
     async def _ask_brain(self, request_en: str, customer_words: str) -> dict:
         s = self.state
         started = time.perf_counter()
+        steps: list[str] = []
+        session = None
+        call_state = s.for_prompt()
+        if s.customer_id:
+            if self.case_file is None:
+                await self._read_case_file()
+            if self.case_file is not None:
+                call_state["case_file"] = self.case_file
+        if self.exchanges:  # the brain keeps no history itself: the call so far, briefly (change A)
+            call_state["recent_exchanges"] = self.exchanges[-4:]
         try:
             async with self.gateway.brain_session(s.call_id, s.customer_id) as session:
                 pred = await self.brain.acall(
                     request_en=request_en,
                     customer_words=customer_words,
                     language=s.language,
-                    call_state=s.for_prompt(),
+                    call_state=call_state,
                     session=session,
                     budget=brain_budget_left(s, self.limits),
-                    on_step=self._step,
+                    on_step=lambda name: (steps.append(name), self._step(name)),
                 )
+        except asyncio.CancelledError:  # timed out (or the call ended): the trace still shows how far it got
+            shop_log = list(getattr(session, "log", None) or [])
+            self._emit(
+                "brain_turn",
+                _unfinished_turn(request_en, customer_words, s.language, steps, shop_log, started),
+            )
+            raise
         except Exception:
             log.exception("brain failed")
             return self._unresolved({"status": "technical_problem"})
@@ -238,7 +306,7 @@ class CallTools:
                 security=True,
             )
         if pred.proposal:  # from the shop's real tool result, never from model text
-            self.register_proposal(pred.proposal)
+            self.register_proposal(pred.proposal, offer=pred.answer.say)
             s.active_order_id = pred.proposal.order_id
         checked = self.gate.check(pred.answer)
         self.last_brain, self.last_flags = pred, checked.flags
@@ -256,6 +324,16 @@ class CallTools:
         if end_call:
             out["end_call"] = True
         return out
+
+    async def _read_case_file(self) -> None:
+        started = time.perf_counter()
+        try:
+            self.case_file = await self.gateway.case_file(self.state.call_id, self.state.customer_id)
+        except Exception:  # the specialists can still look the orders up themselves
+            log.warning("case file not read", exc_info=True)
+            return
+        ms = round((time.perf_counter() - started) * 1000)
+        self._emit("case_file", {"orders": [o["order_id"] for o in self.case_file["orders"]], "ms": ms})
 
     def _unresolved(self, out: dict) -> dict:
         """A technical failure left the customer without an answer. After the limit (2), Sara offers a
@@ -326,6 +404,45 @@ class CallTools:
             f"Reason: {reason}. Caller: {who}. Language: {s.language or 'unknown'}. "
             f"Goal: {s.goal or last or 'not stated'}. Active order: {s.active_order_id or 'none'}."
         )
+
+
+def _unfinished_turn(
+    request_en: str, customer_words: str, language, steps: list[str], shop_log: list, started: float
+) -> dict:
+    """A brain turn cut off before it answered, in the same shape as `_brain_turn` (the review page reads both).
+    shortcut: LM calls still running are not listed (the counter lives inside the brain); add them if a hang needs it."""
+    last = steps[-1] if steps else "start"
+    return {
+        "request_en": request_en,
+        "customer_words": customer_words,
+        "language": language,
+        "unfinished": True,
+        "route": [],
+        "specialists": [],
+        "steps": steps,
+        "shop_calls": [
+            {k: c.get(k) for k in ("job", "specialist", "tool", "args", "ms", "error")}
+            | {
+                "output": (c.get("output") or "")[:1000],
+                "retrieved": retrieved(c["tool"], c.get("output") or ""),
+            }
+            for c in shop_log
+        ],
+        "brain_answer": None,
+        "answer": {
+            "say": f"(no answer: stopped during {last})",
+            "facts": [],
+            "next_action": "none",
+            "proposal_id": None,
+        },
+        "gate_flags": [],
+        "injection": False,
+        "proposal": None,
+        "lm": [],
+        "tokens": 0,
+        "cost_usd": 0,
+        "ms": round((time.perf_counter() - started) * 1000),
+    }
 
 
 def _brain_turn(pred, request_en: str, customer_words: str, language, checked, started: float) -> dict:

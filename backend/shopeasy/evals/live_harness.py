@@ -62,6 +62,9 @@ class FixtureBrain:
             answer=answer, injection=f and f.injection, proposal=f and f.proposal, lm_calls=0
         )
 
+    async def acheck_confirmation(self, **kw) -> bool:
+        return True  # these scenarios test Sara; the check itself is tested with the real brain
+
 
 class FixtureGateway:
     def __init__(self, caller: Caller | None):

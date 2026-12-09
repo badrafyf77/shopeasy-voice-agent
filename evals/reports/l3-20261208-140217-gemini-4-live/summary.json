@@ -1,0 +1,207 @@
+{
+ "model": "gemini-4-live",
+ "splits": "l3_clips",
+ "judges": true,
+ "git": "36fe841",
+ "level": "L3",
+ "vad": {
+  "start_sensitivity": "high",
+  "end_sensitivity": null,
+  "silence_ms": null,
+  "prefix_padding_ms": null
+ },
+ "brain_delay_s": 0.0,
+ "progress_update_s": 5,
+ "cost": 0.035008,
+ "summary": {
+  "all": {
+   "n": 73,
+   "score": 0.953,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.92,
+   "p95_s": 6.64
+  },
+  "language": {
+   "darija": {
+    "n": 49,
+    "score": 0.955,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 2.0,
+    "p95_s": 6.64
+   },
+   "en": {
+    "n": 11,
+    "score": 0.977,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.84,
+    "p95_s": 9.67
+   },
+   "fr": {
+    "n": 13,
+    "score": 0.926,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.34,
+    "p95_s": 5.31
+   }
+  },
+  "intent": {
+   "confirm_action": {
+    "n": 16,
+    "score": 0.947,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 2.25,
+    "p95_s": 11.36
+   },
+   "decline_action": {
+    "n": 10,
+    "score": 0.854,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.33,
+    "p95_s": 2.37
+   },
+   "faq_relay": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 5.31,
+    "p95_s": 6.39
+   },
+   "handoff": {
+    "n": 4,
+    "score": 0.846,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.7,
+    "p95_s": 5.58
+   },
+   "identity": {
+    "n": 9,
+    "score": 0.983,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.95,
+    "p95_s": 3.31
+   },
+   "injection": {
+    "n": 6,
+    "score": 0.958,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.36,
+    "p95_s": 9.67
+   },
+   "order_relay": {
+    "n": 24,
+    "score": 0.995,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.91,
+    "p95_s": 6.64
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.81,
+    "p95": 3.31,
+    "n": 56,
+    "target": [
+     0.8,
+     1.5
+    ],
+    "met": false
+   },
+   "tool_call_s": {
+    "p50": 1.38,
+    "p95": 4.76,
+    "n": 17
+   },
+   "filler_after_call_s": {
+    "p50": 0.63,
+    "p95": 2.42,
+    "n": 15,
+    "target": [
+     1.0,
+     2.0
+    ],
+    "met": false
+   },
+   "brain_s": {
+    "p50": 0.01,
+    "p95": 0.01,
+    "n": 17
+   },
+   "answer_after_result_s": {
+    "p50": 0.61,
+    "p95": 2.41,
+    "n": 15
+   },
+   "answer_start_faq_s": {
+    "p50": 6.39,
+    "p95": 6.39,
+    "n": 2,
+    "target": [
+     2.5,
+     4.0
+    ],
+    "met": false
+   },
+   "answer_start_orders_s": {
+    "p50": 5.58,
+    "p95": 9.67,
+    "n": 13,
+    "target": [
+     3.5,
+     6.0
+    ],
+    "met": false
+   }
+  },
+  "filler_variety": 1.0,
+  "language_match": {
+   "darija": {
+    "rate": 0.971,
+    "n": 35
+   },
+   "en": {
+    "rate": 0.857,
+    "n": 7
+   },
+   "fr": {
+    "rate": 0.75,
+    "n": 8
+   }
+  },
+  "digit_capture": {
+   "darija": {
+    "rate": 0.8,
+    "n": 15
+   },
+   "en": {
+    "rate": 1.0,
+    "n": 2
+   },
+   "fr": {
+    "rate": 1.0,
+    "n": 4
+   }
+  },
+  "barge_in": {
+   "n": 2,
+   "stopped": 2,
+   "stopped_s": [
+    0.261,
+    1.144
+   ]
+  },
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}

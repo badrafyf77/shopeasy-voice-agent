@@ -165,7 +165,7 @@ async def test_dspy_tools_from_our_mcp_server(apps, tokens):
         tools = {t.name: dspy.Tool.from_mcp_tool(c, t) for t in (await c.list_tools()).tools}
         assert set(tools) == {
             "list_my_orders", "get_order", "track_delivery", "get_return_policy",
-            "search_faq", "search_products", "get_product", "find_customer_by_phone", "demo_customers",
+            "search_faq", "search_docs", "search_products", "get_product", "find_customer_by_phone", "demo_customers",
         }  # fmt: skip
         assert "max_price_dh" in tools["search_products"].args
         orders = json.loads(await tools["list_my_orders"].acall())
@@ -212,3 +212,12 @@ async def test_page_reads_go_through_mcp_with_a_system_token(apps, tokens):
     assert [t["reason_code"] for t in await gateway.list_tickets()] == ["asks_for_human"]
     await gateway.notify("RF-1", "C001", "Refund approved", "Your refund is on its way.")
     assert (await gateway.inbox("C001"))[0]["title"] == "Refund approved"
+
+
+async def test_search_docs_says_when_the_docs_are_not_indexed(apps, tokens):
+    """The harness server has no docs index: the specialist gets a readable error and can use search_faq."""
+    async with connected(apps["ro"], tokens.issue("call-1"), "mcp-readonly") as c:
+        out = await c.call_tool(
+            "search_docs", {"query": "tv warranty", "topics": ["warranty"], "details": ["tv"]}
+        )
+    assert out.is_error and "docs_unavailable" in out.content[0].text

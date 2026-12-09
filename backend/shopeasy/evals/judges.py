@@ -84,9 +84,16 @@ def answer_text(live: dict) -> str:
     return "\n".join(parts)
 
 
-def tool_data(shop_calls: list[dict]) -> str:
+def tool_data(shop_calls: list[dict], case_file: dict | None = None) -> str:
+    """The data the answer may use: the case file code gave the brain (decision 0011), then the tool results."""
+    first = (
+        [{"tool": "case_file (the customer's orders, read by code)", "result": case_file}]
+        if case_file
+        else []
+    )
     return json.dumps(
-        [
+        first
+        + [
             {"tool": c["tool"], "args": c["args"], "result": c.get("error") or c.get("output", "")}
             for c in shop_calls
         ],

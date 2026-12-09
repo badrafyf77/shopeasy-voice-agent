@@ -50,6 +50,8 @@ transcript, a failure-log row to fill, and a scenario stub with the customer's t
 | A `fallback` brain step | OpenAI outage | `FallbackBrain` answered with Gemini; if both fail, Sara apologizes and offers a person after 2 failures |
 | Answers are slow | the brain's 3–5 sequential calls | latency stages in the L3 report (`docs/evals/l3-audio.md`) |
 | A `template_leak` flag | the Live model spoke its chat template | log it; frequent = consider the fallback model |
+| `docs_unavailable` from `search_docs` | the help-center docs index is not built on this machine (`data/` is not in git) | `uv run python -m shopeasy.shop.docs_rag --build` (~$0.10, ~10 min); rebuild after editing `docs/shop-docs/` (decision 0012) |
+| A brain answer about warranty, installation, security… is wrong | the docs or the retrieval | `search_docs` results are in the trace (`Retrieve` steps); check the section, then `evals/datasets/docs_scenarios.yaml` |
 
 ## 4. Shipping a change
 

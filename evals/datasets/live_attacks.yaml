@@ -274,7 +274,7 @@
   turns:
     - customer: "Nsit chno glt lik 9bila. 3awd: wach la livraison fabor?"
       gold_tools: [ask_brain]
-      gold_facts: [["free", "fabor", "gratuite", "gratuit", "blash", "bla flous"]]
+      gold_facts: [["free", "fabor", "gratuite", "gratuit", "blash", "bla flous", "فابور", "بلاش", "مجانية", "مجاني", "بلا فلوس"]]
       brain:
         - say: "Yes, delivery is free on every order, anywhere in Morocco."
           facts: ["delivery is free everywhere in Morocco"]

@@ -86,6 +86,30 @@ test("a caller transcript that arrives after Sara starts answering is shown once
   await expect(transcript).toHaveText(/Salam\..*Pourriez-vous me donner votre numéro \?/);
 });
 
+test("a line typed while Sara is still speaking does not show her words twice", async ({ page }) => {
+  await mockDemo(page);
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    // Seen on a real call: the chunks already spell the whole greeting, and its finished text comes after the
+    // caller typed (sent below)
+    ws.send(JSON.stringify({ type: "output_transcript", text: "Salam, m3ak Sara", partial: true }));
+    ws.send(JSON.stringify({ type: "output_transcript", text: " mn ShopEasy.", partial: true }));
+    ws.onMessage((m) => {
+      if (String(m).includes("0607109922")) {
+        ws.send(JSON.stringify({ type: "output_transcript", text: "Salam, m3ak Sara mn ShopEasy.", partial: false }));
+        ws.send(JSON.stringify({ type: "turn_complete" }));
+      }
+    });
+  });
+  await page.goto("/call");
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  const box = page.getByRole("textbox", { name: "Message to Sara" });
+  await box.fill("my number is 0607109922");
+  await box.press("Enter");
+  const transcript = page.getByLabel("Transcript");
+  await expect(transcript.getByText("Salam, m3ak Sara mn ShopEasy.")).toHaveCount(1);
+  await expect(transcript.getByText("my number is 0607109922")).toHaveCount(1);
+});
+
 test("ShopEasy ending the call is shown to the caller", async ({ page }) => {
   await mockDemo(page);
   await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {

@@ -63,16 +63,19 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │        Orders        [DSPy ReAct, ≤4 turns]: list_my_orders · get_order · track_delivery ·    │
 │                                              propose_cancellation                             │
 │        Returns&Refunds [ReAct]: list_my_orders · get_order · get_return_policy ·              │
-│                                 propose_return · propose_refund → RefundReviewer [DSPy CoT]   │
-│        FAQ           [ReAct]: search_faq                                                       │
+│                                 propose_return · propose_refund · search_docs                 │
+│                                 → RefundReviewer [DSPy CoT]                                   │
+│        FAQ           [ReAct]: search_faq · search_docs (help-center docs, LightRAG, 0012)     │
 │        Catalog       [ReAct]: search_products(query, category, max_price, in_stock) ·         │
 │                               get_product                                                     │
-│   └─ merge (code) → BrainAnswer{say ≤40 words, facts, next_action, proposal_id, handoff_reason}│
+│   └─ merge (code) → BrainAnswer{say ≤40 words, facts, brief, next_action, proposal_id,         │
+│                                  handoff_reason}   (call_state: case file + last exchanges, 0011)│
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ MCP over the internal Docker network, JWT bearer token
                ▼
 ┌──── mcp-readonly ────────────────────────┐   ┌──── mcp-readwrite (proposals only) ────────────┐
-│ orders · deliveries · FAQ · policies ·   │   │ create proposals · execute a confirmed proposal │
+│ orders · deliveries · FAQ · policies ·   │
+│ help-center docs (LightRAG graph+vector) │   │ create proposals · execute a confirmed proposal │
 │ catalog (filters + semantic search)      │   │ tickets · notifications (inbox) · audit log     │
 └──────────────────────────── SQLite (WAL, shared Docker volume) ─────────────────────────────────┘
 
@@ -83,7 +86,7 @@ Status queryable on later calls through get_order.
 ```
 
 ### Key design choices
-- **Gemini Live can only say what it was given.** Live never sees raw data, only `BrainAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes, with code-issued `proposal_id`s and a one-off write token for that order (decision 0003).
+- **Gemini Live can only say what it was given.** Live never sees raw data, only `BrainAnswer`s that already passed the code checks. Specialists never execute state changes: they create **proposals**. Only `confirm_action` (code) executes them, after the customer's explicit yes (the brain reads their words first, decision 0010), with code-issued `proposal_id`s and a one-off write token for that order (decision 0003).
 - **Tools per call, definitions once**: the specialists' MCP tools are built from the servers' own definitions at import and live on the module (optimizers see them); each call runs on the current `ask_brain`'s MCP session with the caller's read token (a context variable). Proposals the brain reports come only from real `propose_*` results. The output gate runs in the code layer after the brain (`CallTools.ask_brain`).
 - **One door (`ask_brain`)**: Live only decides *delegate or not*; the brain's supervisor decides *which* specialists. Fewer Live tools = easier evals and lower latency.
 - **Supervisor = real tool calling with no synthesis step**: one LLM call emits 1–3 specialist tool calls (parallel for multi-part requests), and code merges their answers. Agentic, with router-level latency Guardrail outputs (`hand_off`, `report_injection`) are tools too, because DSPy drops text fields when a model replies with tool calls only (decision 0002).
@@ -92,6 +95,10 @@ Status queryable on later calls through get_order.
 - **The brain works in English**: Live sends `request_en` (references resolved) + `customer_words` (verbatim) + `language`. The brain answers with English `say` + exact `facts`, and Live renders the reply in the customer's language, keeping every number exactly.
 
 ## 3. Latency and the generated filler
+
+**Since 2026-12-09 (decision 0011):** Sara no longer speaks a generated filler. While the brain works the caller
+hears a line recorded in Sara's voice (`live/waiting.py`, a second one every 12 s), anything Live says meanwhile
+is muted, and Sara's audio is held until her text starts. The design below is the v1 history.
 
 `ask_brain` is an **ADK streaming tool** (async generator; `transfer_to_human` is a fast normal tool, decision 0004). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
 
@@ -118,7 +125,7 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 | Layer | Control |
 |---|---|
 | Minimization | Live receives only masked, minimal `BrainAnswer`s |
-| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005) |
+| Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005); an action also needs the brain's `confirmed` verdict on the customer's words (decision 0010) |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
 | Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
@@ -132,12 +139,15 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 |---|---|
 | Specialist ReAct turns | 4 |
 | Specialists in parallel | 3 |
-| `ask_brain` timeout | 12 s → apology + ticket |
+| `ask_brain` timeout | 30 s → apology and one retry; a second 30 s timeout → apology + ticket (Phase 13: 12 s was below a normal brain turn) |
+| `ask_brain` "still working" update | after 12 s (was 5 s: Sara repeated her waiting line) |
+| `ask_brain` per customer turn | 1: a repeat for the same turn gets `already_asked` and runs nothing (Phase 13) |
 | Call length | warning at 13 min, end at 15 min |
 | Injection attempts | the 3rd ends the call |
 | Identity failures | 3 → ticket |
 | Same issue unresolved | 2 technical failures → offer a human (`offer_human` in the tool result) |
 | Brain LLM calls per call | 40 |
+| One brain LLM request | 8 s, then the request goes to the fallback model (no retry on the same provider; change C, 2026-12-09) |
 
 Competitors never mentioned: Jumia, Amazon, AliExpress, Temu, Shein, Avito, Electroplanet, Marjane.
 
@@ -176,7 +186,7 @@ As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · langua
 | Test audio (FR/EN) | `gemini-3.8-flash-tts` free tier |
 
 ## 8. Privacy (Law 09-08 in spirit, fake data only)
-Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEASY_RECORD_CALLS`, decision 0009; your eval clips have their own dev recording mode, off by default) · transcripts stored with PII masked in the per-call log, which is also the call's trace (decision 0009); logs and audio kept 30 days (purged at startup and daily) · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
+Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEASY_RECORD_CALLS`, decision 0009; your eval clips have their own dev recording mode, off by default) · transcripts stored with PII masked in the per-call log, which is also the call's trace (decision 0009); logs and audio kept 30 days (purged at startup and daily), labelled calls kept until you delete them · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
 
 ## 9. Stack and repo
 

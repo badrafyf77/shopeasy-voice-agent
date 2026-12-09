@@ -77,7 +77,7 @@ async def test_outcome_set_earlier_wins_at_end():
 def test_limits_come_from_the_config_file():
     assert (LIMITS.specialist_react_turns, LIMITS.ask_brain_timeout_s, LIMITS.brain_llm_calls_per_call) == (
         4,
-        12,
+        30,
         40,
     )
 

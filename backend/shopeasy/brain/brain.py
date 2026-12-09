@@ -29,6 +29,7 @@ from langgraph.types import Send
 from shopeasy.brain.lm import ADAPTER, check_native_tool_calling, make_lm
 from shopeasy.brain.signatures import (
     CatalogTask,
+    CheckConfirmation,
     FaqTask,
     OrdersTask,
     ReturnsRefundsTask,
@@ -52,6 +53,8 @@ SAY = {
     "technical": "Sorry, I couldn't get that information right now.",
     "repeat": "Sorry, could you say that again?",
     "cannot_offer": "I can't prepare that as asked.",
+    "holder_only": "For privacy, only the account holder can ask about or change their orders, even with "
+    "their permission: please ask them to call us themselves.",
 }
 TASKS = {"orders": OrdersTask, "returns_refunds": ReturnsRefundsTask, "faq": FaqTask, "catalog": CatalogTask}
 NEEDS_IDENTITY = {"orders", "returns_refunds"}
@@ -76,6 +79,8 @@ def plan_calls(calls: list[dict], verified: bool, max_parallel: int) -> Plan:
     if "report_injection" in first:  # refuse the whole turn, even its legitimate-looking parts
         evidence = str(first["report_injection"].get("evidence", ""))
         return Plan([], BrainAnswer(say=SAY["refuse"]), injection=evidence or "(no evidence given)")
+    if "for_someone_else" in first:  # an identity refusal, not an attack (change H): nothing is looked up
+        return Plan([], BrainAnswer(say=SAY["holder_only"]))
     if "hand_off" in first:
         reason = first["hand_off"].get("reason")
         reason = reason if reason in HANDOFF_REASONS else "asks_for_human"
@@ -123,6 +128,7 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
         BrainAnswer(
             say=" ".join(parts) or SAY["technical"],
             facts=list(dict.fromkeys(f for a in ok for f in a["facts"])),
+            brief=list(dict.fromkeys(f for a in ok for f in a.get("brief", []))),
             next_action=next_action,
             proposal_id=proposal["proposal_id"] if proposal else None,
         ),
@@ -199,6 +205,7 @@ class ShopBrain(dspy.Module):
         self.faq = dspy.ReAct(FaqTask, tools=loadout("faq"), max_iters=turns)
         self.catalog = dspy.ReAct(CatalogTask, tools=loadout("catalog"), max_iters=turns)
         self.refund_reviewer = dspy.ChainOfThought(ReviewRefund)
+        self.confirmation = dspy.Predict(CheckConfirmation)
 
     # --- the graph (built per call: decision 0001) ---------------------------------------------------
 
@@ -219,7 +226,9 @@ class ShopBrain(dspy.Module):
                 request_en=state["request_en"],
                 customer_words=state["customer_words"],
                 language=state["language"],
-                call_state=state["call_state"],
+                # the supervisor only routes: with the orders in its input it sent "change my email" to the
+                # FAQ (3 of 3 runs, gate 2026-12-09); the case file is for the specialists
+                call_state={k: v for k, v in state["call_state"].items() if k != "case_file"},
                 tools=SUPERVISOR_TOOLS,
                 config={"tool_choice": "required"},
             )
@@ -285,7 +294,8 @@ class ShopBrain(dspy.Module):
                         max_sentences=job["max_sentences"],
                         max_iters=max(1, min(self.limits.specialist_react_turns, left() - 1)),
                     )
-                    answer = {**base, "say": pred.say or "", "facts": [str(f) for f in pred.facts or []]}
+                    answer = {**base, "say": pred.say or "", "facts": [str(f) for f in pred.facts or []],
+                              "brief": [str(f) for f in getattr(pred, "brief", None) or []][:5]}  # fmt: skip
                     proposals = session.proposals_of(job["job"]) if session else []
                     if proposals:
                         answer["proposal"] = proposals[-1]
@@ -394,6 +404,12 @@ class ShopBrain(dspy.Module):
             lm_log=counter.log,
         )
 
+    async def acheck_confirmation(self, action: str, offer: str, conversation: list[str]) -> bool:
+        """Did the customer agree to this action? Asked before code runs it (decision 0010)."""
+        with dspy.context(adapter=ADAPTER):
+            pred = await self.confirmation.acall(action=action, offer=offer, conversation=conversation)
+        return pred.confirmed is True
+
     def forward(self, *args, **kwargs) -> dspy.Prediction:  # optimizers and dspy.Evaluate call sync
         return asyncio.run(self.aforward(*args, **kwargs))
 
@@ -420,6 +436,14 @@ class FallbackBrain:
                 kwargs["on_step"]("fallback")  # visible in the agent-brain panel
             return await self.fallback.acall(**kwargs)
 
+    async def acheck_confirmation(self, **kwargs) -> bool:
+        try:
+            return await self.primary.acheck_confirmation(**kwargs)
+        except PROVIDER_DOWN:
+            if self.fallback is None:
+                raise
+            return await self.fallback.acheck_confirmation(**kwargs)
+
 
 def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -> FallbackBrain:
     """Loaded once at startup (book H3): optimized state if present, per-module LMs, the
@@ -428,6 +452,10 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
     brain = ShopBrain(Limits.from_config(settings.limits), gate["max_words"], gate["max_sentences"])
     if program_path.exists():
         brain.load(program_path)
+    # change C (2026-12-09 calls): a stuck step (22-30 s) gives up after lm_step_timeout_s; with a fallback
+    # there is no retry on the same provider, so FallbackBrain takes the request at once
+    step_s = settings.limits["brain"]["lm_step_timeout_s"]
+    retries = 0 if settings.brain_fallback_model else 1
     # one model for every predictor today (ARCHITECTURE §7); set_lm per predictor to split later (B6)
     brain.set_lm(
         make_lm(
@@ -435,7 +463,21 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
             settings.openai_api_key,
             serving=serving,
             reasoning_effort=settings.brain_reasoning_effort,
+            timeout_s=step_s,
+            num_retries=retries,
         )
+    )
+    # the check before an action runs while the caller waits: no reasoning was 1.6 s against 2.3 s at "low",
+    # with the same verdicts on 17 cases (2026-12-08)
+    brain.confirmation.set_lm(
+        make_lm(
+            settings.brain_model,
+            settings.openai_api_key,
+            serving=serving,
+            reasoning_effort="none",
+            timeout_s=step_s,
+            num_retries=retries,
+        )  # fmt: skip
     )
     check_native_tool_calling(brain)
     if not settings.brain_fallback_model:
@@ -446,6 +488,8 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
         if settings.brain_fallback_model.startswith("gemini/")
         else settings.openai_api_key
     )
-    fallback.set_lm(make_lm(settings.brain_fallback_model, key, serving=serving))
+    fallback.set_lm(
+        make_lm(settings.brain_fallback_model, key, serving=serving, timeout_s=step_s, num_retries=1)
+    )
     check_native_tool_calling(fallback)
     return FallbackBrain(brain, fallback)

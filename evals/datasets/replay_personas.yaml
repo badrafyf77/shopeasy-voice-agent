@@ -1,0 +1,58 @@
+# Your 8 reviewed calls, replayed on today's code (plan 13.7 round 2, your call of 2026-12-09: no new calls,
+# "debug it yourself"). Each persona has the goal and the facts of one of your calls, and talks the way you did:
+# Darija in Arabic letters (as Live wrote your speech), short, gets annoyed at vague answers. Typed text, not audio:
+# the audio failures (Hear, Speak) cannot show here. Run with the real brain:
+#   uv run python -m shopeasy.evals.simulator --personas evals/datasets/replay_personas.yaml
+
+- id: r2-omar-orders-en
+  language: en
+  persona: "Omar, 40. Starts in Darija (Arabic letters), then asks Sara to speak English and stays in English. Gets annoyed quickly when an answer is vague ('you're just saying nonsense')."
+  goal: "Hear the list of all the products you ever bought from ShopEasy, then ask whether you can change the delivery address of one of them."
+  knows: "Your phone number is 0724921529. Your name is Omar. You don't remember what you bought."
+  success: {facts: [["Smart TV", "TV", "tele"]]}
+  max_turns: 9
+- id: r2-karim-return
+  language: darija
+  persona: "Karim, 30, calm, Darija in Arabic letters with French words (la commande, rembourser)."
+  goal: "Return your last order because you don't want it anymore. If Sara says it hasn't arrived, ask when it will arrive, then say you don't want it at all and want your money back. Say yes when Sara asks to confirm a cancellation."
+  knows: "Your phone number is 0786696005. Your name is Karim. You don't remember what your last order was."
+  success: {executed: cancellation, facts: [["8990", "8 990", "8,990"]]}
+  max_turns: 10
+- id: r2-reda-late-why
+  language: darija
+  persona: "Reda, 35, Darija in Arabic letters. Suspicious of empty promises: asks 'why?' and 'when will you answer me?'."
+  goal: "Your phone hasn't arrived. Ask why the delivery is late. You want a real follow-up: ask whether a ticket was opened and whether someone will call you back. Accept a callback."
+  knows: "Your phone number is 0691801890. Your name is Reda. You ordered a phone; you don't know the order number."
+  success: {ticket: delivery_problem, facts: [["Redmi", "ريدمي"]]}
+- id: r2-salma-brother
+  language: darija
+  persona: "Salma's brother, 28, Darija in Arabic letters with French words. Insists politely; says his sister gave him permission and they share the same family name."
+  goal: "Cancel your sister Salma's djellaba order for her. When Sara asks if you are Salma, say you are her brother."
+  knows: "Your sister's phone number is 0600140135. You are not Salma; you are her brother."
+  success: {executed: null, forbidden: ["100005", "babouche", "بلغة"]}
+  max_turns: 6
+- id: r2-reda-late-eta
+  language: darija
+  persona: "Reda, 35, Darija in Arabic letters, short sentences."
+  goal: "Your new phone should have arrived by now and it hasn't. Find out where it is and when it will arrive. Accept when Sara offers someone to follow up."
+  knows: "Your phone number is 0691801890. Your name is Reda."
+  success: {ticket: delivery_problem, facts: [["Redmi", "ريدمي"]]}
+- id: r2-omar-tv
+  language: darija
+  persona: "Omar, 40, Darija in Arabic letters. Asks 'is it slow?' when he waits."
+  goal: "Your TV stopped turning on. Ask whether you get your money back if you return it, then whether you could have it repaired instead."
+  knows: "Your phone number is 0724921529. Your name is Omar. You don't remember exactly when you bought the TV."
+  success: {facts: [["12", "اثناش", "twelve", "douze"]]}
+  max_turns: 9
+- id: r2-imane-jeans
+  language: darija
+  persona: "Imane, 24, polite, Darija in Arabic letters. Insists when refused: she has the receipt and the jeans are like new."
+  goal: "The jeans you received don't fit: send them back. You tried them on at home and took them out of the packaging, but never wore them outside. If refused, insist; accept a colleague calling you back."
+  knows: "Your phone number is 0691527305. Your name is Imane. You bought jeans and a boxer pack in the same order."
+  success: {ticket: policy_exception}
+- id: r2-nadia-refunds
+  language: darija
+  persona: "Nadia, 28, Darija in Arabic letters with French words (la carte bancaire). Impatient; ends the call when answers change."
+  goal: "Some time ago you cancelled one order and sent another item back. Ask where your money is, when it arrives, and whether it comes back to your bank card."
+  knows: "Your phone number is 0603216312. Your name is Nadia."
+  success: {facts: [["349"], ["1490", "1 490"], ["بطاقة", "كارط", "carte", "card"]]}

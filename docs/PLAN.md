@@ -30,7 +30,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 9 ↪ | Optimization: moved to **Phase 19** | — | — | — |
 | 10 ☑ | v1 finish (`v1.0` tagged) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 | 11 ☑ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
-| 12 ☐ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
+| 12 ☑ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
 | 13 ☐ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
 | 14 ☐ | Rubrics + agreement | a rubric per mode, session success, Darija κ | none | ~4–6 h + one friend |
 | 15 ☐ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
@@ -327,7 +327,7 @@ same Sara prompt the same hour. The gate also runs faster (12 → 9.5 min). 11.8
 
 ---
 
-## Phase 12 — One trace per call, minimal review page ☐
+## Phase 12 — One trace per call, minimal review page ☑
 **Step:** Analyze: record each call so it can be read.
 **Goal:** every call, real or simulated, leaves one complete trace, and you can read it in `/manager` (design §3, §9). This comes before the friends' calls, so their calls are recorded in full.
 **Branch:** `phase-12-tracing`.
@@ -343,7 +343,7 @@ same Sara prompt the same hour. The gate also runs faster (12 → 9.5 min). 11.8
 | 12.4 | **Pipeline states** (`Hear` … `Act`) tagged on each step, so a failure can be blamed on the first state that broke and drawn in the heatmap | states in the trace |
 | 12.5 | **Audio** of real calls kept in `data/` (if Q1 = yes); the **caller's verdict** "was it solved?" asked the way Q3 decides | both present in a test call |
 | 12.6 | **Minimal review page** in `/manager`. It shows one call at a time: audio, transcript, collapsible brain steps and tools, versions, latency and $. Pass / Fail / Defer, with a note required on Fail; you can mark the turn that broke. Hotkeys N/P/F/D, a "N left" counter, and labels editable with history | you review 3 calls with it |
-| 12.7 | PR "Phase 12" | merged |
+| 12.7 | PR "Phase 12" | merged (PR #13, 2026-12-08) |
 
 **Result (2026-12-08, branch `phase-12-tracing`, decision 0009):** your answers: Q1 = yes (real calls are recorded),
 Q3 = a Yes / No button on the call page. 12.1: the call log is the trace (MLflow is not reachable here, so the
@@ -381,9 +381,64 @@ trace for a brain turn that timed out) is fixed in Phase 13 (13.8).
 | 13.7 | **Round 2.** New calls, open coding, refine, recode. Stop when no new modes appear and recoding changes nothing | taxonomy stable |
 | 13.8 | **Specification failures fixed now,** with no evaluator. Each fixed failure becomes a golden-case candidate | fixes + candidates |
 | 13.9 | **Simulator check:** compare simulated calls with the friends' calls (turns, interruptions, how cooperative the caller is) | comparison written |
-| 13.10 | PR "Phase 13" | merged |
+| 13.10 | PR "Phase 13" | merged (PR opened 2026-12-09; merge is yours) |
+
+**Changes A–H (2026-12-09, from your calls G13, G1, G4, G5, G7; your go):** case file + last exchanges for the brain
+(A), a brief for follow-ups (B), 8 s per brain LM step then the fallback (C), recorded waiting lines (D), help-center
+docs + LightRAG `search_docs` for the FAQ and returns specialists (E, decision 0012), Darija in Arabic letters (F),
+echo guard and no-text audio dropped (G), `for_someone_else` instead of `report_injection` (H). Decisions 0011–0012,
+failure log rows of 2026-12-09. Still to do: sittings 2–3 of the call kit (reset the shop first).
 
 PAID (ask, ~$1): brain calls during the real and synthetic calls, LLM-written caller lines, axial grouping.
+Your call (2026-12-08): $2 at most for the whole phase, no need to ask per run below that.
+**13.8 first (2026-12-08, your call):** the 5 failures of your 3 Phase 12 calls are fixed before the friends call,
+so their calls show new failures. 1: one `ask_brain` per customer turn (a repeat gets `already_asked`); 2: one
+retry after a timeout, a ticket only after the second; 3: Sara asks the brain for every follow-up, also after a
+ticket, promises nothing "later", and a wanted follow-up/ticket goes to `transfer_to_human`; 4: the brain's "last
+order" that arrived is the latest delivered one, an unshipped order is offered a cancellation; 5: a timed-out
+brain attempt leaves an `unfinished` brain turn in the trace. Checked: tests (free); Karim's turns replayed on the
+brain; golden-case candidates `evals/datasets/golden_candidates.yaml` 3/3 on Live; the v1 gate failed on known
+flakes only (failure log, 2026-12-08). Spent ~$0.09. Seen on the way: a normal brain turn is 9–11 s against
+the 12 s timeout.
+**13.1 draft (2026-12-08):** `docs/evals/call-kit.md`: your checklist (reset the shop before each friend; where
+they call from; keeping labelled calls past 30 days), the caller's page, 16 goal cards and three ordered lists of 12.
+**Approved** with your answers: friends call from home (`scripts/remote-calls.sh`: two temporary Cloudflare links,
+Ctrl-C stops all), labelled calls are never purged (decision 0009), cards in English.
+**13.2 changed (2026-12-09, your call):** the friends had no time: you make 21 calls alone, in 3 sittings
+(call kit Part D, on your Mac, no public link). The real calls drop from 40–60 to ~21, so the synthetic calls
+(13.3) carry more of the caller styles.
+**13.2–13.9 changed again (2026-12-09 evening, your call):** "work on the ones I already made… if you want to make
+sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tuples from you. Done instead:
+- **13.2–13.3:** your 8 reviewed calls (3 from Phase 12, G13, G1, G4, G5, G7) are the real calls. Each one was
+  replayed by a simulated caller with its goal, its facts and your way of talking (`evals/datasets/replay_personas.yaml`,
+  `simulator --personas`). The 8 older simulator personas ran too, for caller styles you don't have.
+- **13.4:** your notes in the review page are the open codes. Claude wrote none.
+- **13.5:** `evals/taxonomy.md`: 13 modes, 10 grouped from your notes and 3 added from the replays (marked). Each
+  has a definition, gulf, state, your note and its status. Eval bugs are a separate list, and the failure log points
+  to it.
+- **13.6:** `evals/mode_labels.yaml` (1/0 per mode per call) + `python -m shopeasy.evals.prevalence` (the table,
+  sliced by round, runner, language, length, intent and caller type).
+- **13.7:** round 2 = the replays on the A–H code; round 3 = the replays after the round-2 fixes.
+  No new mode in round 3 and recoding changed nothing: saturated for these calls.
+  - `waiting_talk` (your 8 calls, then their replays): 7/8 → 7/8 → 6/8. All that is left is Sara's own line before she calls `ask_brain`
+    (generalization: Phase 15 evaluator, Phase 18 fix).
+  - `answers_alone`: 6/8 → 3/8 → 1/8.
+  - The specification modes (`lookup_per_followup`, `darija_latin`, `wrong_order`, `gives_up_early`,
+    `someone_else_as_attack`) are at 0.
+- **13.8:** fixed from round 2, each reproduced first with a test that fails on the old code:
+  - the gate cut an answer at the comma of "8,990" ("…and the 8.");
+  - change D's mute lifted when the brain answered mid-filler (the caller heard "…the moment the details come
+    through.");
+  - a metric bug: "18:00" said as "6 in the evening" counted as an ungrounded number.
+- **13.9:** `docs/evals/simulator-check.md`: replays are ~40% shorter, ask 2–3 things per turn, never lose patience
+  and never interrupt. Use them for brain and relay failures, not for audio or patience.
+- **Gate on the final code:** `gate-20261209-212328` FAILED on one L3 hard fail and L3 fr 0.93. The hard fail is
+  Sara calling `confirm_action` early, which the code guard refused, so nothing ran; the fr drop is the old
+  `decline-fr-01` "Allô" turn. The rerun of every regressed L3/L2 scenario had 0 hard fails (failure log rows).
+  L1: darija 0.99, en 0.88, fr 0.98. L2: darija 0.98, en 1.00, fr 1.00. Phase 13 paid runs: about $1.0 of the $2.
+- **What Phase 13 leaves for later:** ~100 labeled calls became 8 real + 24 simulated (your call). The audio modes
+  need real calls (Phase 17). `waiting_talk` and `answers_alone` are generalization failures, so they go to
+  Phase 15 (evaluators) and Phase 18 (fixes).
 **Exit:** taxonomy, ~100 labeled calls and the prevalence table. **Evals book:** P2, P3, P4, A1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, E6.
 
 ---

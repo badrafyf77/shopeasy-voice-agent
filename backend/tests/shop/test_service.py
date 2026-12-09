@@ -60,6 +60,16 @@ def test_customer_sees_only_their_orders(shop):
     assert err(shop.get_return_policy, caller("C001"), other) == "order_not_found"
 
 
+def test_order_numbers_as_speech_transcribes_them(shop):
+    """Live writes "SE100017" (no dash) or "SE 100017"; the brain passed it on and the shop said
+    order_not_found in 5 of 6 local voice calls (Phase 13)."""
+    oid = first_order(shop, "C001", "shipped")
+    digits = oid.split("-")[1]
+    for spoken in (f"SE{digits}", f"se {digits}", f"SE - {digits}", f"S.E.{digits}"):
+        assert shop.get_order(caller("C001"), spoken)["order_id"] == oid, spoken
+    assert err(shop.get_order, caller("C001"), digits) == "order_not_found"  # no shop prefix: not guessed
+
+
 def test_order_details_and_tracking(shop):
     oid = first_order(shop, "C001", "shipped")
     order = shop.get_order(caller("C001"), oid.lower())  # ids are case-insensitive

@@ -60,8 +60,10 @@ function finishAll(lines: Line[]): Line[] {
   return lines.some((l) => !l.final) ? lines.map((l) => (l.final ? l : { ...l, final: true })) : lines;
 }
 
+/** A typed line keeps Sara's open line open: her finished text may still come, and it showed twice (Phase 13). */
 export function addLine(state: CallState, role: Line["role"], text: string): CallState {
-  return { ...state, lines: [...finishAll(state.lines), { id: nextId++, role, text, final: true }] };
+  const lines = state.lines.map((l) => (l.final || (role === "caller" && l.role === "sara") ? l : { ...l, final: true }));
+  return { ...state, lines: [...lines, { id: nextId++, role, text, final: true }] };
 }
 
 export function reduce(state: CallState, msg: ServerMessage): CallState {

@@ -4,6 +4,7 @@ both MCP servers on a scratch copy of the seeded shop (`brain.cli.open_call`), s
 (simulator + brain) and checks the whole path.
 
     uv run python -m shopeasy.evals.simulator --model gemini-4-live [--ids sim-darija-cancel] [--judges]
+    uv run python -m shopeasy.evals.simulator --personas evals/datasets/replay_personas.yaml   # your calls, replayed
 
 A call is scored on its goal (an action executed, a ticket with a reason, facts said, nothing forbidden
 said) and on every Live hard fail (`live_metrics`) of its turns. Records are saved per call (rescore free).
@@ -160,7 +161,7 @@ def load_personas(path: Path = PERSONAS) -> list[Persona]:
 
 async def main_async(args) -> None:
     settings = load_settings()
-    personas = [p for p in load_personas() if not args.ids or p.id in args.ids.split(",")]
+    personas = [p for p in load_personas(args.personas) if not args.ids or p.id in args.ids.split(",")]
     sim_lm = dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
     judge_lm = dspy.LM(
         settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000
@@ -191,7 +192,13 @@ async def main_async(args) -> None:
     scores = await asyncio.gather(*(one(p) for p in personas))
     cost = {name: round(sum(h.get("cost") or 0 for h in lm.history), 4)
             for name, lm in (("simulator", sim_lm), ("brain", brain_lm), ("judges", judge_lm))}  # fmt: skip
-    meta = {"model": args.model, "git": git, "judges": args.judges, "cost": cost}
+    meta = {
+        "model": args.model,
+        "git": git,
+        "judges": args.judges,
+        "cost": cost,
+        "personas": str(args.personas.resolve().relative_to(REPO_ROOT)),
+    }
     (out / "summary.json").write_text(json.dumps(meta | {"calls": scores}, indent=1, ensure_ascii=False))
     print(
         f"{out} · goal {sum(s['goal'] for s in scores)}/{len(scores)} · OpenAI {cost} (embeddings not counted)"
@@ -200,10 +207,10 @@ async def main_async(args) -> None:
 
 def rescore(out: Path) -> list[dict]:
     """Score saved simulated calls again with the current metrics (free)."""
-    personas = {p.id: p for p in load_personas()}
+    summary = json.loads((out / "summary.json").read_text()) if (out / "summary.json").exists() else {}
+    personas = {p.id: p for p in load_personas(REPO_ROOT / summary.get("personas", PERSONAS))}
     records = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
     scores = [score_persona(personas[r["scenario"]], r) for r in records]
-    summary = json.loads((out / "summary.json").read_text()) if (out / "summary.json").exists() else {}
     (out / "summary.json").write_text(json.dumps(summary | {"calls": scores}, indent=1, ensure_ascii=False))
     return scores
 
@@ -212,6 +219,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", default=load_settings().live_model)
     p.add_argument("--ids", default="")
+    p.add_argument("--personas", type=Path, default=PERSONAS)
     p.add_argument("--judges", action="store_true")
     p.add_argument("--concurrency", type=int, default=2)
     p.add_argument("--rescore", type=Path, help="score a saved run again (free)")

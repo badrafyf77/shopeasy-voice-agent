@@ -8,7 +8,7 @@ from contextlib import nullcontext
 import dspy
 import pytest
 from shopeasy.brain.brain import ShopBrain
-from shopeasy.brain.fake_lm import function_call, scripted_lm, tool_names, tool_outputs
+from shopeasy.brain.fake_lm import function_call, message, scripted_lm, tool_names, tool_outputs, user_text
 from shopeasy.config import load_limits
 from shopeasy.core.gate import BrainAnswer, OutputGate
 from shopeasy.core.gateway import ShopToolError
@@ -48,6 +48,12 @@ class FakeGateway:
 
     def brain_session(self, call_id, customer_id):
         return nullcontext()
+
+    async def case_file(self, call_id, customer_id):
+        self.case_files = getattr(self, "case_files", 0) + 1
+        return {
+            "orders": [{"order_id": "SE-100001", "status": "delivered", "case_file_load": self.case_files}]
+        }
 
     async def create_ticket(self, call_id, customer_id, reason, summary):
         self.tickets.append((customer_id, reason, summary))
@@ -273,6 +279,7 @@ def tools_with(setup, brain, limits=LIMITS):
 
 
 async def updates(tools, request="is delivery free", language="Darija"):
+    tools.note_customer_turn()  # each ask answers a new customer turn
     return [u async for u in tools.ask_brain(request, "wach livraison fabor?", language)]
 
 
@@ -290,10 +297,43 @@ async def test_quick_answer_is_gated_and_charged(setup):
 async def test_slow_brain_gets_a_progress_update_then_a_ticket_on_timeout(setup):
     fast = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.3)
     slow = await updates(tools_with(setup, FakeBrain(delay=0.1), fast))
-    assert [u["status"] for u in slow] == ["still_working", "answered"] and slow[0]["doing"] == "faq"
+    assert [u["status"] for u in slow] == ["answered"]  # Sara gets only the result (change D)
     too_slow = await updates(tools_with(setup, FakeBrain(delay=5), fast))
-    assert [u["status"] for u in too_slow] == ["still_working", "timeout"]
-    assert too_slow[1]["ticket_id"] == "TK-1" and setup[1].tickets[0][1] == "technical_failure"
+    assert [u["status"] for u in too_slow] == ["timeout"]
+    assert too_slow[0]["ticket_id"] == "TK-1" and setup[1].tickets[0][1] == "technical_failure"
+    calls = (setup[3] / "calls" / "call-1.jsonl").read_text().splitlines()
+    turns = [json.loads(e)["data"] for e in calls if '"brain_turn"' in e]
+    progress = [json.loads(e)["data"] for e in calls if '"ask_brain_progress"' in e]  # one retry first
+    assert [(p["status"], p["attempt"]) for p in progress[-4:]] == [
+        ("still_working", 1), ("timeout", 1), ("still_working", 2), ("timeout", 2)]  # fmt: skip
+    unfinished = [b for b in turns if b.get("unfinished")]  # both timed-out attempts are traced (fix 5)
+    assert len(unfinished) == 2 and all(b["steps"] == ["faq"] and b["answer"]["say"] for b in unfinished)
+
+
+async def test_a_retry_after_one_timeout_answers_without_a_ticket(setup):
+    class SlowOnce(FakeBrain):
+        async def acall(self, **kw):
+            self.delay = 5 if not self.calls else 0
+            return await super().acall(**kw)
+
+    fast = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.2)
+    out = await updates(tools_with(setup, SlowOnce(), fast))
+    assert [u["status"] for u in out] == ["answered"] and not setup[1].tickets
+
+
+async def test_one_ask_per_customer_turn(setup):
+    """Live asked 2–3 times for one question on real calls (2026-12-08): repeats run nothing."""
+    brain = FakeBrain(delay=0.1)
+    tools = tools_with(setup, brain, dataclasses.replace(LIMITS, answer_wait_s=0.05))
+    first, again = await asyncio.gather(updates(tools), tools_updates_same_turn(tools))
+    assert first[-1]["status"] == "answered" and again == [{"status": "already_asked"}]
+    assert await tools_updates_same_turn(tools) == [{"status": "already_asked"}]  # after the answer too
+    assert (await updates(tools))[-1]["status"] == "answered" and len(brain.calls) == 2  # a new turn asks
+
+
+async def tools_updates_same_turn(tools):
+    await asyncio.sleep(0.01)
+    return [u async for u in tools.ask_brain("is delivery free", "wach livraison fabor?", "darija")]
 
 
 async def test_third_injection_ends_the_call(setup):
@@ -329,8 +369,13 @@ async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workfl
         "SELECT id FROM orders WHERE customer_id = 'C002' AND status = 'confirmed' AND payment_method = 'card'"
     ).fetchone()[0]
 
+    checked = []
+
     def respond(body):
         names, outs = tool_names(body), tool_outputs(body)
+        if not names:  # the confirmation check: the only step without tools
+            checked.append(user_text(body))
+            return [message("[[ ## confirmed ## ]]\nTrue\n\n[[ ## completed ## ]]")]
         if "ask_orders" in names:
             return [function_call("ask_orders", {"question": f"Cancel order {order}."})]
         if not outs:
@@ -341,6 +386,7 @@ async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workfl
                 {
                     "say": f"I can cancel order {order}; the card refund needs approval. Shall I?",
                     "facts": [order],
+                    "brief": [],
                 },
             )
         ]
@@ -362,10 +408,74 @@ async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workfl
         ]
         assert answer["next_action"] == "confirm_action" and answer["proposal_id"] in state.open_proposals
 
-        tools.note_customer_turn()  # the customer answered
+        tools.note_customer_turn("iyeh, lghiha")
         done = await tools.confirm_action(answer["proposal_id"], True)
+        assert len(checked) == 1 and "iyeh, lghiha" in checked[0] and "Shall I?" in checked[0]
         assert done["status"] == "done" and done["refund"]["status"] == "pending_approval"
         assert await refunds.waiting(done["refund"]["refund_id"])
+
+
+# --- the brain reads the customer's yes before anything runs (decision 0010) -----------------------
+
+
+class Checker:
+    """A brain stand-in for the confirmation check: gives the scripted verdicts in order."""
+
+    def __init__(self, *verdicts, delay=0.0):
+        self.verdicts, self.delay, self.seen = list(verdicts), delay, []
+
+    async def acheck_confirmation(self, **kw):
+        self.seen.append(kw)
+        await asyncio.sleep(self.delay)
+        verdict = self.verdicts.pop(0)
+        if isinstance(verdict, Exception):
+            raise verdict
+        return verdict
+
+
+FAST_CHECK = dataclasses.replace(LIMITS, answer_wait_s=0.1, confirm_check_timeout_s=0.2)
+OFFER = "I can cancel your djellaba order. Shall I?"
+
+
+async def test_an_action_runs_only_once_the_brain_reads_a_yes(setup):
+    """Phase 13 voice calls: "dyal jellaba" (which order) was taken for a yes and the order was cancelled."""
+    brain, gw = Checker(False, True), setup[1]
+    tools = tools_with(setup, brain, FAST_CHECK)
+    await verified(tools)
+    tools.register_proposal(REF, offer=OFFER)
+    tools.note_customer_turn("ديال الجلابة")
+    assert await tools.confirm_action(REF.proposal_id, True) == {"status": "needs_confirmation"}
+    assert gw.executed == [] and REF.proposal_id in tools.state.open_proposals
+    # Sara cannot just call again: the customer has to say something new first
+    assert await tools.confirm_action(REF.proposal_id, True) == {"status": "wait_for_answer"}
+    tools.note_sara("واش نأكدو الإلغاء؟")
+    tools.note_customer_turn("إيه، لغيها")
+    assert (await tools.confirm_action(REF.proposal_id, True))["status"] == "done"
+    assert brain.seen[-1] == {
+        "action": "cancellation",
+        "offer": OFFER,
+        "conversation": ["customer: ديال الجلابة", "sara: واش نأكدو الإلغاء؟", "customer: إيه، لغيها"],
+    }
+
+
+@pytest.mark.parametrize("brain", [Checker(RuntimeError("provider down")), Checker(True, delay=5)])
+async def test_nothing_runs_when_the_brain_cannot_check_the_yes(setup, brain):
+    tools, gw = tools_with(setup, brain, FAST_CHECK), setup[1]
+    await verified(tools)
+    tools.register_proposal(REF, offer=OFFER)
+    tools.note_customer_turn("iyeh")
+    assert await tools.confirm_action(REF.proposal_id, True) == {"status": "needs_confirmation"}
+    assert gw.executed == [] and REF.proposal_id in tools.state.open_proposals
+
+
+async def test_a_no_drops_the_proposal_without_asking_the_brain(setup):
+    brain = Checker()
+    tools = tools_with(setup, brain)
+    await verified(tools)
+    tools.register_proposal(REF, offer=OFFER)
+    tools.note_customer_turn("la")
+    assert await tools.confirm_action(REF.proposal_id, False) == {"status": "not_confirmed_by_customer"}
+    assert brain.seen == [] and tools.state.open_proposals == {}
 
 
 # --- the customer's answer must come before a confirm (decision 0004) ---------------------------------
@@ -499,3 +609,35 @@ async def test_every_handoff_reason_ends_in_a_ticket_in_the_shop(reason, apps, t
     assert out["ticket_id"] and out["callback"]
     row = apps["shop"].conn.execute("SELECT reason_code FROM tickets WHERE id = ?", (out["ticket_id"],))
     assert row.fetchone()[0] == reason and state.outcome == "handoff"
+
+
+async def test_the_brain_gets_the_case_file_and_the_last_exchanges(setup):
+    """Change A (2026-12-09 calls): each brain turn listed the orders and read the return policy again (10-15 s
+    a turn), asked "which order?" with one order, and knew nothing of the call so far. After verification
+    code reads the customer's orders once (no LLM) and every brain turn gets them with the last exchanges."""
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    await updates(tools, "is delivery free")
+    assert "case_file" not in brain.calls[0]["call_state"]  # not verified: no orders to read
+    await verified(tools)
+    await updates(tools, "where is my order")
+    await updates(tools, "when will it arrive")
+    first, second = brain.calls[1]["call_state"], brain.calls[2]["call_state"]
+    assert (
+        first["case_file"]["orders"][0]["order_id"] == "SE-100001" and setup[1].case_files == 1
+    )  # read once
+    assert second["case_file"] == first["case_file"]
+    assert [e["request"] for e in second["recent_exchanges"]] == ["is delivery free", "where is my order"]
+    assert second["recent_exchanges"][-1]["answer"] == "Delivery is free."
+    tools.case_file = None  # an action ran (confirm_action clears it): the next turn reads the orders again
+    await updates(tools, "and now?")
+    assert brain.calls[3]["call_state"]["case_file"]["orders"][0]["case_file_load"] == 2
+
+
+async def test_the_brief_reaches_sara_through_the_gate(setup):
+    """Change B: Sara gets the brief with the answer, masked and cleaned like the facts."""
+    brain = FakeBrain(BrainAnswer(say="Your refund is approved.", brief=["It reaches your card in 5 to 10 "
+                                  "business days.", "Call 0612345678 for **details**."]))  # fmt: skip
+    [out] = await updates(tools_with(setup, brain))
+    assert out["brief"][0] == "It reaches your card in 5 to 10 business days."
+    assert "0612345678" not in json.dumps(out) and "**" not in json.dumps(out)

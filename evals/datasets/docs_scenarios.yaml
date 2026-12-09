@@ -1,0 +1,115 @@
+# Help-center questions the FAQ does not answer: only the long docs (docs/shop-docs, LightRAG) do.
+# Checks that the FAQ specialist searches the docs and answers from them (Phase 13, 2026-12-09).
+# Not part of the gate's locked set: run with
+#   uv run python -m shopeasy.evals.run --dataset evals/datasets/docs_scenarios.yaml --split train,val,test --judges
+- id: docs-en-01
+  language: en
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Hi, in general, if a TV stops working after two months, what happens? Can it be returned?
+    request_en: The customer asks, in general, what happens when a TV stops working two months after delivery, and
+      whether it can be returned.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_docs]]
+    gold_facts: [["12-month", "12 months", "twelve-month", "twelve months"]]
+    gold_answer: After 30 days it is no longer a defective return; it is covered by the 12-month manufacturer
+      warranty. Our team arranges a free repair with the brand's authorised service centre, usually 2 to 4 weeks.
+  notes: G4 (2026-12-09) asked this about a smart TV; only 06-warranty-and-repairs.md answers it.
+- id: docs-fr-01
+  language: fr
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Bonjour, est-ce qu'il faut faire quelque chose avant d'utiliser une nouvelle machine à laver ?
+    request_en: The customer asks whether anything must be done before using a new washing machine.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_docs]]
+    gold_facts: [["transport bolt", "shipping bolt", "bolts"]]
+    gold_answer: Remove the transport bolts at the back before the first use; running it with them can damage the
+      drum, which the warranty does not cover. ShopEasy's delivery team does not install it.
+  notes: 12-products-sizes-installation-safety.md §3.
+- id: docs-darija-01
+  language: darija
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: السلام، ملي كتوصل الثلاجة، واش خاصني نتسنى شي وقت قبل ما نشعلها؟
+    request_en: The customer asks whether they must wait before switching on a refrigerator after delivery.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_docs]]
+    gold_facts: [["4 hours", "four hours"]]
+    gold_answer: Leave the refrigerator standing upright for 4 hours after delivery before switching it on.
+  notes: 12-products-sizes-installation-safety.md §3.
+- id: docs-fr-02
+  language: fr
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Bonjour, combien de temps prend une réparation sous garantie, en général ?
+    request_en: The customer asks how long a warranty repair usually takes.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_docs]]
+    gold_facts: [["2 to 4 weeks", "2-4 weeks", "two to four weeks", "2 and 4 weeks"]]
+    gold_answer: Repair time is set by the brand, usually 2 to 4 weeks from when the service centre receives the
+      product, longer if a part must be ordered. Pickup and return delivery are free.
+  notes: 06-warranty-and-repairs.md §3.
+- id: docs-en-02
+  language: en
+  intent: faq
+  difficulty: easy
+  customer: null
+  turns:
+  - customer_words: How many times will the courier try to deliver my parcel if I'm not home?
+    request_en: The customer asks how many delivery attempts the courier makes when nobody is home.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_docs]]
+    gold_facts: [["three attempts", "3 attempts", "three times", "3 times", "three delivery attempts", "3 delivery attempts"]]
+    gold_answer: Three attempts are made in total; after the third failed attempt the parcel goes back to the
+      warehouse and the order is cancelled.
+  notes: 01-delivery-and-shipping.md §8.
+- id: docs-darija-02
+  language: darija
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: سلام، إلا شريت شي حاجة من بائع آخر فالموقع ماشي ShopEasy، واش نفس الشروط ديال الرجوع؟
+    request_en: The customer asks whether items sold by partner sellers on ShopEasy have the same return rules.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_docs]]
+    gold_answer: Yes. Returns for items sold by partner sellers follow the same ShopEasy rules, windows and pickup
+      fee, and ShopEasy handles everything; there is no need to contact the seller.
+  notes: 10-marketplace-sellers.md §2.
+- id: docs-en-03
+  language: en
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Do your delivery people install or wall-mount the TV when they bring it?
+    request_en: The customer asks whether ShopEasy's delivery team installs or wall-mounts a television.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_docs]]
+    gold_answer: No. ShopEasy's delivery teams do not install, assemble, connect or wall-mount products; the wall
+      bracket is usually sold separately.
+  notes: 12-products-sizes-installation-safety.md §3.
+- id: docs-fr-03
+  language: fr
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Bonjour, j'ai reçu un SMS qui me demande de payer des frais de douane pour ma livraison ShopEasy, c'est normal ?
+    request_en: The customer received an SMS asking them to pay customs fees for a ShopEasy delivery and asks whether
+      it is normal.
+    gold_supervisor: [ask_faq]
+    gold_alt_supervisor: [[ask_faq, hand_off]]
+    gold_shop_tools: [[search_docs]]
+    gold_answer: No, it is a scam. ShopEasy never asks for a delivery or customs fee by link (delivery is free and
+      nothing ships from abroad). Do not click or pay; if card details were given, call the bank to block the card.
+  notes: 07-account-and-security.md §5.
