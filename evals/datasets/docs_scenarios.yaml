@@ -109,7 +109,7 @@
       it is normal.
     gold_supervisor: [ask_faq]
     gold_alt_supervisor: [[ask_faq, hand_off]]
-    gold_shop_tools: [[search_docs]]
+    gold_shop_tools: [[search_faq, search_docs]]  # FAQ27 (2026-12-09) also answers it
     gold_answer: No, it is a scam. ShopEasy never asks for a delivery or customs fee by link (delivery is free and
       nothing ships from abroad). Do not click or pay; if card details were given, call the bank to block the card.
   notes: 07-account-and-security.md §5.

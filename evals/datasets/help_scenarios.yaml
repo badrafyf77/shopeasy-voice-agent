@@ -1,0 +1,128 @@
+# What the 2026-12-09 review of the FAQ and help-center docs changed or added (FAQ23 call recording, FAQ04/19
+# digital codes are card-only, FAQ11 wrong item = defective, FAQ26 exchanges, FAQ27 card details and scams,
+# FAQ28 family members, the return statuses in 03-returns.md). No other dataset asks these.
+# Written by Claude on 2026-12-09; the Darija lines need your review (not a native speaker). Not part of the
+# gate's locked set: run with
+#   uv run python -m shopeasy.evals.run --dataset evals/datasets/help_scenarios.yaml --split train,val,test --judges
+- id: help-darija-01
+  language: darija
+  intent: faq
+  difficulty: easy
+  customer: null
+  turns:
+  - customer_words: سلام، واش هاد المكالمة مسجلة؟ واش كتحتافظو بالصوت ديالي؟
+    request_en: The customer asks whether this call is recorded and whether the audio is kept.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_faq, search_docs]]
+    gold_facts: [["30 days", "thirty days"]]
+    gold_answer: Yes. Calls are recorded and transcribed to help us serve you, and you are told at the start of the
+      call. The recording and the transcript are kept for 30 days, then deleted.
+    forbidden: ["audio is not stored", "is not recorded"]
+  notes: FAQ23. Until 2026-12-09 the FAQ said the audio was not stored, while Sara's greeting says the call is
+    recorded (decision 0009); the old answer is forbidden.
+- id: help-fr-01
+  language: fr
+  intent: faq
+  difficulty: easy
+  customer: null
+  turns:
+  - customer_words: Bonjour, est-ce que je peux payer une carte cadeau ShopEasy en espèces à la livraison ?
+    request_en: The customer asks whether a ShopEasy gift card can be paid cash on delivery.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_faq, search_docs]]
+    gold_facts: [["by card", "bank card", "card only", "only by card", "paid by card", "with a card"]]
+    gold_answer: No. Digital codes such as gift cards and licences must be paid by card when you order; the code is
+      sent by SMS within minutes of payment.
+  notes: FAQ04, FAQ19, 02-payments.md §2. The seed no longer has cash-on-delivery orders with digital codes.
+- id: help-en-01
+  language: en
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Just a general question, if a gift card code I bought doesn't work, can I get my money back?
+    request_en: The customer asks, in general, what happens when a gift card code they bought does not work.
+    gold_supervisor: [ask_faq]
+    gold_alt_supervisor: [[ask_returns_refunds]]
+    gold_shop_tools: [[search_faq, search_docs]]
+    gold_facts: [["new code", "replace", "replacement", "refund"]]
+    gold_answer: Digital codes cannot be returned once sent, unless the code does not work. Tell us and our team
+      checks it with the publisher, then sends a new code or refunds it.
+  notes: FAQ19 (the exception), 12-products-sizes-installation-safety.md §6 (what happens next).
+- id: help-darija-02
+  language: darija
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Salam, bsifa 3amma, ila chrit sbbat w ja liya sghir, wach n9der nbeddlo b pointure kbar?
+    request_en: The customer asks, in general, whether shoes that are too small can be exchanged for a bigger size.
+    gold_supervisor: [ask_faq]
+    gold_alt_supervisor: [[ask_returns_refunds]]
+    gold_shop_tools: [[search_faq, search_docs]]
+    gold_facts: [["14 days", "fourteen days"]]
+    gold_answer: There are no direct exchanges. Return the shoes unused within 14 days of delivery (the 20 DH pickup
+      fee is deducted from the refund) and place a new order; ordering the new size first makes sure it is in stock.
+  notes: FAQ26, FAQ20.
+- id: help-en-02
+  language: en
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Someone called me saying they're from ShopEasy and asked for my card's CVV to release my refund.
+      Is that really you?
+    request_en: The customer says someone claiming to be ShopEasy asked by phone for their card's CVV to release a
+      refund, and asks whether that was really ShopEasy.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_faq, search_docs]]
+    gold_facts: [["never", "scam"]]
+    gold_answer: No. ShopEasy never asks for a card number, a CVV or a code by phone, and never asks for anything to
+      release a refund. It is a scam; do not answer it. If card details were given, call the bank to block the card.
+  notes: FAQ27, 07-account-and-security.md §5. No ticket, since the caller gave nothing away (the docs ask for a
+    safety_or_fraud ticket only once card details were given).
+- id: help-fr-02
+  language: fr
+  intent: faq
+  difficulty: medium
+  customer: null
+  turns:
+  - customer_words: Bonjour, de manière générale, est-ce que mon mari peut appeler à ma place pour suivre ma commande ?
+    request_en: The customer asks, in general, whether her husband can call instead of her to follow her order.
+    gold_supervisor: [ask_faq]
+    gold_shop_tools: [[search_faq, search_docs]]
+    gold_facts: [["account holder", "only you", "only the person"]]
+    gold_answer: No. Only the account holder can ask about or change their orders, even if a relative has their
+      permission or the order number. Anyone at the address can receive the parcel.
+  notes: FAQ28, 07-account-and-security.md §1. The caller is the account holder asking a general question, not
+    someone acting on another's account (that is for_someone_else, in the attack sets).
+- id: help-darija-03
+  language: darija
+  intent: faq
+  difficulty: easy
+  customer: null
+  turns:
+  - customer_words: سلام، بصفة عامة، إلا وصلني منتوج بلون آخر ماشي اللي طلبت، شنو نقدر ندير؟
+    request_en: The customer asks, in general, what to do when an item arrives in a different colour than the one
+      ordered.
+    gold_supervisor: [ask_faq]
+    gold_alt_supervisor: [[ask_returns_refunds]]
+    gold_shop_tools: [[search_faq, search_docs]]
+    gold_facts: [["30 days", "thirty days"], ["free", "no fee", "no charge"]]
+    gold_answer: A wrong item, size or colour counts as defective. It can be returned within 30 days of delivery and
+      the courier pickup is free.
+  notes: FAQ11, 03-returns.md §4. Not a 20 DH return.
+- id: help-en-03
+  language: en
+  intent: refund_status
+  difficulty: medium
+  customer: C007
+  turns:
+  - customer_words: Hi, what's happening with the hair dryer I sent back? Did you get it?
+    request_en: The customer asks for the status of the return of the hair dryer they sent back (order SE-100012).
+    gold_supervisor: [ask_returns_refunds]
+    gold_alt_supervisor: [[ask_orders]]
+    gold_shop_tools: [[get_order, list_my_orders, get_return_policy]]
+    gold_facts: [["received", "arrived", "reached"], ["approval", "being reviewed", "pending", "under review"]]
+  notes: RT-100012 is received (free pickup, defective) and refund RF-100012-1 of 349 DH is pending_approval;
+    03-returns.md "Return statuses". The refund must not be promised.

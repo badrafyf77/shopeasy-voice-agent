@@ -30,3 +30,11 @@ async def test_specialists_only_reach_their_loadout_and_never_write(apps, tokens
             await session.call("orders", "execute_proposal", {"proposal_id": "PR-1", "confirmed": True})
         with pytest.raises(RuntimeError, match="order_not_found"):  # tool errors become exceptions
             await session.call("orders", "get_order", {"order_id": "SE-999999"})
+
+
+async def test_the_log_keeps_each_tool_output_whole(apps, tokens):
+    """The judges read tool outputs from this log: a cut output (2,000 chars, before 2026-12-09) made them fail
+    a right search_docs answer whose passage came after the first two (help-en-01)."""
+    async with harness_gateway(apps, tokens).brain_session("call-1", "C018") as session:  # 9 orders
+        out = await session.call("orders", "list_my_orders", {})
+        assert len(out) > 2000 and session.log[-1]["output"] == out

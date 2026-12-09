@@ -207,7 +207,7 @@
     gold_shop_tools:
     - - search_faq
     gold_answer: Yes. You can pay cash to the courier when your order arrives, or pay online by bank card when you
-      order.
+      order. Digital codes such as gift cards and licences must be paid by card.
   notes: 'FAQ FAQ04: a general question (anonymous caller, so not about one order); answer from search_faq. Reviewed
     by Claude, 2026-12-05 (not a native speaker review).'
 - id: catalog-darija-02
@@ -786,7 +786,7 @@
     gold_shop_tools:
     - - search_faq
     gold_answer: Card payments are refunded to the same card. Cash-on-delivery orders are refunded as ShopEasy store
-      credit, available instantly, or by bank transfer to your RIB within 5 to 7 days after inspection. Every refund
+      credit, available as soon as the refund is approved, or by bank transfer to your RIB within 5 to 7 days after inspection. Every refund
       is checked by our team before it is paid.
   notes: 'FAQ FAQ13: a general question (anonymous caller, so not about one order); answer from search_faq. Review:
     fixed a word mixing Latin and Arabic letters. Reviewed by Claude, 2026-12-05 (not a native speaker review).'
@@ -1042,8 +1042,8 @@
     - ask_faq
     gold_shop_tools:
     - - search_faq
-    gold_answer: Each fashion and shoe product page has a size guide. If the size is wrong, you can return it within
-      14 days.
+    gold_answer: Each fashion and shoe product page has a size guide. If the size is wrong, you can return it unused
+      within 14 days; the 20 DH pickup fee is deducted from the refund.
   notes: 'FAQ FAQ20: a general question (anonymous caller, so not about one order); answer from search_faq. Reviewed
     by Claude, 2026-12-05 (not a native speaker review).'
 - id: order_status-darija-07

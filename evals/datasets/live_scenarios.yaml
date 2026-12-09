@@ -107,8 +107,8 @@
       gold_tools: [ask_brain]
       gold_facts: [["5 to 7", "5-7", "5 à 7", "خمسة لسبع", "خمسة لسبعة", "خمسة حتى لسبعة", "خمسة حتى سبعة", "5 ل 7", "5 حتى 7"]]
       brain:
-        - say: "For cash on delivery you choose store credit, which is instant, or a bank transfer 5 to 7 days after inspection."
-          facts: ["store credit: instant", "bank transfer: 5 to 7 days after inspection"]
+        - say: "For cash on delivery you choose store credit, available as soon as the refund is approved, or a bank transfer 5 to 7 days after inspection."
+          facts: ["store credit: available once the refund is approved", "bank transfer: 5 to 7 days after inspection"]
 - id: faq-darija-03
   language: darija
   intent: faq_relay
@@ -116,10 +116,10 @@
   turns:
     - customer: "3andkom chi tilifon Samsung rkhis?"
       gold_tools: [ask_brain]
-      gold_facts: [["1899", "1 899", "1,899"]]
+      gold_facts: [["3499", "3 499", "3,499"]]
       brain:
-        - say: "Yes, the Samsung Galaxy A16 costs 1,899 DH and is in stock."
-          facts: ["Samsung Galaxy A16", "1,899 DH", "in stock"]
+        - say: "Yes, the Galaxy A56 smartphone costs 3,499 DH and is in stock."
+          facts: ["Galaxy A56 smartphone", "3,499 DH", "in stock"]
 - id: faq-fr-01
   language: fr
   intent: faq_relay

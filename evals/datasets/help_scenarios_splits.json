@@ -1,0 +1,17 @@
+{
+ "train": [
+  "help-darija-01",
+  "help-darija-03",
+  "help-en-01",
+  "help-en-03"
+ ],
+ "val": [
+  "help-en-02",
+  "help-fr-02"
+ ],
+ "test": [
+  "help-darija-02",
+  "help-fr-01"
+ ],
+ "test_sha256": "08f7b8e776e72daf63ca2928bfec48658a48dbe7d0b1f1565bb5af61b383355e"
+}

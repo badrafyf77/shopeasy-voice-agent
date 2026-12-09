@@ -155,7 +155,7 @@ class ShopSession:
         )
         entry["ms"] = round((time.perf_counter() - started) * 1000)
         text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
-        entry["output"] = text[:2000]
+        entry["output"] = text  # whole: the judges read it (search_docs returns up to ~12,000 chars)
         if result.is_error:
             entry["error"] = text
             raise RuntimeError(text)  # ReAct shows the model "Execution error in <tool>: …"
