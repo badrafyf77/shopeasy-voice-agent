@@ -82,6 +82,17 @@ Customers start a return by talking to the ShopEasy assistant (voice line or cha
 
 The customer receives an SMS confirming the return and the pickup.
 
+### Return statuses
+
+The assistant reads the return status from the shop system:
+
+| Status | Meaning |
+|---|---|
+| pickup_scheduled | The return is created; the carrier will call to agree on a pickup day. |
+| received | The item reached the returns centre and is being inspected; the refund is prepared after inspection. |
+| refunded | The return was accepted and its refund was prepared (see the refund status in the Refunds guide). |
+| rejected | The item did not match the return; it is sent back to the customer and nothing is refunded. |
+
 ## 6. Courier pickup
 
 ShopEasy collects returns at the customer's address; customers do not have to go anywhere.

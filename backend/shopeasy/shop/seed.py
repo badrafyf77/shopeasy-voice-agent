@@ -226,7 +226,10 @@ def _random_orders(b: _Builder, customer_ids: list[str]) -> None:
             )
             items = [(n, b.rng.choice([1, 1, 1, 2])) for n in b.rng.sample(names, b.rng.choice([1, 1, 2, 3]))]
             delivered = max(0, ordered - b.rng.randint(2, 5)) if status == "delivered" else None
-            b.order(cid, status, b.rng.choice(["cod", "cod", "card"]), ordered, items, delivered)
+            payment = b.rng.choice(["cod", "cod", "card"])  # drawn first, so every later draw stays the same
+            if any(b.products[n]["category"] == "digital" for n, _ in items):
+                payment = "card"  # digital codes are card-only (docs/shop-docs/02-payments.md §2)
+            b.order(cid, status, payment, ordered, items, delivered)
 
 
 def seed(path: str | Path, today: date = DEFAULT_TODAY, seed_value: int = DEFAULT_SEED) -> None:

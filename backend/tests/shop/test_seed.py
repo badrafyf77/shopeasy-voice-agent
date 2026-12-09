@@ -27,7 +27,7 @@ def test_sizes_and_integrity(shop_db):
     assert 95 <= count("products") <= 105
     assert 6 == conn.execute("SELECT COUNT(DISTINCT category) FROM products").fetchone()[0]
     assert 120 <= count("orders") <= 180
-    assert count("faq") == 25
+    assert count("faq") == 28
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
 
     phones = [r[0] for r in conn.execute("SELECT phone FROM customers")]
@@ -38,6 +38,11 @@ def test_sizes_and_integrity(shop_db):
         "GROUP BY o.id HAVING SUM(i.qty * i.unit_price_dh) != o.total_dh"
     ).fetchall()
     assert bad_totals == []
+    cod_digital = conn.execute(
+        "SELECT o.id FROM orders o JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id "
+        "WHERE p.category = 'digital' AND o.payment_method = 'cod'"
+    ).fetchall()
+    assert cod_digital == []  # digital codes are card-only (docs/shop-docs/02-payments.md)
     today = DEFAULT_TODAY.isoformat()
     assert (
         conn.execute("SELECT COUNT(*) FROM tracking_events WHERE happened_on > ?", (today,)).fetchone()[0]

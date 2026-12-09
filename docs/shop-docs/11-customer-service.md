@@ -54,7 +54,7 @@ consumer protection.
 
 ## 5. Call quality
 
-Calls are transcribed (audio is not stored), see the Privacy notice. The assistant tells the customer at the
+Calls are recorded and transcribed and kept for 30 days, see the Privacy notice. The assistant tells the customer at the
 start of each call. Each call can last up to 15 minutes; the assistant warns two minutes before the end and,
 if the issue is not solved, creates a request so a person calls back.
 

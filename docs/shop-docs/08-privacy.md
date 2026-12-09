@@ -15,7 +15,7 @@ how long, and the rights customers have.
 | Orders, returns, refunds, tickets | To provide the service and handle after-sales |
 | Payment information | Card payments are processed by our licensed payment partner; ShopEasy keeps only the payment status and the last four digits |
 | Bank account (RIB or IBAN) | Only when the customer chooses a refund by bank transfer, to pay that refund |
-| Customer service calls and chats | To answer the request and improve the service (see section 3) |
+| Customer service calls (recording and transcript) and chats | To answer the request and improve the service (see section 3) |
 | Website and app usage | Security, fraud prevention, and statistics |
 
 We do not collect ID card copies, health data or biometric data.
@@ -34,12 +34,10 @@ ShopEasy does not sell personal data and does not share it for advertising by ot
 
 ## 3. Customer service calls
 
-- Calls to the ShopEasy voice line are **transcribed** to answer the customer and to improve the service.
-  The customer is told at the start of each call.
-- **The audio is not stored.** Transcripts are kept for **30 days**, with personal data masked (phone numbers,
-  card numbers, bank accounts, names), and then deleted.
-- Transcripts that our quality team reviews to improve the assistant are kept for as long as that review needs,
-  masked the same way.
+- Calls to the ShopEasy voice line are **recorded and transcribed** to answer the customer and to improve the
+  service. The customer is told at the start of each call.
+- The recording and the transcript are kept for **30 days**, then deleted.
+- Calls that our quality team reviews to improve the assistant are kept for as long as that review needs.
 - The assistant is an automated system. A customer can ask to speak to a person at any time: a colleague calls
   back within 24 hours on business days.
 
@@ -50,7 +48,7 @@ ShopEasy does not sell personal data and does not share it for advertising by ot
 | Account data | While the account is open, then 2 years |
 | Orders and invoices | 10 years (accounting obligations) |
 | Bank account for a refund | Until the refund is paid, then deleted |
-| Call transcripts | 30 days, masked |
+| Call recordings and transcripts | 30 days (longer only for calls under quality review) |
 | Security logs | 12 months |
 
 ## 5. Customer rights

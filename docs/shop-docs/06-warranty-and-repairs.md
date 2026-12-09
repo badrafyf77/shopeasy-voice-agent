@@ -26,7 +26,9 @@ also possible: it is faster and the money comes back.
   appeared by themselves, a battery that no longer charges in the first year, a fault in a button or a port.
 - The **invoice** is the proof of purchase. It is sent by email when the order is delivered: keep it. The
   assistant can confirm the order date and the product if the invoice is lost, and our team can send a copy.
-- Fashion, shoes, beauty and home textiles have no manufacturer warranty beyond the 30-day defective return.
+- Fashion, shoes, home textiles and beauty products have no manufacturer warranty beyond the 30-day defective
+  return. Electrical beauty appliances (hair dryers, straighteners, shavers, trimmers) are electrical products:
+  they have the 12-month warranty.
 
 ### What the warranty does not cover
 

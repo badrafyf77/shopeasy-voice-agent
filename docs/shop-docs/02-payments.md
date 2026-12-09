@@ -29,7 +29,7 @@ no extra fee for cash on delivery.
 - The courier collects the exact amount of the order. Couriers may not always have change for large notes:
   please prepare the amount when possible.
 - The person at the address who receives the parcel pays the courier.
-- A cash-on-delivery order has the payment status *pending* until the courier collects the money; it becomes
+- A cash-on-delivery order has the payment status *unpaid* until the courier collects the money; it becomes
   *paid* at delivery.
 - Refunds of cash-on-delivery orders cannot go back to cash: they are paid as ShopEasy store credit or by bank
   transfer to the customer's account (see the Refunds guide).
@@ -56,7 +56,7 @@ no extra fee for cash on delivery.
 - the bank's fraud check refused it.
 
 When a card payment fails, the order is not placed and nothing is charged. A pending authorisation may appear
-on the account for a few days and then disappear by itself. The customer can try again, use another card, or
+on the account and then disappear by itself, usually within 7 days depending on the bank. The customer can try again, use another card, or
 choose cash on delivery.
 
 ## 4. Invoices

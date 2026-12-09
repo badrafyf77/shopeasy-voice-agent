@@ -161,7 +161,8 @@ customer's choice.
 ### The parcel arrived damaged
 
 - **Visibly damaged at the door:** the customer can refuse it. The courier takes it back and ShopEasy sends
-  the items again at no cost, or refunds the order if the item is out of stock.
+  the items again at no cost, or refunds the order if the item is out of stock. The customer should tell the
+  assistant, which creates a request (reason *delivery problem*) so our team arranges the new shipment.
 - **Damage found after opening:** the item counts as defective. It can be returned free of charge within 30
   days of delivery, and the refund or replacement follows the Returns guide.
 

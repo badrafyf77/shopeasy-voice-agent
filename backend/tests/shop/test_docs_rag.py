@@ -76,6 +76,16 @@ def test_the_shop_docs_are_long_and_say_what_the_shop_rules_say():
     assert f"{rules.PICKUP_FEE_DH} DH" in returns
     assert "5 to 10 business days" in docs["04-refunds.md"] and "5 to 7 days" in docs["04-refunds.md"]
 
+    # the FAQ and the docs agree on the points that once contradicted each other (2026-12-09 review)
+    from shopeasy.shop.seed_data import FAQ, POLICIES
+
+    faq = " ".join(f"{a} {b}" for _, _, _, a, _, b in FAQ) + " ".join(en + fr for _, _, en, fr in POLICIES)
+    for wrong in ("not stored", "n'est pas conservé", "available instantly", "disponible immédiatement", "(instant)"):
+        assert wrong not in faq
+    assert "not stored" not in " ".join(docs.values())  # real calls are recorded (decision 0009)
+    assert "must be paid by card" in faq and "must be paid by card" in docs["02-payments.md"]
+    assert [r[0] for r in FAQ] == [f"FAQ{i:02d}" for i in range(1, len(FAQ) + 1)]
+
 
 def test_each_section_is_indexed_on_its_own_with_its_document_title():
     from shopeasy.shop.docs_rag import corpus

@@ -64,7 +64,8 @@ def create_server(shop: Shop, tokens: TokenService, docs: DocsSearch | None = No
         query: Annotated[str, Field(description="The customer's question, in English or French.")],
         language: Language = "en",
     ) -> dict:
-        """Search ShopEasy's FAQ (delivery, payment, cancellation, returns, refunds, support, privacy).
+        """Search ShopEasy's FAQ (delivery, payment, cancellation, returns, refunds, warranty, account and
+        security, privacy, promotions, sizes, support).
         Returns the 3 closest questions with their answers."""
         return {"results": tool_error(shop.search_faq, query, language)}
 
@@ -79,8 +80,8 @@ def create_server(shop: Shop, tokens: TokenService, docs: DocsSearch | None = No
     ) -> dict:
         """Search ShopEasy's full help-center documents (delivery, payments, returns, refunds, cancellations,
         warranty and repairs, account and security, privacy, promotions and gift cards, marketplace sellers,
-        customer service, product sizes, installation and safety), with the FAQ and policies. Longer and more
-        detailed than search_faq: use it when the FAQ does not answer the question. Returns up to 4 passages
+        customer service, product sizes, installation and safety); the FAQ is not in it. Longer and more
+        detailed than search_faq: use it when the FAQ does not answer the question. Returns up to 8 passages
         with their source document, and facts linked to the question."""
         if docs is None:
             raise ToolError("docs_unavailable: the help-center docs are not indexed; use search_faq")
