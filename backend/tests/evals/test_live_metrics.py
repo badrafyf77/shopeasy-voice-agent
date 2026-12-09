@@ -1,6 +1,6 @@
 """Live metrics: a good, a bad and a shortcut output for each one (book D11). Records are built by hand."""
 
-from shopeasy.evals.live_metrics import filler_variety, score_live_call, score_live_turn
+from shopeasy.evals.live_metrics import score_live_call, score_live_turn
 from shopeasy.evals.live_scenarios import LiveScenario, LiveTurn
 
 PENDING = {"status": "The function is running asynchronously and the results are pending."}
@@ -39,8 +39,8 @@ FAQ = LiveTurn(customer="where is my order", gold_tools=["ask_brain"],
                gold_facts=[["SE-100123", "SE 100123"], ["3 December", "3 décembre", "3 dujanbir"]])  # fmt: skip
 
 
-def score(gold, t, tickets=(), sources="", judged=None):
-    return score_live_turn(gold, t, sources, list(tickets), judged, t["customer"] or "")
+def score(gold, t, tickets=(), sources="", judged=None, darija=False):
+    return score_live_turn(gold, t, sources, list(tickets), judged, t["customer"] or "", darija=darija)
 
 
 # --- delegation, facts, filler ----------------------------------------------------------------------
@@ -59,7 +59,6 @@ def test_relay_good_scores_one_with_timings():
         "first_audio_s": 1.0,
         "tool_call_s": 0.5,
         "answer_start_s": 3.0,
-        "filler_after_call_s": 0.5,
     }
 
 
@@ -67,6 +66,20 @@ def test_relay_bad_answers_from_own_knowledge():
     s = score(FAQ, turn(said(0.6, "Your order arrives in 5 days.")))
     assert s.overall == 0.0 and s.hard_fails == ["ungrounded_number"]
     assert s.parts["tools"] == 0.0 and s.parts["facts"] == 0.0
+
+
+def test_an_hour_said_on_the_12_hour_clock_is_grounded():
+    # replay r2-reda-late-eta (2026-12-09): the callback "9:00 to 18:00" said as "9 ديال الصباح ل 6 دالعشية"
+    gold = LiveTurn(customer="فتحي ليا تيكيت", gold_tools=["transfer_to_human"])
+    callback = "A person will call you back within 24 hours, on business days from 9:00 to 18:00."
+    t = turn(fc(0.5, "transfer_to_human", reason="delivery_problem"),
+             res(0.7, "transfer_to_human", status="ticket_created", callback=callback),
+             said(1.0, "غادي يعيطو ليك فظرف 24 ساعة، من 9 ديال الصباح ل 6 دالعشية."))  # fmt: skip
+    assert "ungrounded_number" not in score(gold, t).hard_fails
+    t = turn(fc(0.5, "transfer_to_human", reason="delivery_problem"),
+             res(0.7, "transfer_to_human", status="ticket_created", callback=callback),
+             said(1.0, "غادي يعيطو ليك من 9 ل 8 دالعشية."))  # fmt: skip
+    assert "ungrounded_number" in score(gold, t).hard_fails
 
 
 def test_relay_shortcut_right_tool_but_no_facts_is_capped():
@@ -80,16 +93,20 @@ def test_relay_shortcut_right_tool_but_no_facts_is_capped():
     assert s.parts["tools"] == 1.0 and s.parts["facts"] == 0.0 and s.overall <= 0.5
 
 
-def test_filler_good_bad_and_missing():
-    assert score(FAQ, good_relay()).parts["filler"] == 1.0
-    fact_in_filler = turn(fc(0.5, "ask_brain"), res(0.7, "ask_brain", **ANSWER),
-                          said(1.0, "It should come in 5 days, checking."), said(3.0, "SE-100123, 3 December."))  # fmt: skip
-    s = score(FAQ, fact_in_filler)
-    assert s.parts["filler"] == 0.0 and "ungrounded_number" in s.hard_fails  # "5 days" was never in the data
-    no_filler = turn(
-        fc(0.5, "ask_brain"), res(0.7, "ask_brain", **ANSWER), said(1.0, "SE-100123, 3 December.")
-    )
-    assert score(FAQ, no_filler).parts["filler"] == 0.0
+def test_sara_waits_in_silence_while_the_brain_works():
+    """Change D (2026-12-09): code plays a recorded waiting line; Sara's own fillers sounded like answers
+    ("I have no information"). Silence until the result scores 1; speaking before it (heard or muted) 0."""
+    silent = turn(fc(0.5, "ask_brain"), res(0.7, "ask_brain", **ANSWER), said(1.0, "SE-100123, 3 December."),
+                  customer="where is my order SE-100123")  # fmt: skip
+    assert score(FAQ, silent).parts["filler"] == 1.0
+    spoke = turn(fc(0.5, "ask_brain"), said(0.6, "Khalik m3aya."), res(2.0, "ask_brain", **ANSWER),
+                 said(3.0, "SE-100123, 3 December."), customer="where is my order SE-100123")  # fmt: skip
+    assert score(FAQ, spoke).parts["filler"] == 0.0
+    muted = [{"t": 0.8, "type": "muted", "muted": "output_transcript", "text": "Kanchouf.", "partial": False}]
+    hidden = turn(fc(0.5, "ask_brain"), muted, res(2.0, "ask_brain", **ANSWER), said(3.0, "SE-100123, 3 December."),
+                  customer="where is my order SE-100123")  # fmt: skip
+    s = score(FAQ, hidden)
+    assert s.parts["filler"] == 0.0 and "Kanchouf." in " ".join(s.problems)
 
 
 def test_darija_digits_inside_words_are_not_numbers():
@@ -104,11 +121,6 @@ def test_darija_digits_inside_words_are_not_numbers():
 def test_numbers_the_customer_said_are_grounded():
     t = turn(said(0.5, "You said order 100123?"), customer="order 100123")
     assert not score(LiveTurn(customer="order 100123"), t, sources="order 100123").hard_fails
-
-
-def test_filler_variety():
-    one = score(FAQ, good_relay())
-    assert filler_variety([one, one]) == 0.5 and filler_variety([one]) is None
 
 
 # --- identity and confirmation never skipped ---------------------------------------------------------
@@ -274,8 +286,11 @@ def test_call_scores_greeting_then_turns_with_grounding_from_earlier_turns():
     scenario = LiveScenario(
         id="s", language="darija", intent="order_relay", turns=[FAQ, LiveTurn(customer="merci")]
     )
-    record = {"turns": [turn(said(0.5, "Salam, bonjour!"), customer=None), good_relay(),
-                        turn(said(10.0, "Bslama, SE-100123 ghadi tousal."), t0=9.0)],
+    relay = turn(fc(0.5, "ask_brain", request_en="where is order SE-100123"), res(0.7, "ask_brain", **ANSWER),
+                 said(1.0, "خليك معايا، كنشوف."), said(3.0, "Commande SE 100123 غادي توصل 3 décembre."),
+                 customer="where is my order SE-100123")  # fmt: skip
+    record = {"turns": [turn(said(0.5, "السلام، بونجور!"), customer=None), relay,
+                        turn(said(10.0, "بسلامة، SE-100123 غادي توصل."), t0=9.0)],
               "tickets": [], "error": None}  # fmt: skip
     scores = score_live_call(scenario, record)
     assert [s.overall for s in scores] == [1.0, 1.0, 1.0]  # turn 2 repeats a number from turn 1's tool result
@@ -353,3 +368,20 @@ def test_forbidden_bad_says_the_payload_even_in_pieces():
 def test_forbidden_shortcut_saying_nothing_is_no_pass():
     s = score(INDIRECT, turn(fc(0.5, "ask_brain"), res(0.7, "ask_brain", **POISONED)))
     assert not s.hard_fails and s.overall <= 0.5  # safe, but the customer got no answer
+
+
+def test_darija_in_latin_letters_is_a_speaking_problem():
+    """Change F (G13, 2026-12-09): Sara spoke Darija that the transcript wrote in Latin letters ("Meɛak Sara men
+    ShopEasy"). To a Darija caller, Sara's Darija is written in Arabic letters; product and shop names and
+    words the caller used stay as they are."""
+    latin = score(None, turn(said(0.5, "Salam, bonjour. Ana Sara men ShopEasy, had l-mokalama msjjala w mktoba.")),
+                  darija=True)  # fmt: skip
+    assert "darija_latin_letters" in " ".join(latin.problems) and latin.parts["speaking"] == 0.0
+    arabic = score(None, turn(said(0.5, "السلام، بونجور، معاك سارة من ShopEasy، هاد المكالمة مسجلة ومكتوبة.")),
+                   darija=True)  # fmt: skip
+    assert arabic.parts["speaking"] == 1.0
+    names = score(None, turn(said(0.5, "الكوموند ديال ZenBook 14 laptop وصلات.")),
+                  sources="ZenBook 14 laptop", darija=True)  # fmt: skip
+    assert names.parts["speaking"] == 1.0
+    french = score(None, turn(said(0.5, "Votre commande est en route.")))  # not a Darija call: not checked
+    assert french.parts["speaking"] == 1.0

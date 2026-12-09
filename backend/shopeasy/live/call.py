@@ -24,6 +24,7 @@ from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.live.agent import CORRECTION_CUE, GREETING_CUE, TIME_WARNING_CUE
 from shopeasy.live.events import event_to_browser_messages
 from shopeasy.live.recording import CallRecorder, pcm_seconds
+from shopeasy.live.waiting import MIME, waiting_line
 from shopeasy.observability.trace import TRACE_ONLY
 
 log = logging.getLogger(__name__)
@@ -33,6 +34,17 @@ Send = Callable[[dict], Awaitable[None]]
 def cue(queue: LiveRequestQueue, text: str) -> None:
     """A note from code to Sara (call started, time warning), sent as a user turn."""
     queue.send_content(types.Content(role="user", parts=[types.Part(text=text)]))
+
+
+def _letters(text: str) -> str:
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+def _echo(heard: str, sara: str) -> bool:
+    """The caller's transcript is a long piece of Sara's last line (compared without spaces and punctuation).
+    A caller's short reply ("نعم", an order number) is never treated as an echo."""
+    h = _letters(heard)
+    return len(h) >= 15 and h in _letters(sara)
 
 
 class LiveCall:
@@ -70,6 +82,14 @@ class LiveCall:
         self._served: str | None = None  # the Live model version the provider served (plan 12.2)
         self._sara_audio_s, self._sara_words = 0.0, 0  # this Sara turn (demo note #4)
         self._sara_turns = 0
+        self._last_sara = ""  # Sara's last finished line, and whether this turn answers an echo of it (G4)
+        self._echo_turn = False
+        self._wait_turn = False  # this Sara turn began while the brain worked: muted to its end
+        # change D: the customer turn whose question got a waiting line, and how many lines were played
+        self._waited_turn, self._wait_lines = -1, 0
+        # G4: Sara's audio is held until her text starts; a turn with no text at all is never played
+        self._held: list[dict] = []
+        self._turn_text, self._audio_at, self._held_s = False, 0.0, None
 
     @property
     def call_id(self) -> str:
@@ -150,9 +170,18 @@ class LiveCall:
                             self.tools._emit("live_served", {"model_version": served})
                         for message in event_to_browser_messages(event):
                             stop = self._on_message(message)  # may mark the message before it is sent
-                            await self.send(message)
+                            if message.pop("flush", False):  # Sara's text started: play the audio held for it
+                                for held in self._held:
+                                    await self.send(held)
+                                self._held = []
+                            if not message.pop("held", False):
+                                await self.send(message)
                             if stop:
                                 return
+                            call = message.get("function_call") or {}
+                            if call.get("name") == "ask_brain" and self._waited_turn != self.tools._turns:
+                                self._waited_turn, self._wait_lines = self.tools._turns, 1
+                                await self._play_waiting((call.get("args") or {}).get("language"), 1)
                 return
             except Exception as exc:  # noqa: BLE001 - surface model/session failures to the browser
                 if not started and i + 1 < len(runners):
@@ -172,11 +201,44 @@ class LiveCall:
         if kind in ("input_transcript", "output_transcript"):  # Live's raw messages, for the trace (12.1)
             self.tools._emit("live_transcript", {"dir": "in" if kind == "input_transcript" else "out",
                                                  "text": message["text"], "partial": message["partial"]})  # fmt: skip
+        if kind == "input_transcript" and _echo(message["text"], self._last_sara):
+            # G4 (2026-12-09): the caller was silent and Live transcribed Sara's previous sentence as theirs, then
+            # Sara answered it. Not the caller's words: hidden, kept out of their turns, and Sara's reply muted.
+            message["type"] = "echo_transcript"
+            if not self._echo_turn:
+                self.tools._emit("transcript_flag", {"kind": "echo_of_sara", "hard": False})
+            self._echo_turn = True
+            return False
+        if (self._echo_turn or self._wait_turn or self.tools.waiting) and kind in (
+            "audio",
+            "output_transcript",
+            "text",
+        ):
+            # nothing for the browser to play or show: an answer to an echo, or Sara talking while the brain
+            # works (change D: the caller hears her recorded waiting line instead; her own sounded like answers).
+            # A filler begun during the wait stays muted when the answer lands mid-sentence (replay 2026-12-09).
+            self._wait_turn = self._wait_turn or self.tools.waiting
+            message["type"], message["muted"] = "muted", kind
+            message.pop("data", None)
+            return False
         if kind == "audio":
             seconds = pcm_seconds(message["data"], message.get("mime_type"))
             self._sara_audio_s += seconds
-            if self.recorder:
+            if self.recorder:  # shortcut: a dropped turn stays in the recording, to review what Live produced
                 self.recorder.sara(message["data"], message.get("mime_type"))
+            if not self._turn_text:
+                # G4 (2026-12-09): twice Sara's voice repeated the caller's words, with no transcript at all (the
+                # only 2 of 128 Sara turns with audio and no text). Held until her text starts; a turn that ends
+                # with no text is dropped.
+                if not self._held:
+                    self._audio_at = time.monotonic()
+                message["held"] = True
+                self._held.append(message)
+                return False
+        if kind in ("output_transcript", "text") and not self._turn_text:
+            self._turn_text, message["flush"] = True, True
+            if self._held:
+                self._held_s = round(time.monotonic() - self._audio_at, 3)
         if kind == "interrupted" and self.recorder:
             self.recorder.interrupted()
         if kind == "input_transcript" and not message["partial"]:  # a spoken customer turn, transcribed
@@ -191,6 +253,7 @@ class LiveCall:
             self._transcript("customer", message["text"], repeated=repeated)
             self._last_caller, self._sara_since_caller = message["text"].strip(), False
         if kind == "output_transcript" and not message["partial"]:
+            self._last_sara = message["text"]
             self._transcript("sara", message["text"])
             self.tools.note_sara(message["text"])
             self._sara_since_caller = True
@@ -199,7 +262,9 @@ class LiveCall:
             self._flag(self.monitor.feed(message["text"]))
             self._spoke_since_ending = bool(self._ending)
         elif kind in ("turn_complete", "interrupted"):
-            self._sara_turn(interrupted=kind == "interrupted")
+            self._echo_turn = self._wait_turn = False
+            self._sara_turn(interrupted=kind == "interrupted", dropped=bool(self._held))
+            self._held, self._turn_text, self._held_s = [], False, None
             self._flag(self.monitor.end_turn())
             self._corrected_this_turn = False
             if self._ending and self._spoke_since_ending:
@@ -208,25 +273,45 @@ class LiveCall:
             self._end("injection_limit")
         return False
 
-    def _sara_turn(self, interrupted: bool) -> None:
+    def _sara_turn(self, interrupted: bool, dropped: bool = False) -> None:
         """Sara's audio length next to her word count (demo note #4): what you hear and what you read are two
-        Live streams, and a turn with seconds of audio but few words lost part of its transcript."""
+        Live streams, and a turn with seconds of audio but few words lost part of its transcript. `held_s`: how
+        long her audio waited for her text (the cost of dropping turns with no text)."""
         audio_s, words = round(self._sara_audio_s, 2), self._sara_words
         self._sara_audio_s, self._sara_words = 0.0, 0
         if not audio_s and not words:
             return
-        self.tools._emit("sara_turn", {"audio_s": audio_s, "words": words, "interrupted": interrupted})
+        held = {"held_s": self._held_s} if self._held_s is not None else {}
+        self.tools._emit("sara_turn", {"audio_s": audio_s, "words": words, "interrupted": interrupted} | held)
         self._sara_turns += 1
         if self._sara_turns == 1 and interrupted:
             self.tools.greeting_cut = True
         # shortcut: speech runs at ~2-3 words/s; under 0.5 words/s over 2 s is flagged. Tune it on real calls.
         if not interrupted and audio_s >= 2.0 and words < audio_s * 0.5:
-            self.tools._emit("transcript_flag", {"kind": "speech_without_text", "hard": False,
-                                                 "audio_s": audio_s, "words": words})  # fmt: skip
+            flag = {"kind": "speech_without_text", "hard": False, "audio_s": audio_s, "words": words}
+            self.tools._emit("transcript_flag", flag | ({"dropped": True} if dropped else {}))
+
+    async def _play_waiting(self, language: str | None, stage: int) -> None:
+        """Sara's recorded waiting line (live/waiting.py), sent like her own audio and recorded with it."""
+        data = waiting_line((language or self.tools.state.language or "").strip().lower(), stage)
+        if data is None:
+            return
+        await self.send({"type": "audio", "data": data, "mime_type": MIME})
+        if self.recorder:
+            self.recorder.sara(data, MIME)
+        self.tools._emit("waiting_line", {"stage": stage})
 
     async def _ticks(self, queue: LiveRequestQueue) -> None:
         while True:
             await asyncio.sleep(self.tick_s)
+            t = self.tools  # still working: one more recorded line every progress_update_s (change D)
+            if (
+                t.waiting
+                and time.monotonic() - t.waiting_since
+                >= self._wait_lines * t.limits.ask_brain_progress_update_s
+            ):
+                self._wait_lines += 1
+                await self._play_waiting(None, 2)
             if self._ending:
                 if time.monotonic() - self._ending_at > self.grace_s:
                     return

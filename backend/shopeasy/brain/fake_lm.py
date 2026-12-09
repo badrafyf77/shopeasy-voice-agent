@@ -130,4 +130,4 @@ def demo_respond(body: dict) -> list[dict]:
         return [message("[[ ## plan ## ]]\nfake\n\n[[ ## ok_to_offer ## ]]\nTrue\n\n"
                         "[[ ## customer_explanation ## ]]\n\n\n[[ ## completed ## ]]")]  # fmt: skip
     say = f"(fake brain) The shop answered: {outputs[-1][:160]}"
-    return [function_call("submit", {"say": say, "facts": []})]
+    return [function_call("submit", {"say": say, "facts": [], "brief": []})]

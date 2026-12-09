@@ -1,0 +1,91 @@
+{
+ "model": "gemini-4-live",
+ "git": "496a817",
+ "judges": false,
+ "cost": {
+  "simulator": 0.0401,
+  "brain": 0.0048,
+  "judges": 0
+ },
+ "personas": "evals/datasets/replay_personas.yaml",
+ "calls": [
+  {
+   "scenario": "r2-omar-orders-en",
+   "language": "en",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-karim-return",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 5,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-reda-late-why",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-salma-brother",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-reda-late-eta",
+   "language": "darija",
+   "goal": false,
+   "hard_fails": [],
+   "turns": 5,
+   "why": [
+    "no delivery_problem ticket"
+   ],
+   "error": null
+  },
+  {
+   "scenario": "r2-omar-tv",
+   "language": "darija",
+   "goal": false,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [
+    "never said one of ['12', 'اثناش', 'twelve', 'douze']"
+   ],
+   "error": null
+  },
+  {
+   "scenario": "r2-imane-jeans",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 5,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-nadia-refunds",
+   "language": "darija",
+   "goal": false,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [
+    "never said one of ['349']"
+   ],
+   "error": null
+  }
+ ]
+}

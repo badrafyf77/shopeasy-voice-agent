@@ -1,0 +1,17 @@
+{
+ "train": [
+  "docs-en-01",
+  "docs-en-03",
+  "docs-fr-02",
+  "docs-fr-03"
+ ],
+ "val": [
+  "docs-darija-01",
+  "docs-fr-01"
+ ],
+ "test": [
+  "docs-darija-02",
+  "docs-en-02"
+ ],
+ "test_sha256": "265b80846bd750a44f2960aa8c692d096e6fc87d6353fc0c566b07092b5c1fd2"
+}

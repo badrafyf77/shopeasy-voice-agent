@@ -70,10 +70,13 @@ async def run_scenario(
             ]
             latency = time.perf_counter() - started
             live, pred, flags = updates[-1], tools.last_brain, tools.last_flags
+            case_file = tools.case_file  # what the brain was given this turn (reset after an action)
             sim = (
                 similarity(live.get("say", ""), turn.gold_answer) if turn.gold_answer and similarity else None
             )
-            score = score_turn(turn, pred, live, flags, latency_s=latency, similarity=sim)
+            score = score_turn(
+                turn, pred, live, flags, latency_s=latency, similarity=sim, case_file=bool(case_file)
+            )
             shop_calls = pred.shop_calls if pred else []
             row = {
                 "item": f"{scenario.id}#{n}",
@@ -94,7 +97,8 @@ async def run_scenario(
                     {k: c.get(k) for k in ("job", "specialist", "tool", "args", "error")} for c in shop_calls
                 ],
                 "similarity": sim,
-                "data": tool_data(shop_calls),
+                "case_file": bool(case_file),
+                "data": tool_data(shop_calls, case_file),
                 "flags": [f.kind for f in flags],
                 "score": score.as_dict(),
                 "notes": scenario.notes,
@@ -253,7 +257,8 @@ def rescore(out: Path, dataset: Path = DATASET) -> dict:
                                proposal=ProposalRef(**r["proposal"]) if r["proposal"] else None,
                                shop_calls=r["shop_calls"]) if r["brain_ok"] else None  # fmt: skip
         score = score_turn(turn, pred, r["live"], tuple(Flag(k) for k in r["flags"]),
-                           latency_s=r["latency_s"], similarity=r["similarity"])  # fmt: skip
+                           latency_s=r["latency_s"], similarity=r["similarity"],
+                           case_file=r.get("case_file", False))  # fmt: skip
         r["score"] = score.as_dict()
         scored.append((scenario, TurnScore(**{k: v for k, v in r["score"].items() if k != "overall"})))
     meta = {k: v for k, v in json.loads((out / "summary.json").read_text()).items() if k != "summary"}

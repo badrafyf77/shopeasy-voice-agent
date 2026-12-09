@@ -8,12 +8,23 @@ import dspy
 ADAPTER = dspy.ChatAdapter(use_native_function_calling=True, parallel_tool_calls=True)
 
 
-def make_lm(model: str, api_key: str, *, serving: bool, reasoning_effort: str | None = None) -> dspy.LM:
+def make_lm(
+    model: str,
+    api_key: str,
+    *,
+    serving: bool,
+    reasoning_effort: str | None = None,
+    timeout_s: float | None = None,
+    num_retries: int = 3,
+) -> dspy.LM:
     """OpenAI reasoning models need temperature 1 and a large max_tokens in DSPy (book ch2).
     Serving runs without DSPy's cache (H6): every call must reach the model; dev and optimizer runs
-    keep it, so a rerun costs nothing."""
-    effort = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}  # unset: the model's default
-    return dspy.LM(model, api_key=api_key, temperature=1.0, max_tokens=16000, cache=not serving, **effort)
+    keep it, so a rerun costs nothing. `timeout_s` bounds one request (a stuck one raises LMTransportError)."""
+    extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}  # unset: the model's default
+    if timeout_s:
+        extra["timeout"] = timeout_s
+    return dspy.LM(model, api_key=api_key, temperature=1.0, max_tokens=16000, cache=not serving,
+                   num_retries=num_retries, **extra)  # fmt: skip
 
 
 def configure_serving_cache() -> None:

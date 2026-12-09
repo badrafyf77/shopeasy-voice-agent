@@ -62,12 +62,16 @@ class CallTools:
         self._named_at = 0
         self._asking, self._asked_at = False, -1  # one ask_brain per customer turn (real calls, 2026-12-08)
         self.greeting_cut = False  # the caller talked over the greeting: they never heard it is recorded
+        self.waiting, self.waiting_since = False, 0.0  # the brain is working on Sara's question (change D)
         self._offered_at: dict[str, int] = {}
         self.said: list[str] = []  # "customer: …" / "sara: …", read by the brain before any action
         self._offers: dict[str, tuple[str, int]] = {}  # proposal → (what was offered, len(said) then)
         self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
         self.last_flags: tuple = ()
         self.exchanges: list[dict] = []  # what the shop was asked and answered: input of the staff summary
+        self.case_file: dict | None = (
+            None  # the verified customer's orders, read once (change A); None: unread
+        )
         self.ticket_summary: str | None = None
 
     def _emit(self, kind: str, data: dict, security: bool = False) -> None:
@@ -186,6 +190,7 @@ class CallTools:
                     "confirm_action", started, self._unresolved({"status": "technical_problem"})
                 )
         self.state.active_order_id = ref.order_id
+        self.case_file = None  # the order changed: read the orders again before the next brain turn
         await self._start_refund_workflow(result)
         out = {"status": "done", **{k: v for k, v in result.items() if k != "proposal_id"}}
         self.exchanges.append({"action": ref.type, "order_id": ref.order_id, "result": "done"})
@@ -222,15 +227,16 @@ class CallTools:
     # --- ask_brain: the one door to the brain ------------------------------------------------------
 
     async def ask_brain(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
-        """Live's door to the brain (an ADK streaming tool in Phase 5, ARCHITECTURE §3): the answer if it
-        is quick, otherwise a "still_working" update first. After a timeout the brain is asked once more
-        ("retrying"); a second timeout creates a ticket (§4). One ask per customer turn: Live asked 2–3 times
-        for one question on real calls, so a repeat gets "already_asked" and runs nothing."""
+        """Live's door to the brain (an ADK streaming tool, ARCHITECTURE §3): Live gets only the result. While
+        the brain works Sara stays silent and code plays her recorded waiting lines (`waiting`, live/call.py:
+        change D, 2026-12-09). After a timeout the brain is asked once more; a second timeout creates a ticket
+        (§4). One ask per customer turn: Live asked 2-3 times for one question on real calls, so a repeat gets
+        "already_asked" and runs nothing."""
         started = time.perf_counter()
         if self._asking or not await self._answered_since(self._asked_at):
             yield self._done("ask_brain", started, {"status": "already_asked"})
             return
-        self._asking = True
+        self._asking, self.waiting, self.waiting_since = True, True, time.monotonic()
         try:
             language = language.strip().lower()
             self.state.language = language if language in get_args(Language) else "other"
@@ -239,16 +245,16 @@ class CallTools:
                 task = asyncio.create_task(self._ask_brain(request_en, customer_words))
                 async for update in with_progress_and_timeout(task, self.limits):
                     if update["status"] == "done":
+                        self.waiting = False
                         yield self._done("ask_brain", started, update["result"])
                         return
-                    if update["status"] == "still_working" and attempt == 1:
-                        yield {"status": "still_working", "doing": self._doing}
-                if attempt == 1:
-                    yield self._done("ask_brain", started, {"status": "retrying"})
+                    self._emit("ask_brain_progress", {"status": update["status"], "attempt": attempt,
+                                                      "doing": self._doing})  # fmt: skip
             out = {"status": "timeout", **await self._ticket("technical_failure")}
+            self.waiting = False
             yield self._done("ask_brain", started, out)
         finally:
-            self._asking, self._asked_at = False, self._turns
+            self._asking, self._asked_at, self.waiting = False, self._turns, False
 
     def _step(self, name: str) -> None:
         self._doing = name
@@ -259,13 +265,21 @@ class CallTools:
         started = time.perf_counter()
         steps: list[str] = []
         session = None
+        call_state = s.for_prompt()
+        if s.customer_id:
+            if self.case_file is None:
+                await self._read_case_file()
+            if self.case_file is not None:
+                call_state["case_file"] = self.case_file
+        if self.exchanges:  # the brain keeps no history itself: the call so far, briefly (change A)
+            call_state["recent_exchanges"] = self.exchanges[-4:]
         try:
             async with self.gateway.brain_session(s.call_id, s.customer_id) as session:
                 pred = await self.brain.acall(
                     request_en=request_en,
                     customer_words=customer_words,
                     language=s.language,
-                    call_state=s.for_prompt(),
+                    call_state=call_state,
                     session=session,
                     budget=brain_budget_left(s, self.limits),
                     on_step=lambda name: (steps.append(name), self._step(name)),
@@ -310,6 +324,16 @@ class CallTools:
         if end_call:
             out["end_call"] = True
         return out
+
+    async def _read_case_file(self) -> None:
+        started = time.perf_counter()
+        try:
+            self.case_file = await self.gateway.case_file(self.state.call_id, self.state.customer_id)
+        except Exception:  # the specialists can still look the orders up themselves
+            log.warning("case file not read", exc_info=True)
+            return
+        ms = round((time.perf_counter() - started) * 1000)
+        self._emit("case_file", {"orders": [o["order_id"] for o in self.case_file["orders"]], "ms": ms})
 
     def _unresolved(self, out: dict) -> dict:
         """A technical failure left the customer without an answer. After the limit (2), Sara offers a

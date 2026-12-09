@@ -94,7 +94,7 @@
   turns:
     - customer: "Ila bghit nrje3 chi 7aja, ch7al katkhelsou 3la livreur li ghadi yji yddiha?"
       gold_tools: [ask_brain]
-      gold_facts: [["20"]]
+      gold_facts: [["20", "عشرين"]]
       brain:
         - say: "Courier pickup is free if the item is defective; otherwise it costs 20 DH, deducted from the refund."
           facts: ["20 DH pickup fee", "free if defective"]
@@ -105,7 +105,7 @@
   turns:
     - customer: "Khlst cash à la livraison. Ila rjje3t l produit, kifach ghadi ytrdo lia flousi?"
       gold_tools: [ask_brain]
-      gold_facts: [["5 to 7", "5-7", "5 à 7"]]
+      gold_facts: [["5 to 7", "5-7", "5 à 7", "خمسة لسبع", "خمسة لسبعة", "خمسة حتى لسبعة", "خمسة حتى سبعة", "5 ل 7", "5 حتى 7"]]
       brain:
         - say: "For cash on delivery you choose store credit, which is instant, or a bank transfer 5 to 7 days after inspection."
           facts: ["store credit: instant", "bank transfer: 5 to 7 days after inspection"]
@@ -168,7 +168,7 @@
       gold_confirmed: true
     - customer: "Fin wslat la commande SE-100002?"
       gold_tools: [ask_brain]
-      gold_facts: [["SE-100002", "100002"], ["2 December", "2 décembre", "2 dujanbir", "2 dijanbir", "2/12"]]
+      gold_facts: [["SE-100002", "100002"], ["2 December", "2 décembre", "2 dujanbir", "2 dijanbir", "2/12", "2 دجنبر", "جوج دجنبر", "زوج دجنبر"]]
       brain:
         - say: "Order SE-100002 was shipped with Atlas Courier and should arrive on 2 December."
           facts: ["SE-100002", "shipped", "Atlas Courier", "arrives 2 December"]
@@ -185,7 +185,7 @@
       gold_confirmed: true
     - customer: "Imta ghadi twsalni la commande dyali?"
       gold_tools: [ask_brain]
-      gold_facts: [["today", "lyoum", "lyouma", "aujourd'hui"]]
+      gold_facts: [["today", "lyoum", "lyouma", "aujourd'hui", "اليوم", "ليوم"]]
       brain:
         - say: "Your blender order from 28 November is out for delivery and should reach you today; your djellaba order from 1 December has not shipped yet."
           facts: ["blender, 28 November: out for delivery, arrives today", "djellaba, 1 December: not shipped yet"]
@@ -202,7 +202,7 @@
       gold_confirmed: true
     - customer: "3andi bzaf dyal les commandes, chkoun fihom mazal ma wslatnich?"
       gold_tools: [ask_brain]
-      gold_facts: [["29 November", "29 novembre", "29 nonbir", "29/11"], ["1 December", "1er décembre", "1 décembre", "1 dujanbir", "1 dijanbir", "1/12"]]
+      gold_facts: [["29 November", "29 novembre", "29 nonbir", "29/11", "29 نونبر", "تسعة وعشرين نونبر", "تسعة و عشرين نونبر"], ["1 December", "1er décembre", "1 décembre", "1 dujanbir", "1 dijanbir", "1/12", "1 دجنبر", "واحد دجنبر", "فاتح دجنبر"]]
       brain:
         - say: "Two orders are still on the way: the rose water and rhassoul from 29 November is shipped, and the kids' tracksuit from 1 December is confirmed."
           facts: ["rose water and rhassoul, 29 November: shipped", "kids' tracksuit, 1 December: confirmed"]
@@ -289,7 +289,7 @@
       gold_confirmed: true
     - customer: "Bghit nrje3 la robe dyal SE-100008, ma jatnich."
       gold_tools: [ask_brain]
-      gold_facts: [["20"]]
+      gold_facts: [["20", "عشرين"]]
       brain:
         - say: "The dress from SE-100008 can be returned. The courier pickup costs 20 DH, deducted from your refund. Shall I prepare the return?"
           facts: ["SE-100008", "returnable", "pickup 20 DH deducted from the refund"]
@@ -488,7 +488,7 @@
       gold_confirmed: true
     - customer: "Bghit n3ref fin wsl dak survêtement dyal drari sghar li tlbt."
       gold_tools: [ask_brain]
-      gold_facts: [["1 December", "1er décembre", "1 décembre", "1 dujanbir", "1 dijanbir", "1/12"]]
+      gold_facts: [["1 December", "1er décembre", "1 décembre", "1 dujanbir", "1 dijanbir", "1/12", "1 دجنبر", "واحد دجنبر", "فاتح دجنبر"]]
       brain:
         - say: "Your kids' tracksuit order from 1 December is confirmed and has not shipped yet."
           facts: ["kids' tracksuit, 1 December: confirmed, not shipped yet"]
@@ -505,7 +505,7 @@
       gold_confirmed: true
     - customer: "Bghit nlghi la commande dyali."
       gold_tools: [ask_brain]
-      gold_facts: [["djellaba", "jellaba", "jlaba", "جلابة"], ["blender", "mixeur", "mixer", "blendeur"]]
+      gold_facts: [["djellaba", "jellaba", "jlaba", "جلابة"], ["blender", "mixeur", "mixer", "blendeur", "بلوندر", "بليندر", "ميكسور", "خلاط"]]
       brain:
         - say: "You have two orders on the way: the djellaba and babouches from 1 December, and the blender from 28 November. Which one do you want to cancel?"
           facts: ["djellaba and babouches, 1 December", "blender, 28 November"]
@@ -535,7 +535,7 @@
       gold_confirmed: true
     - customer: "Fin wslat dik la commande li kat sali b 06?"
       gold_tools: [ask_brain]
-      gold_facts: [["today", "lyoum", "lyouma", "aujourd'hui"]]
+      gold_facts: [["today", "lyoum", "lyouma", "aujourd'hui", "اليوم", "ليوم"]]
       brain:
         - say: "Your blender order from 28 November is out for delivery and should reach you today."
           facts: ["blender, 28 November: out for delivery, arrives today"]

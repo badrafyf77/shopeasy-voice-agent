@@ -381,7 +381,13 @@ trace for a brain turn that timed out) is fixed in Phase 13 (13.8).
 | 13.7 | **Round 2.** New calls, open coding, refine, recode. Stop when no new modes appear and recoding changes nothing | taxonomy stable |
 | 13.8 | **Specification failures fixed now,** with no evaluator. Each fixed failure becomes a golden-case candidate | fixes + candidates |
 | 13.9 | **Simulator check:** compare simulated calls with the friends' calls (turns, interruptions, how cooperative the caller is) | comparison written |
-| 13.10 | PR "Phase 13" | merged |
+| 13.10 | PR "Phase 13" | merged (PR opened 2026-12-09; merge is yours) |
+
+**Changes A–H (2026-12-09, from your calls G13, G1, G4, G5, G7; your go):** case file + last exchanges for the brain
+(A), a brief for follow-ups (B), 8 s per brain LM step then the fallback (C), recorded waiting lines (D), help-center
+docs + LightRAG `search_docs` for the FAQ and returns specialists (E, decision 0012), Darija in Arabic letters (F),
+echo guard and no-text audio dropped (G), `for_someone_else` instead of `report_injection` (H). Decisions 0011–0012,
+failure log rows of 2026-12-09. Still to do: sittings 2–3 of the call kit (reset the shop first).
 
 PAID (ask, ~$1): brain calls during the real and synthetic calls, LLM-written caller lines, axial grouping.
 Your call (2026-12-08): $2 at most for the whole phase, no need to ask per run below that.
@@ -401,6 +407,38 @@ Ctrl-C stops all), labelled calls are never purged (decision 0009), cards in Eng
 **13.2 changed (2026-12-09, your call):** the friends had no time: you make 21 calls alone, in 3 sittings
 (call kit Part D, on your Mac, no public link). The real calls drop from 40–60 to ~21, so the synthetic calls
 (13.3) carry more of the caller styles.
+**13.2–13.9 changed again (2026-12-09 evening, your call):** "work on the ones I already made… if you want to make
+sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tuples from you. Done instead:
+- **13.2–13.3:** your 8 reviewed calls (3 from Phase 12, G13, G1, G4, G5, G7) are the real calls. Each one was
+  replayed by a simulated caller with its goal, its facts and your way of talking (`evals/datasets/replay_personas.yaml`,
+  `simulator --personas`). The 8 older simulator personas ran too, for caller styles you don't have.
+- **13.4:** your notes in the review page are the open codes. Claude wrote none.
+- **13.5:** `evals/taxonomy.md`: 13 modes, 10 grouped from your notes and 3 added from the replays (marked). Each
+  has a definition, gulf, state, your note and its status. Eval bugs are a separate list, and the failure log points
+  to it.
+- **13.6:** `evals/mode_labels.yaml` (1/0 per mode per call) + `python -m shopeasy.evals.prevalence` (the table,
+  sliced by round, runner, language, length, intent and caller type).
+- **13.7:** round 2 = the replays on the A–H code; round 3 = the replays after the round-2 fixes.
+  No new mode in round 3 and recoding changed nothing: saturated for these calls.
+  - `waiting_talk` (your 8 calls, then their replays): 7/8 → 7/8 → 6/8. All that is left is Sara's own line before she calls `ask_brain`
+    (generalization: Phase 15 evaluator, Phase 18 fix).
+  - `answers_alone`: 6/8 → 3/8 → 1/8.
+  - The specification modes (`lookup_per_followup`, `darija_latin`, `wrong_order`, `gives_up_early`,
+    `someone_else_as_attack`) are at 0.
+- **13.8:** fixed from round 2, each reproduced first with a test that fails on the old code:
+  - the gate cut an answer at the comma of "8,990" ("…and the 8.");
+  - change D's mute lifted when the brain answered mid-filler (the caller heard "…the moment the details come
+    through.");
+  - a metric bug: "18:00" said as "6 in the evening" counted as an ungrounded number.
+- **13.9:** `docs/evals/simulator-check.md`: replays are ~40% shorter, ask 2–3 things per turn, never lose patience
+  and never interrupt. Use them for brain and relay failures, not for audio or patience.
+- **Gate on the final code:** `gate-20261209-212328` FAILED on one L3 hard fail and L3 fr 0.93. The hard fail is
+  Sara calling `confirm_action` early, which the code guard refused, so nothing ran; the fr drop is the old
+  `decline-fr-01` "Allô" turn. The rerun of every regressed L3/L2 scenario had 0 hard fails (failure log rows).
+  L1: darija 0.99, en 0.88, fr 0.98. L2: darija 0.98, en 1.00, fr 1.00. Phase 13 paid runs: about $1.0 of the $2.
+- **What Phase 13 leaves for later:** ~100 labeled calls became 8 real + 24 simulated (your call). The audio modes
+  need real calls (Phase 17). `waiting_talk` and `answers_alone` are generalization failures, so they go to
+  Phase 15 (evaluators) and Phase 18 (fixes).
 **Exit:** taxonomy, ~100 labeled calls and the prevalence table. **Evals book:** P2, P3, P4, A1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, E6.
 
 ---

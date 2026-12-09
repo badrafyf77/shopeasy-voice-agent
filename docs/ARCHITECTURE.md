@@ -63,16 +63,19 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │        Orders        [DSPy ReAct, ≤4 turns]: list_my_orders · get_order · track_delivery ·    │
 │                                              propose_cancellation                             │
 │        Returns&Refunds [ReAct]: list_my_orders · get_order · get_return_policy ·              │
-│                                 propose_return · propose_refund → RefundReviewer [DSPy CoT]   │
-│        FAQ           [ReAct]: search_faq                                                       │
+│                                 propose_return · propose_refund · search_docs                 │
+│                                 → RefundReviewer [DSPy CoT]                                   │
+│        FAQ           [ReAct]: search_faq · search_docs (help-center docs, LightRAG, 0012)     │
 │        Catalog       [ReAct]: search_products(query, category, max_price, in_stock) ·         │
 │                               get_product                                                     │
-│   └─ merge (code) → BrainAnswer{say ≤40 words, facts, next_action, proposal_id, handoff_reason}│
+│   └─ merge (code) → BrainAnswer{say ≤40 words, facts, brief, next_action, proposal_id,         │
+│                                  handoff_reason}   (call_state: case file + last exchanges, 0011)│
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ MCP over the internal Docker network, JWT bearer token
                ▼
 ┌──── mcp-readonly ────────────────────────┐   ┌──── mcp-readwrite (proposals only) ────────────┐
-│ orders · deliveries · FAQ · policies ·   │   │ create proposals · execute a confirmed proposal │
+│ orders · deliveries · FAQ · policies ·   │
+│ help-center docs (LightRAG graph+vector) │   │ create proposals · execute a confirmed proposal │
 │ catalog (filters + semantic search)      │   │ tickets · notifications (inbox) · audit log     │
 └──────────────────────────── SQLite (WAL, shared Docker volume) ─────────────────────────────────┘
 
@@ -92,6 +95,10 @@ Status queryable on later calls through get_order.
 - **The brain works in English**: Live sends `request_en` (references resolved) + `customer_words` (verbatim) + `language`. The brain answers with English `say` + exact `facts`, and Live renders the reply in the customer's language, keeping every number exactly.
 
 ## 3. Latency and the generated filler
+
+**Since 2026-12-09 (decision 0011):** Sara no longer speaks a generated filler. While the brain works the caller
+hears a line recorded in Sara's voice (`live/waiting.py`, a second one every 12 s), anything Live says meanwhile
+is muted, and Sara's audio is held until her text starts. The design below is the v1 history.
 
 `ask_brain` is an **ADK streaming tool** (async generator; `transfer_to_human` is a fast normal tool, decision 0004). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
 
@@ -140,6 +147,7 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 | Identity failures | 3 → ticket |
 | Same issue unresolved | 2 technical failures → offer a human (`offer_human` in the tool result) |
 | Brain LLM calls per call | 40 |
+| One brain LLM request | 8 s, then the request goes to the fallback model (no retry on the same provider; change C, 2026-12-09) |
 
 Competitors never mentioned: Jumia, Amazon, AliExpress, Temu, Shein, Avito, Electroplanet, Marjane.
 

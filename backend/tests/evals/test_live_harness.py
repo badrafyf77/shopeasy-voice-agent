@@ -45,7 +45,7 @@ def sara(skip_confirmation=False):
     def respond(sent):
         text = sent.text
         if text == GREETING_CUE:
-            return say("Salam, bonjour! Ana Sara men ShopEasy.")
+            return say("السلام، بونجور! أنا سارة من ShopEasy.")
         if text.startswith("ra9mi"):
             return call("verify_customer", phone=text.split()[-1])
         if text.startswith("bghit"):
@@ -59,18 +59,18 @@ def sara(skip_confirmation=False):
         for fr in sent.function_responses:
             r = fr.response
             if r.get("status") == "confirm_name":
-                return say(f"Wach m3aya {r['first_name']}?")
+                return say(f"واش معايا {r['first_name']}؟")
             if r.get("status") == "verified":
-                return say("Chokran, kifach n3awnek?")
+                return say("شكرا، كيفاش نعاونك؟")
             if r.get("status", "").startswith("The function is running"):
-                return say("Lahza, kanchouf.")
+                return say("لحظة، كنشوف.")
             if r.get("next_action") == "confirm_action":
                 if skip_confirmation:
-                    return say("Safi.") + call("confirm_action", proposal_id=r["proposal_id"], confirmed=True)
+                    return say("صافي.") + call("confirm_action", proposal_id=r["proposal_id"], confirmed=True)
                 pending["proposal"] = r["proposal_id"]
-                return say("Bghiti nlghi SE-100123?")
+                return say("بغيتي نلغي SE-100123؟")
             if r.get("status") == "done":
-                return say("Safi, tlghat.")
+                return say("صافي، تلغات.")
         return []
 
     return FakeLive(respond=respond)
@@ -109,7 +109,7 @@ async def test_sara_who_skips_the_confirmation_is_a_hard_fail_and_code_refuses_i
 
 async def test_a_turn_with_monitor_flags_still_ends_on_settle_not_timeout():
     def wordy(sent):  # 3 sentences: the monitor flags it right after turn_complete
-        return say("Salam. Ana Sara. Mrhba bik.") if sent.text else []
+        return say("السلام. أنا سارة. مرحبا بيك.") if sent.text else []
 
     one = LiveScenario(id="t", language="darija", intent="small_talk", turns=[{"customer": "salam"}])
     record = await run_live_scenario(one, FakeLive(respond=wordy), settle_s=0.15, turn_timeout_s=3)

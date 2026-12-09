@@ -1,0 +1,92 @@
+{
+ "model": "gemini-4-live",
+ "splits": "faq-fr-01",
+ "judges": false,
+ "git": "496a817",
+ "level": "L3",
+ "vad": {
+  "start_sensitivity": "high",
+  "end_sensitivity": null,
+  "silence_ms": null,
+  "prefix_padding_ms": null
+ },
+ "brain_delay_s": 0.0,
+ "progress_update_s": 12,
+ "summary": {
+  "all": {
+   "n": 2,
+   "score": 1.0,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.85,
+   "p95_s": 1.85
+  },
+  "language": {
+   "fr": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.85,
+    "p95_s": 1.85
+   }
+  },
+  "intent": {
+   "faq_relay": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.85,
+    "p95_s": 1.85
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.51,
+    "p95": 1.51,
+    "n": 1,
+    "target": [
+     0.8,
+     1.5
+    ],
+    "met": false
+   },
+   "tool_call_s": {
+    "p50": 0.67,
+    "p95": 0.67,
+    "n": 1
+   },
+   "brain_s": {
+    "p50": 0.02,
+    "p95": 0.02,
+    "n": 1
+   },
+   "answer_after_result_s": {
+    "p50": 1.16,
+    "p95": 1.16,
+    "n": 1
+   },
+   "answer_start_faq_s": {
+    "p50": 1.85,
+    "p95": 1.85,
+    "n": 1,
+    "target": [
+     2.5,
+     4.0
+    ],
+    "met": true
+   }
+  },
+  "language_match": {},
+  "digit_capture": {},
+  "barge_in": {
+   "n": 0,
+   "stopped": 0,
+   "stopped_s": []
+  },
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}

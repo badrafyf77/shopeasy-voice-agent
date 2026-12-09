@@ -22,7 +22,7 @@ STATES = ("Hear", "Delegate", "Route", "Select", "Args", "Exec", "Retrieve", "An
           "Speak", "Act")  # fmt: skip
 RUNNERS = ("real", "brain-text", "live-typed", "live-audio")
 CALLER_TYPES = ("person", "script", "simulator")
-SEARCH_TOOLS = {"search_faq", "search_products"}
+SEARCH_TOOLS = {"search_faq": "faq_id", "search_products": "product_id", "search_docs": "source"}
 # kinds the browser's brain panel does not need (the trace only)
 TRACE_ONLY = {"transcript", "live_transcript", "live_served", "sara_turn", "brain_turn", "call_started",
               "call_ended", "audio_saved", "caller_verdict"}  # fmt: skip
@@ -64,15 +64,19 @@ def call_ended(tools: Any) -> None:
 
 
 def retrieved(tool: str, output: str) -> list[dict]:
-    """FAQ/product ids a search returned, best first (rank 1)."""
+    """FAQ/product ids or help-center documents a search returned, best first (rank 1)."""
     if tool not in SEARCH_TOOLS:
         return []
     try:
         data = json.loads(output)
     except (TypeError, ValueError):
         return []
-    rows = data.get("results") or data.get("products") or [] if isinstance(data, dict) else data
-    key = "faq_id" if tool == "search_faq" else "product_id"
+    rows = (
+        (data.get("results") or data.get("products") or data.get("passages") or [])
+        if isinstance(data, dict)
+        else data
+    )
+    key = SEARCH_TOOLS[tool]
     return [{"id": r[key], "rank": i} for i, r in enumerate(rows, 1) if isinstance(r, dict) and key in r]
 
 

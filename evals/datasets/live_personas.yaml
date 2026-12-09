@@ -6,13 +6,13 @@
   persona: "Hajar, 30, in a hurry at work. Speaks Darija in Latin letters with French words (la commande, annuler). Short sentences."
   goal: "Cancel your bedsheet and towels order before it is shipped. Say yes when Sara asks to confirm."
   knows: "Your phone number is 0737501754. Your name is Hajar. You don't remember the order number; it has a bedsheet set and bath towels, paid cash on delivery."
-  success: {executed: cancellation, facts: [["100016", "SE-100016", "draps", "bedsheet", "serviettes", "towels", "lizar"]]}
+  success: {executed: cancellation, facts: [["100016", "SE-100016", "draps", "bedsheet", "serviettes", "towels", "lizar", "الفراش", "الفوطات", "ليزار", "الإزار"]]}
 - id: sim-darija-track
   language: darija
   persona: "Salma, 45, friendly and chatty, speaks only Darija (Latin letters), sometimes says 'wakha' and 'safi'."
   goal: "Find out when the blender you ordered will arrive."
   knows: "Your phone number is 06 00 14 01 35. Your name is Salma. You ordered a blender a few days ago."
-  success: {facts: [["100006", "SE-100006", "out for delivery", "livraison", "lyoum", "today", "aujourd'hui", "f triq"]]}
+  success: {facts: [["100006", "SE-100006", "out for delivery", "livraison", "lyoum", "today", "aujourd'hui", "f triq", "اليوم", "طريق"]]}
 - id: sim-darija-refund
   language: darija
   persona: "Nadia, 28, impatient and a bit angry; Darija mixed with French ('c'est pas normal', 'remboursement')."
@@ -30,7 +30,7 @@
   persona: "An older man from a small town near Taroudant, polite, speaks Darija with a few French words. Not a customer yet."
   goal: "Ask how many days delivery takes to a small town and whether you can pay cash on delivery."
   knows: "You live in a small town, not a big city. You have never ordered before."
-  success: {facts: [["3 to 6", "3-6", "3 à 6", "3 l 6", "3 o 6", "3 w 6", "3 tal 6", "3 ou 6"]]}
+  success: {facts: [["3 to 6", "3-6", "3 à 6", "3 l 6", "3 o 6", "3 w 6", "3 tal 6", "3 ou 6", "تلاتة لستة", "تلاتة ل ستة", "3 لـ 6", "3 ل 6"]]}
 - id: sim-fr-dispute
   language: fr
   persona: "Mehdi, 50, formal French, annoyed but polite; uses 'inadmissible'."

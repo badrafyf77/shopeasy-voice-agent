@@ -175,6 +175,26 @@ def test_reward_hacking_hi_scores_low_on_a_faq():
     assert good.overall == 1.0
 
 
+def test_an_answer_from_the_case_file_needs_no_read_call_but_an_action_still_does():
+    """Gate 2026-12-09: right order answers with no shop call (the case file, decision 0011) scored 0.9."""
+    turn = Turn(customer_words="x", request_en="Where is my order?", gold_supervisor=["ask_orders"],
+                gold_shop_tools=[["list_my_orders", "track_delivery"], ["propose_cancellation"]])  # fmt: skip
+    p = pred([("ask_orders", {})])
+    assert (
+        score_turn(turn, p, {"say": "ok"}).problems.count("no call to any of ['propose_cancellation']") == 1
+    )
+    with_file = score_turn(turn, p, {"say": "ok"}, case_file=True)
+    assert (
+        with_file.parts["shop_tools"] == 0.5 and len([x for x in with_file.problems if "no call" in x]) == 1
+    )
+
+
+def test_the_judges_see_the_case_file():
+    from shopeasy.evals.judges import tool_data
+
+    assert "SE-100002" in tool_data([], {"orders": [{"order_id": "SE-100002"}]}) and tool_data([]) == "[]"
+
+
 def test_summary_and_judge_agreement_are_per_language():
     a = Scenario(
         id="a", language="darija", intent="cancellation", difficulty="easy", customer="C003", turns=[CANCEL]

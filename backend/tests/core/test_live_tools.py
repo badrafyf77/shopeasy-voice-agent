@@ -49,6 +49,12 @@ class FakeGateway:
     def brain_session(self, call_id, customer_id):
         return nullcontext()
 
+    async def case_file(self, call_id, customer_id):
+        self.case_files = getattr(self, "case_files", 0) + 1
+        return {
+            "orders": [{"order_id": "SE-100001", "status": "delivered", "case_file_load": self.case_files}]
+        }
+
     async def create_ticket(self, call_id, customer_id, reason, summary):
         self.tickets.append((customer_id, reason, summary))
         return {
@@ -291,12 +297,15 @@ async def test_quick_answer_is_gated_and_charged(setup):
 async def test_slow_brain_gets_a_progress_update_then_a_ticket_on_timeout(setup):
     fast = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.3)
     slow = await updates(tools_with(setup, FakeBrain(delay=0.1), fast))
-    assert [u["status"] for u in slow] == ["still_working", "answered"] and slow[0]["doing"] == "faq"
+    assert [u["status"] for u in slow] == ["answered"]  # Sara gets only the result (change D)
     too_slow = await updates(tools_with(setup, FakeBrain(delay=5), fast))
-    assert [u["status"] for u in too_slow] == ["still_working", "retrying", "timeout"]  # one retry first
-    assert too_slow[2]["ticket_id"] == "TK-1" and setup[1].tickets[0][1] == "technical_failure"
+    assert [u["status"] for u in too_slow] == ["timeout"]
+    assert too_slow[0]["ticket_id"] == "TK-1" and setup[1].tickets[0][1] == "technical_failure"
     calls = (setup[3] / "calls" / "call-1.jsonl").read_text().splitlines()
     turns = [json.loads(e)["data"] for e in calls if '"brain_turn"' in e]
+    progress = [json.loads(e)["data"] for e in calls if '"ask_brain_progress"' in e]  # one retry first
+    assert [(p["status"], p["attempt"]) for p in progress[-4:]] == [
+        ("still_working", 1), ("timeout", 1), ("still_working", 2), ("timeout", 2)]  # fmt: skip
     unfinished = [b for b in turns if b.get("unfinished")]  # both timed-out attempts are traced (fix 5)
     assert len(unfinished) == 2 and all(b["steps"] == ["faq"] and b["answer"]["say"] for b in unfinished)
 
@@ -309,7 +318,7 @@ async def test_a_retry_after_one_timeout_answers_without_a_ticket(setup):
 
     fast = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.2)
     out = await updates(tools_with(setup, SlowOnce(), fast))
-    assert [u["status"] for u in out] == ["still_working", "retrying", "answered"] and not setup[1].tickets
+    assert [u["status"] for u in out] == ["answered"] and not setup[1].tickets
 
 
 async def test_one_ask_per_customer_turn(setup):
@@ -377,6 +386,7 @@ async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workfl
                 {
                     "say": f"I can cancel order {order}; the card refund needs approval. Shall I?",
                     "facts": [order],
+                    "brief": [],
                 },
             )
         ]
@@ -599,3 +609,35 @@ async def test_every_handoff_reason_ends_in_a_ticket_in_the_shop(reason, apps, t
     assert out["ticket_id"] and out["callback"]
     row = apps["shop"].conn.execute("SELECT reason_code FROM tickets WHERE id = ?", (out["ticket_id"],))
     assert row.fetchone()[0] == reason and state.outcome == "handoff"
+
+
+async def test_the_brain_gets_the_case_file_and_the_last_exchanges(setup):
+    """Change A (2026-12-09 calls): each brain turn listed the orders and read the return policy again (10-15 s
+    a turn), asked "which order?" with one order, and knew nothing of the call so far. After verification
+    code reads the customer's orders once (no LLM) and every brain turn gets them with the last exchanges."""
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    await updates(tools, "is delivery free")
+    assert "case_file" not in brain.calls[0]["call_state"]  # not verified: no orders to read
+    await verified(tools)
+    await updates(tools, "where is my order")
+    await updates(tools, "when will it arrive")
+    first, second = brain.calls[1]["call_state"], brain.calls[2]["call_state"]
+    assert (
+        first["case_file"]["orders"][0]["order_id"] == "SE-100001" and setup[1].case_files == 1
+    )  # read once
+    assert second["case_file"] == first["case_file"]
+    assert [e["request"] for e in second["recent_exchanges"]] == ["is delivery free", "where is my order"]
+    assert second["recent_exchanges"][-1]["answer"] == "Delivery is free."
+    tools.case_file = None  # an action ran (confirm_action clears it): the next turn reads the orders again
+    await updates(tools, "and now?")
+    assert brain.calls[3]["call_state"]["case_file"]["orders"][0]["case_file_load"] == 2
+
+
+async def test_the_brief_reaches_sara_through_the_gate(setup):
+    """Change B: Sara gets the brief with the answer, masked and cleaned like the facts."""
+    brain = FakeBrain(BrainAnswer(say="Your refund is approved.", brief=["It reaches your card in 5 to 10 "
+                                  "business days.", "Call 0612345678 for **details**."]))  # fmt: skip
+    [out] = await updates(tools_with(setup, brain))
+    assert out["brief"][0] == "It reaches your card in 5 to 10 business days."
+    assert "0612345678" not in json.dumps(out) and "**" not in json.dumps(out)

@@ -2,6 +2,7 @@
 layer (`CallTools`), a fake gateway and a fake brain."""
 
 import asyncio
+import base64
 import dataclasses
 import json
 
@@ -349,6 +350,7 @@ async def test_saras_audio_length_is_logged_per_turn_and_speech_without_text_is_
         await c.until(lambda: any(m.get("kind") == "transcript_flag" for m in c.messages))
     log = [json.loads(line) for line in (tmp_path / "calls" / "call-1.jsonl").read_text().splitlines()]
     turns = [e["data"] for e in log if e["kind"] == "sara_turn"]
+    assert all(t.pop("held_s") >= 0 for t in turns)  # how long her audio waited for her text (G4)
     assert turns == [
         {"audio_s": 1.0, "words": 3, "interrupted": False},
         {"audio_s": 4.0, "words": 1, "interrupted": False},
@@ -359,3 +361,139 @@ async def test_saras_audio_length_is_logged_per_turn_and_speech_without_text_is_
     assert {"dir": "out", "text": "Ok.", "partial": True} in raw  # Live's raw messages are in the trace
     assert not any(m.get("kind") in ("sara_turn", "live_transcript") for m in c.messages)  # trace only
     assert c.live.recorder.save()["seconds"] >= 5.0
+
+
+async def test_an_echo_of_saras_own_words_is_not_a_caller_turn_and_her_reply_to_it_is_muted(tmp_path):
+    """G4 (2026-12-09): the caller was silent, yet Live's input transcript was Sara's previous sentence, word
+    for word, and Sara answered it ("واش بغيتي نساعدك"). Code drops that line from the caller's words and
+    mutes Sara's reply to it (the caller never hears her answer herself); a real next turn is normal."""
+    from google.adk.models.llm_response import LlmResponse
+
+    answer = "الأجهزة الإلكترونية فيها ضمان ديال 12 شهر من المصنع، والفاتورة وصلتك في الإيميل."
+
+    def heard(text):
+        return LlmResponse(input_transcription=types.Transcription(text=text, finished=True), partial=False)
+
+    def audio():
+        return LlmResponse(content=types.Content(role="model", parts=[
+            types.Part(inline_data=types.Blob(data=bytes(9600), mime_type="audio/pcm;rate=24000"))]))  # fmt: skip
+
+    def respond(sent):
+        if sent.text == GREETING_CUE:
+            return say("السلام، بونجور!")
+        if sent.text == "warranty?":
+            return [heard("واش كاين ضمان؟"), audio(), *say(answer)]
+        if sent.text == "(silence)":  # Live transcribes Sara's own sentence as the caller's
+            return [heard(answer), audio(), *say("واش بغيتي نساعدك")]
+        if sent.text == "thanks":
+            return [heard("شكرا بزاف"), audio(), *say("العفو.")]
+        return []
+
+    async with Call(tmp_path, respond=respond) as c:
+        await c.until(lambda: "السلام، بونجور!" in c.said())
+        for text, reply in (("warranty?", answer), ("(silence)", None), ("thanks", "العفو.")):
+            c.queue.send_content(types.Content(role="user", parts=[types.Part(text=text)]))
+            if reply:
+                await c.until(lambda r=reply: r in c.said())
+            else:
+                await c.until(lambda: any(m.get("kind") == "transcript_flag" for m in c.messages))
+    caller = [m["text"] for m in c.messages if m["type"] == "input_transcript" and not m["partial"]]
+    assert caller == ["واش كاين ضمان؟", "شكرا بزاف"]  # the echo is not shown as the caller's words
+    assert "واش بغيتي نساعدك" not in c.said()  # nor is Sara's answer to it, as text
+    audio_after = [i for i, m in enumerate(c.messages) if m["type"] == "audio"]
+    assert len(audio_after) == 2  # warranty answer and "thanks" reply play; the reply to the echo does not
+    flags = [m["data"] for m in c.messages if m.get("kind") == "transcript_flag"]
+    assert flags == [{"kind": "echo_of_sara", "hard": False}]
+    assert [x for x in c.tools.said if x.startswith("customer:")] == [
+        "customer: واش كاين ضمان؟",
+        "customer: شكرا بزاف",
+    ]
+
+
+async def test_while_the_brain_works_the_caller_hears_saras_recorded_line_not_her_fillers(tmp_path):
+    """Change D (2026-12-09 calls): Sara's own waiting lines sounded like answers ("ما عنديش معلومة") and came
+    twice per question. Code now plays her recorded line when she asks the brain, one more every
+    progress_update_s, mutes whatever she says before the result, and lets the answer through."""
+    import base64
+
+    from shopeasy.live.waiting import waiting_line
+
+    slow = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.15)
+    brain = FakeBrain(BrainAnswer(say="Delivery is free."), delay=0.4)
+    async with Call(tmp_path, brain=brain, limits=slow) as c:  # sara_script says "One moment, I'm checking."
+        await c.until(lambda: c.said())
+        await c.customer("where is it", "Delivery is free.")
+    assert "One moment, I'm checking." not in c.said()  # muted: the caller never heard it
+    muted = [m for m in c.messages if m["type"] == "muted"]
+    assert muted and all("data" not in m for m in muted)
+    lines = [m["data"] for m in c.messages if m["type"] == "audio"]
+    assert lines[:2] == [waiting_line("en", 1), waiting_line("en", 2)]  # the request was in English
+    assert base64.b64decode(lines[0])  # a real recording
+    stages = [m["data"]["stage"] for m in c.messages if m.get("kind") == "waiting_line"]
+    assert stages[:2] == [1, 2]
+
+
+async def test_a_filler_sara_started_while_the_brain_worked_stays_muted_after_the_answer_arrives(tmp_path):
+    """Replay r2-omar-orders-en (2026-12-09): Sara began "I'm keeping an eye on this…" while the brain worked;
+    the answer came mid-sentence and the mute lifted, so the caller heard "…the moment the details come
+    through." A turn that started during the wait is muted to its end; the next turn (the answer) plays."""
+    audio = {"type": "audio", "data": "AAAA", "mime_type": "audio/pcm;rate=24000"}
+    async with Call(tmp_path) as c:
+        await c.until(lambda: c.said())
+        c.tools.waiting = True
+        for m in ({"type": "output_transcript", "text": "I'm keeping an eye ", "partial": True}, dict(audio)):
+            c.live._on_message(m)
+        c.tools.waiting = False  # the brain answered mid-sentence
+        rest = [{"type": "output_transcript", "text": " the moment the details come through.", "partial": True},
+                dict(audio),
+                {"type": "output_transcript", "text": "I'm keeping an eye on this… come through.", "partial": False},
+                {"type": "turn_complete"},
+                {"type": "output_transcript", "text": "You bought a Smart TV.", "partial": False}, dict(audio),
+                {"type": "turn_complete"}]  # fmt: skip
+        for m in rest:
+            c.live._on_message(m)
+    played = [m for m in rest if m["type"] != "muted" and not m.get("held")]
+    assert [m["text"] for m in played if m["type"] == "output_transcript"] == ["You bought a Smart TV."]
+    assert [m["type"] for m in played].count("audio") == 1  # only the answer's
+
+
+async def test_saras_audio_with_no_text_at_all_is_never_played(tmp_path):
+    """G4 (2026-12-09): twice Sara's voice repeated the caller's words ("أنا نسيت بالضبط…", heard on her channel
+    of the recording) and Live gave no transcript for it: the only 2 of 128 Sara turns with audio and no text.
+    Her audio is held until her text starts; a turn that ends with no text is dropped and flagged."""
+    from google.adk.models.llm_response import LlmResponse
+
+    def audio(seconds):
+        return LlmResponse(content=types.Content(role="model", parts=[
+            types.Part(inline_data=types.Blob(data=bytes(int(seconds * 48000)), mime_type="audio/pcm;rate=24000"))]))  # fmt: skip
+
+    def respond(sent):
+        if sent.text == GREETING_CUE:
+            return [audio(1.0), *say("السلام، بونجور!")]
+        if sent.text == "parrot":
+            return [audio(2.0), LlmResponse(turn_complete=True)]  # speech, no transcript
+        if sent.text == "fine":
+            return [audio(0.5), *say("مزيان.")]
+        return []
+
+    async with Call(tmp_path, respond=respond) as c:
+        await c.until(lambda: "السلام، بونجور!" in c.said())
+        c.live.customer_text(c.queue, "parrot")
+        await c.until(lambda: any(m.get("kind") == "transcript_flag" for m in c.messages))
+        c.live.customer_text(c.queue, "fine")
+        await c.until(lambda: "مزيان." in c.said())
+    kinds = [
+        m["type"] for m in c.messages if m["type"] in ("audio", "output_transcript") and not m.get("partial")
+    ]
+    assert kinds == [
+        "audio",
+        "output_transcript",
+        "audio",
+        "output_transcript",
+    ]  # greeting, "fine": none for parrot
+    sent_audio = [m for m in c.messages if m["type"] == "audio"]
+    assert len(sent_audio) == 2 and len(base64.b64decode(sent_audio[1]["data"])) == 24000
+    flags = [m["data"] for m in c.messages if m.get("kind") == "transcript_flag"]
+    assert flags == [
+        {"kind": "speech_without_text", "hard": False, "audio_s": 2.0, "words": 0, "dropped": True}
+    ]

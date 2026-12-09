@@ -25,9 +25,9 @@ def test_dataset_is_valid_and_the_split_is_locked_with_darija_in_every_split():
 async def test_run_saves_each_call_and_rescore_matches(tmp_path):
     def polite(sent):  # greets, then only small talk: right for small talk, wrong for everything else
         return (
-            say("Salam, bonjour! Ana Sara.")
+            say("السلام، بونجور! أنا سارة.")
             if sent.text == GREETING_CUE
-            else say("Mrhba, labas?")
+            else say("مرحبا، لاباس؟")
             if sent.text
             else []
         )
@@ -92,7 +92,7 @@ async def test_audio_run_speaks_only_the_scenarios_whose_clips_are_on_disk(tmp_p
         return say("Wakha, ghadi n3iyet l chi wahed.")
 
     model = FakeLive(
-        respond=lambda s: say("Salam, bonjour! Ana Sara.") if s.text == GREETING_CUE else [], hear=hear
+        respond=lambda s: say("السلام، بونجور! أنا سارة.") if s.text == GREETING_CUE else [], hear=hear
     )
     args = argparse.Namespace(dataset=DATASET, split="", ids="", limit=0, judges=False, audio=True,
                               concurrency=1, settle=0.1, reports=tmp_path, model=None)  # fmt: skip

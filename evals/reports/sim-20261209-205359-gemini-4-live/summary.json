@@ -1,0 +1,87 @@
+{
+ "model": "gemini-4-live",
+ "git": "496a817",
+ "judges": false,
+ "cost": {
+  "simulator": 0.0448,
+  "brain": 0.0077,
+  "judges": 0
+ },
+ "personas": "evals/datasets/replay_personas.yaml",
+ "calls": [
+  {
+   "scenario": "r2-omar-orders-en",
+   "language": "en",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-karim-return",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 5,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-reda-late-why",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-salma-brother",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-reda-late-eta",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 5,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-omar-tv",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 5,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-nadia-refunds",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "r2-imane-jeans",
+   "language": "darija",
+   "goal": false,
+   "hard_fails": [],
+   "turns": 8,
+   "why": [
+    "no policy_exception ticket"
+   ],
+   "error": null
+  }
+ ]
+}

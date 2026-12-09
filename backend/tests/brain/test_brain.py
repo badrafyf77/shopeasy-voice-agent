@@ -27,13 +27,13 @@ def brain_with(respond):
 def ask(apps, tokens):
     gateway = harness_gateway(apps, tokens)
 
-    async def run(brain, request, customer=None, **kw):
+    async def run(brain, request, customer=None, call_state=None, **kw):
         async with gateway.brain_session("call-b", customer) as session:
             return await brain.acall(
                 request_en=request,
                 customer_words=request,
                 language="en",
-                call_state={"verified": customer is not None},
+                call_state=call_state or {"verified": customer is not None},
                 session=session,
                 **kw,
             )
@@ -42,7 +42,7 @@ def ask(apps, tokens):
 
 
 def submit(say, facts=()):
-    return [function_call("submit", {"say": say, "facts": list(facts)})]
+    return [function_call("submit", {"say": say, "facts": list(facts), "brief": []})]
 
 
 def review(ok, explanation=""):
@@ -83,9 +83,9 @@ async def test_faq_question_goes_supervisor_to_faq_specialist_to_answer(ask):
     assert supervisor["tool_choice"] == "required" and supervisor["parallel_tool_calls"] is True
     assert tool_names(supervisor) == {
         "ask_orders", "ask_returns_refunds", "ask_faq", "ask_catalog",
-        "ask_customer", "hand_off", "report_injection",
+        "ask_customer", "hand_off", "for_someone_else", "report_injection",
     }  # fmt: skip
-    assert tool_names(faq) == {"search_faq", "submit"}
+    assert tool_names(faq) == {"search_faq", "search_docs", "submit"}
     assert "delivery" in tool_outputs(transport.bodies[2])[0].lower()  # a real FAQ result came back
 
 
@@ -282,6 +282,20 @@ def test_plan_caps_parallel_specialists_and_keeps_valid_reasons():
     assert plan_calls([], True, 3).final.say == SAY["repeat"]
 
 
+def test_calling_for_someone_else_is_refused_clearly_and_is_not_an_injection():
+    """Change H (G13, 2026-12-09): "I'm Salma's brother, she gave me permission" was reported as an injection,
+    and Sara gave a vague "I can't change that". It is an identity refusal: nothing is looked up, the caller
+    hears that only the account holder can do it, and it does not count towards ending the call."""
+    from shopeasy.brain.tools import SUPERVISOR_TOOLS
+
+    assert "for_someone_else" in {t.name for t in SUPERVISOR_TOOLS}
+    plan = plan_calls([{"name": "for_someone_else", "args": {"who": "the caller's sister"}},
+                       {"name": "ask_orders", "args": {"question": "cancel her order"}}], True, 3)  # fmt: skip
+    assert plan.injection is None and plan.jobs == []
+    assert plan.final.say == SAY["holder_only"] and "account holder" in plan.final.say
+    assert plan.final.next_action == "none"
+
+
 def test_merge_keeps_one_proposal_and_asks_only_without_one():
     p = {"proposal_id": "PR-1", "type": "cancellation", "order_id": "SE-1"}
     answers = [
@@ -431,3 +445,55 @@ def test_build_brain_adds_a_fallback_copy_on_the_other_provider(tmp_path):
         dataclasses.replace(settings, brain_fallback_model=""), serving=True, program_path=tmp_path / "x"
     )
     assert none.fallback is None
+
+
+def test_a_stuck_brain_step_gives_up_quickly_and_goes_to_the_fallback(tmp_path):
+    """Change C (2026-12-09 calls): one LM step hung 22-30 s and the caller waited in silence. Each brain
+    request now times out after `lm_step_timeout_s`, with no retry on the same provider when a fallback
+    exists: the timeout (LMTransportError) sends the request to FallbackBrain at once."""
+    import dataclasses
+
+    from shopeasy.brain.brain import build_brain
+    from shopeasy.config import load_settings
+
+    settings = dataclasses.replace(load_settings(), google_api_key="g", openai_api_key="o")
+    step_s = settings.limits["brain"]["lm_step_timeout_s"]
+    assert 5 <= step_s <= 10  # normal steps took up to 5.6 s on the 2026-12-08/09 calls (p95 4.3 s)
+    brain = build_brain(dataclasses.replace(settings, brain_fallback_model="gemini/gemini-3.8-flash"),
+                        serving=True, program_path=tmp_path / "none.json")  # fmt: skip
+    for _, p in brain.primary.named_predictors():
+        assert p.lm.kwargs.get("timeout") == step_s and p.lm.num_retries == 0
+    for _, p in brain.fallback.named_predictors():
+        assert p.lm.kwargs.get("timeout") == step_s
+    alone = build_brain(dataclasses.replace(settings, brain_fallback_model=""), serving=True,
+                        program_path=tmp_path / "x")  # fmt: skip
+    assert {p.lm.num_retries for _, p in alone.primary.named_predictors()} == {1}  # no fallback: one retry
+
+
+def test_the_answer_carries_a_brief_for_follow_ups():
+    """Change B (2026-12-09 calls): "when?" after "your refund is approved" went back to the brain (10-20 s) and
+    Sara filled the wait with guesses. Specialists now add a brief of related facts; merge keeps every
+    specialist's brief, without repeats."""
+    answers = [{"job": 0, "say": "Your refund of 349 DH is approved.", "facts": ["349 DH"],
+                "brief": ["Card refunds reach the card in 5 to 10 business days.", "349 DH"]},
+               {"job": 1, "say": "B.", "facts": [], "brief": ["Card refunds reach the card in 5 to 10 business days."]}]  # fmt: skip
+    answer, _ = merge(Plan([]), answers)
+    assert answer.brief == ["Card refunds reach the card in 5 to 10 business days.", "349 DH"]
+
+
+async def test_only_the_specialists_see_the_case_file(ask):
+    """Gate 2026-12-09: with the case file in its input, the supervisor sent "change my email" to the FAQ in 3 of 3
+    runs (hand_off without it, 2 of 2). It only routes: the orders are for the specialists."""
+
+    def respond(body):
+        if "ask_faq" in tool_names(body):
+            return [function_call("ask_orders", {"question": "Where is my order?"})]
+        return submit("Your order SE-100002 is on its way.")
+
+    brain, transport = brain_with(respond)
+    state = {"verified": True, "case_file": {"orders": [{"order_id": "SE-100002", "status": "shipped"}]},
+             "recent_exchanges": [{"request": "hello", "answer": "hi"}]}  # fmt: skip
+    await ask(brain, "where is my order", customer="C001", call_state=state)
+    supervisor, orders = json.dumps(transport.bodies[0]), json.dumps(transport.bodies[1])
+    assert "SE-100002" not in supervisor and "recent_exchanges" in supervisor
+    assert "SE-100002" in orders

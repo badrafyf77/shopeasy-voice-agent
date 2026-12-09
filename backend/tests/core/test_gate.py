@@ -72,6 +72,18 @@ def test_long_answers_are_trimmed_to_two_sentences_and_forty_words():
     assert r.answer.say.endswith("0 DH.") and len(r.answer.say.split()) <= 40
 
 
+def test_a_trimmed_answer_never_ends_inside_an_amount():
+    # replay r2-karim-return (2026-12-09): the cut took the comma of "8,990" for a clause end: "…, and the 8."
+    say = (
+        "Your ZenBook 14 laptop order from 30 November has no delivery estimate yet and is still unshipped; "
+        "cancellation is prepared, and the 8,990 DH card refund needs your confirmation and human approval. "
+        "Your ZenBook 14 order from 30 November can still be cancelled."
+    )
+    r = GATE.check(BrainAnswer(say=say))
+    assert not r.answer.say.endswith("the 8.")
+    assert r.answer.say.endswith("still unshipped; cancellation is prepared.")
+
+
 def test_facts_are_masked_too():
     r = GATE.check(BrainAnswer(say="Done.", facts=["refund to MA64011519000001205000534921"]))
     assert r.answer.facts == ["refund to the bank account on file"]

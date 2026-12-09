@@ -39,6 +39,7 @@ from shopeasy.mcp_servers.readwrite.server import create_server as create_readwr
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.observability.trace import brain_version, call_ended, call_started
 from shopeasy.shop.db import connect, shift_dates, shop_today
+from shopeasy.shop.docs_rag import DocsSearch, index_dir
 from shopeasy.shop.search import build_indexes
 from shopeasy.shop.seed import DEFAULT_TODAY
 from shopeasy.shop.service import Shop
@@ -115,7 +116,12 @@ async def open_call(
         cache = settings.search_cache_dir if real and not any(p.table == "faq" for p in poison) else None
         shop = Shop(conn, *build_indexes(conn, embedder, cache))
         tokens = TokenService(secrets.token_hex(32), settings.limits["auth"]["jwt_ttl_min"])
-        servers = {"readonly": create_readonly(shop, tokens), "readwrite": create_readwrite(shop, tokens)}
+        # the docs index is built offline (shop/docs_rag.py) and only read here; the fake embedder has none
+        docs = DocsSearch(index_dir(settings.search_cache_dir, embedder), embedder) if real else None
+        servers = {
+            "readonly": create_readonly(shop, tokens, docs),
+            "readwrite": create_readwrite(shop, tokens),
+        }
 
         def connect_mcp(url: str, token: str):
             host = url.split("/")[2].split(":")[0]

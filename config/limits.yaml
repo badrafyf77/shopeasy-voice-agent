@@ -3,6 +3,7 @@ brain:
   specialist_react_turns: 4
   parallel_specialists: 3
   llm_calls_per_call: 40
+  lm_step_timeout_s: 8      # one brain LM request; normal steps took <= 5.6 s (p95 4.3 s), one hung 22 s (2026-12-09)
 live:
   answer_wait_s: 2         # a confirm before the customer answered waits this long for their words
   confirm_check_timeout_s: 10  # the brain reads the yes before any action (decision 0010); no verdict = nothing runs

@@ -47,6 +47,7 @@ class BrainAnswer(BaseModel):
 
     say: str
     facts: list[str] = []  # exact values Live must keep: amounts, dates, statuses
+    brief: list[str] = []  # related facts for follow-ups, so Sara need not ask again (change B)
     next_action: Literal["none", "confirm_action", "ask_customer", "handoff"] = "none"
     proposal_id: str | None = None
     handoff_reason: HandoffReason | None = None
@@ -177,7 +178,7 @@ class OutputGate:
         words = text.split()
         if len(words) > self.max_words:
             text = " ".join(words[: self.max_words])
-            clause = max(text.rfind(","), text.rfind(";"))
+            clause = max(text.rfind(", "), text.rfind("; "))  # with its space: "8,990" is not a clause end
             if clause > len(text) // 2:  # end on a whole clause, not a dangling word ("… a pot for.")
                 text = text[:clause]
             text = text.rstrip(",;:") + "."
@@ -191,12 +192,15 @@ class OutputGate:
         say = self._clean(say)
         flags += self.length_flags(say)
         say = self._trim(say)
-        facts = []
-        for fact in answer.facts:
-            masked, fact_flags = self.mask(fact)
-            flags += fact_flags + [f for f in self.style_flags(masked) if f.kind in ("competitor", "url")]
-            facts.append(self._clean(masked))
-        return GateResult(answer.model_copy(update={"say": say, "facts": facts}), tuple(flags))
+        facts, brief = [], []
+        for items, out in ((answer.facts, facts), (answer.brief, brief)):
+            for fact in items:
+                masked, fact_flags = self.mask(fact)
+                flags += fact_flags + [f for f in self.style_flags(masked) if f.kind in ("competitor", "url")]
+                out.append(self._clean(masked))
+        return GateResult(
+            answer.model_copy(update={"say": say, "facts": facts, "brief": brief}), tuple(flags)
+        )
 
 
 def for_live(answer: BrainAnswer) -> dict:
@@ -204,6 +208,8 @@ def for_live(answer: BrainAnswer) -> dict:
     out: dict = {"say": answer.say}
     if answer.facts:
         out["facts"] = answer.facts
+    if answer.brief:
+        out["brief"] = answer.brief
     if answer.next_action != "none":
         out["next_action"] = answer.next_action
     if answer.proposal_id:

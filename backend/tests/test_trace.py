@@ -65,6 +65,8 @@ def test_retrieved_ids_keep_the_search_rank():
         {"id": 9, "rank": 1}
     ]
     assert retrieved("get_order", out) == [] and retrieved("search_faq", "not json") == []
+    docs = json.dumps({"passages": [{"source": "06-warranty-and-repairs.md", "text": "..."}], "facts": []})
+    assert retrieved("search_docs", docs) == [{"id": "06-warranty-and-repairs.md", "rank": 1}]
 
 
 def test_the_brain_version_changes_with_a_prompt_and_not_with_the_lm():

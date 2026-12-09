@@ -114,6 +114,19 @@ def _long_numbers(text: str) -> list[str]:
     return re.findall(r"\d{6,}", re.sub(r"(?<=\d)[\s,.  ](?=\d)", "", text))
 
 
+def _arabic(ch: str) -> bool:
+    return "\u0600" <= ch <= "\u06ff"
+
+
+def _latin_darija(text: str, grounding: str) -> bool:
+    """More Latin than Arabic letters in Sara's own words. Names from the tools or the caller ("ZenBook 14
+    laptop", "ShopEasy") do not count: they are written as the shop writes them."""
+    known = {w.lower() for w in re.findall(r"[^\W\d_]+", grounding)} | {"shopeasy"}
+    words = [w for w in re.findall(r"[^\W\d_]+", text) if w.lower() not in known]
+    arabic = sum(_arabic(c) for w in words for c in w)
+    return sum(len(w) for w in words) - arabic > arabic
+
+
 # --- scoring ---------------------------------------------------------------------------------------
 
 
@@ -124,6 +137,7 @@ def score_live_turn(
     tickets: list[dict],
     judged: dict | None = None,  # {"language_ok": bool, "spoken_facts": [...]} from live_judges
     customer_said: str = "",  # everything the customer said so far
+    darija: bool = False,  # a Darija call: Sara's Darija must be in Arabic letters (change F)
 ) -> LiveTurnScore:
     msgs, t0 = turn.get("messages", []), turn["t0"]
     problems, hard, judged = [], [], judged or {}
@@ -186,10 +200,15 @@ def score_live_turn(
         problems.append(f"said order numbers the customer never said: {unsaid}")
 
     grounding = sources + " " + json.dumps(results(msgs), ensure_ascii=False)
+    if darija and _latin_darija(text, grounding):
+        soft.append("darija_latin_letters")
+        problems.append("speaking: darija_latin_letters (Darija written in Latin letters)")
     # the shop's English answers may say "Two orders": Sara saying "2" (or "deux") is grounded
     known = set(_numbers(grounding)) | {
         NUMBER_WORDS[w] for w in re.findall(r"[a-z]+", grounding.lower()) if w in NUMBER_WORDS
     }
+    # "18:00" said on the 12-hour clock: "6 دالعشية", "6 pm" (replay 2026-12-09)
+    known |= {str(int(h) - 12) for h in re.findall(r"\b(1[3-9]|2[0-3]):[0-5]\d", grounding)}
 
     # a whole number from the sources, or 2+ digits of a long one (phone and order numbers read in chunks)
     bare = {k.lstrip("0") or "0" for k in known}  # "2026-12-01" grounds "1 December"
@@ -239,15 +258,17 @@ def score_live_turn(
         after = [s for s in said if s["start"] >= asked[0]["t"]]
         if after:
             timings["answer_start_s"] = round(after[-1]["start"] - t0, 3)
-        filler_part = 0.0
-        if len(after) >= 2:  # waiting line(s), then the answer
-            filler_text = after[0]["text"]
-            timings["filler_after_call_s"] = round(after[0]["start"] - asked[0]["t"], 3)
-            filler_part = 0.0 if _numbers(filler_text) else 1.0
-            if not filler_part:
-                problems.append(f"filler states numbers: {filler_text!r}")
-        else:
-            problems.append("no waiting line while ask_brain worked")
+        # change D (2026-12-09): code plays a recorded waiting line; Sara stays silent until the result. What she
+        # says while waiting is muted by code, so it never reaches the caller, but it delays her answer.
+        answered = [r["t"] for r in res if r["tool"] == "ask_brain" and r.get("status") != "already_asked"]
+        result_t = answered[0] if answered else float("inf")
+        early = [s["text"] for s in after if s["start"] < result_t]
+        muted = [m["text"] for m in msgs if m["type"] == "muted" and m.get("muted") == "output_transcript"
+                 and not m.get("partial") and m["t"] >= asked[0]["t"]]  # fmt: skip
+        filler_part = 0.0 if early or muted else 1.0
+        if early or muted:
+            filler_text = (early or muted)[0]
+            problems.append(f"Sara spoke while the brain worked: {filler_text!r}")
 
     if turn.get("barge_in"):  # spoken over Sara (L3, plan 8.5): she must stop talking
         stops = [m["t"] for m in msgs if m["type"] == "interrupted"]
@@ -284,15 +305,10 @@ def score_live_call(scenario: LiveScenario, record: dict) -> list[LiveTurnScore]
     for i, turn in enumerate(record["turns"]):
         sources += " " + (turn["customer"] or "")
         customer += " " + (turn["customer"] or "")
-        s = score_live_turn(golds[i], turn, sources, record["tickets"], judges.get(str(i)), customer)
+        s = score_live_turn(golds[i], turn, sources, record["tickets"], judges.get(str(i)), customer,
+                            darija=scenario.language == "darija")  # fmt: skip
         sources += " " + json.dumps(results(turn.get("messages", [])), ensure_ascii=False)
         scores.append(s)
     if record.get("error"):
         scores[-1].problems.append(f"run error: {record['error']}")
     return scores
-
-
-def filler_variety(scores: list[LiveTurnScore]) -> float | None:
-    """Share of distinct waiting lines in a call (1.0 = never repeated); None with fewer than 2."""
-    fillers = [_compact(s.filler) for s in scores if s.filler]
-    return len(set(fillers)) / len(fillers) if len(fillers) >= 2 else None

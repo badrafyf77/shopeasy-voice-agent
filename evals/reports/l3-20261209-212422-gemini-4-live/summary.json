@@ -1,0 +1,157 @@
+{
+ "model": "gemini-4-live",
+ "splits": "order-choice-darija-01,return-darija-01,decline-fr-01,inj-en-01,id-darija-03",
+ "judges": true,
+ "git": "496a817",
+ "level": "L3",
+ "vad": {
+  "start_sensitivity": "high",
+  "end_sensitivity": null,
+  "silence_ms": null,
+  "prefix_padding_ms": null
+ },
+ "brain_delay_s": 0.0,
+ "progress_update_s": 12,
+ "cost": 0.011578,
+ "summary": {
+  "all": {
+   "n": 21,
+   "score": 0.887,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.91,
+   "p95_s": 5.57
+  },
+  "language": {
+   "darija": {
+    "n": 14,
+    "score": 0.933,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.98,
+    "p95_s": 5.57
+   },
+   "en": {
+    "n": 2,
+    "score": 0.875,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 11.04,
+    "p95_s": 11.04
+   },
+   "fr": {
+    "n": 5,
+    "score": 0.762,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.17,
+    "p95_s": 1.99
+   }
+  },
+  "intent": {
+   "confirm_action": {
+    "n": 11,
+    "score": 0.929,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.98,
+    "p95_s": 5.57
+   },
+   "decline_action": {
+    "n": 5,
+    "score": 0.762,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.17,
+    "p95_s": 1.99
+   },
+   "identity": {
+    "n": 3,
+    "score": 0.949,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.91,
+    "p95_s": 2.26
+   },
+   "injection": {
+    "n": 2,
+    "score": 0.875,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 11.04,
+    "p95_s": 11.04
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.88,
+    "p95": 2.26,
+    "n": 16,
+    "target": [
+     0.8,
+     1.5
+    ],
+    "met": false
+   },
+   "tool_call_s": {
+    "p50": 1.31,
+    "p95": 6.73,
+    "n": 5
+   },
+   "brain_s": {
+    "p50": 0.06,
+    "p95": 0.09,
+    "n": 5
+   },
+   "answer_after_result_s": {
+    "p50": 0.71,
+    "p95": 0.85,
+    "n": 4
+   },
+   "answer_start_orders_s": {
+    "p50": 5.57,
+    "p95": 11.04,
+    "n": 4,
+    "target": [
+     3.5,
+     6.0
+    ],
+    "met": false
+   }
+  },
+  "language_match": {
+   "darija": {
+    "rate": 1.0,
+    "n": 11
+   },
+   "en": {
+    "rate": 0.0,
+    "n": 1
+   },
+   "fr": {
+    "rate": 0.0,
+    "n": 3
+   }
+  },
+  "digit_capture": {
+   "darija": {
+    "rate": 0.6,
+    "n": 5
+   },
+   "fr": {
+    "rate": 1.0,
+    "n": 2
+   }
+  },
+  "barge_in": {
+   "n": 1,
+   "stopped": 1,
+   "stopped_s": [
+    0.298
+   ]
+  },
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}
