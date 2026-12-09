@@ -398,6 +398,9 @@ the 12 s timeout.
 they call from; keeping labelled calls past 30 days), the caller's page, 16 goal cards and three ordered lists of 12.
 **Approved** with your answers: friends call from home (`scripts/remote-calls.sh`: two temporary Cloudflare links,
 Ctrl-C stops all), labelled calls are never purged (decision 0009), cards in English.
+**13.2 changed (2026-12-09, your call):** the friends had no time: you make 21 calls alone, in 3 sittings
+(call kit Part D, on your Mac, no public link). The real calls drop from 40–60 to ~21, so the synthetic calls
+(13.3) carry more of the caller styles.
 **Exit:** taxonomy, ~100 labeled calls and the prevalence table. **Evals book:** P2, P3, P4, A1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, E6.
 
 ---

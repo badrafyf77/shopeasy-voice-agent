@@ -3,6 +3,10 @@
 Approved 2026-12-08: friends call from home, labelled calls are kept, cards in English. Part A is for you. Part B is for your friends: share only Part B
 and their own list from Part C.
 
+**Changed 2026-12-09 (your call): you make the calls alone, for now.** The friends had no time. Follow
+**Part D** (your list, on your own Mac, no public link). The friends' lists in Part C stay, in case someone
+finds time later. One caller means one way of talking: the synthetic calls (13.3) must bring the other styles.
+
 The book's rule: a few people do 10–15 tasks each, with **goals, not scripts**. Their failures decide what the
 synthetic calls must cover later (evals book ch3, ch6; EVALS-DESIGN §4 step 1).
 
@@ -120,3 +124,44 @@ give G1–G3 one more try each, since they are the cases of your Phase 12 calls,
 **Coverage of the 36 friend calls:** Darija 15, French 11, English 5, switching 2, free 3; every card 2–3 times;
 each style other than *normal* 1–4 times (*wrong first* only once: add it to your own calls). English is thin:
 Friend C can move more calls to English if they're at ease in it.
+
+---
+
+## Part D: your calls, alone (2026-12-09)
+
+**Where:** on your Mac, no Cloudflare link. Start the 4 servers (Claude can start them, or run each in its own
+terminal from the repo root):
+
+```bash
+uv run uvicorn --factory shopeasy.mcp_servers.readonly.server:create_app --port 8001
+uv run uvicorn --factory shopeasy.mcp_servers.readwrite.server:create_app --port 8002
+uv run uvicorn shopeasy.api.app:app --port 8000
+npm --prefix frontend run dev
+```
+
+Then open **http://localhost:8080/call in Chrome** (not Claude's built-in browser: it blocks the microphone), with
+headphones. Follow Part B's "How to call" and "How to behave", and keep the notes table.
+
+**Before each sitting:** stop the servers, reset the shop, start them again. Cards change orders, and the same
+card twice in one shop would find its order already cancelled:
+`uv run --directory backend python -m shopeasy.shop.seed --db ../data/shop.db --reset`.
+
+**Your 21 calls, in 3 sittings of 7** (about an hour each). Every card at least once; G1–G3 twice (your Phase 12
+cases, now fixed); G13 and G2 (both Salma's djellaba) never in the same sitting.
+
+| # | Sitting 1: Darija | Sitting 2: French first | Sitting 3: English, mixed, tricky |
+|---|---|---|---|
+| 1 | G13 · Darija · normal | G2 · Darija · changes mind | G1 · French → Darija · switches language |
+| 2 | G1 · Darija · normal | G3 · French · normal | G2 · English · terse |
+| 3 | G4 · Darija · angry | G6 · French · normal | G3 · Darija · wrong first |
+| 4 | G5 · Darija · normal | G8 · French · angry | G4 · English · terse |
+| 5 | G7 · Darija · confused | G10 · French · normal | G14 · English · normal |
+| 6 | G9 · Darija · noisy | G11 · Darija · normal (10+ turns) | G16 · your idea · normal |
+| 7 | G12 · Darija · interrupts | G15 · French · normal | G16 · your idea · any style |
+
+Coverage: Darija 10, French 5, English 3, switching 1, your choice 2. Styles: angry 2, terse 2, confused, noisy, interrupts,
+changes mind, wrong first, switches language once each.
+
+**After each sitting (13.4, you, in your own words):** `http://localhost:8080/manager` → Review calls. For each
+call: **Pass** or **Fail**; on a Fail, the turn where it first went wrong and one line on what went wrong. Write
+what you saw, not a category: grouping comes later (13.5). Labelled calls are never deleted.
