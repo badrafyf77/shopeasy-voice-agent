@@ -364,7 +364,7 @@ trace for a brain turn that timed out) is fixed in Phase 13 (13.8).
 
 ---
 
-## Phase 13 — Real calls and error analysis ☐
+## Phase 13 — Real calls and error analysis ☑
 **Step:** Analyze: read the calls and build the failure list.
 **Goal:** find out how ShopEasy really fails, from your own reading of real and synthetic calls (design §4). The output is the failure taxonomy, the most important artifact of the whole system (evals book ch3).
 **Branch:** `phase-13-error-analysis`. Code: the synthetic-call generator, the axial-coding helper and the prevalence table.
@@ -381,7 +381,7 @@ trace for a brain turn that timed out) is fixed in Phase 13 (13.8).
 | 13.7 | **Round 2.** New calls, open coding, refine, recode. Stop when no new modes appear and recoding changes nothing | taxonomy stable |
 | 13.8 | **Specification failures fixed now,** with no evaluator. Each fixed failure becomes a golden-case candidate | fixes + candidates |
 | 13.9 | **Simulator check:** compare simulated calls with the friends' calls (turns, interruptions, how cooperative the caller is) | comparison written |
-| 13.10 | PR "Phase 13" | merged (PR opened 2026-12-09; merge is yours) |
+| 13.10 | PR "Phase 13" | merged (PR #14, 2026-12-09) |
 
 **Changes A–H (2026-12-09, from your calls G13, G1, G4, G5, G7; your go):** case file + last exchanges for the brain
 (A), a brief for follow-ups (B), 8 s per brain LM step then the fallback (C), recorded waiting lines (D), help-center
