@@ -473,6 +473,9 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 - **14.4 changed (2026-12-10, your call):** Claude drafted round 1 (`claude.jsonl`: 1 `wrong_language`, 18
   `darija_unnatural`, a better-Darija rewrite for each). You correct it in `/manager` → *Darija labels*, pass 1.
   Pass 2 is blind, a week later. The report compares the draft with each pass, to show anchoring (decision 0013).
+- **Round 1, pass 1 done (2026-12-10):** 36 lines. You fail 2 `wrong_language` and 32 `darija_unnatural` (the draft
+  failed 1 and 18; draft vs you: 35/36 and 21/35). Your 34 rewrites are in `evals/darija_examples.md` (i32 fixed to
+  offer the follow-up, at your request). **Pass 2 opens 2026-12-17 18:29 UTC.**
 - **14.5:** Claude's 80 v1 labels, and the 5 relabels Claude wrote, now carry `"status": "draft"`.
 - **14.6:** `evals/anchor_set.yaml`: your 8 reviewed calls (the book asks 10–15; Phase 17's calls complete it).
   First relabel on or after 2027-01-09; `agreement anchor` compares it with your first sitting.
