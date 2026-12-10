@@ -27,6 +27,7 @@ from pathlib import Path
 import dspy
 import yaml
 
+from shopeasy.brain.lm import make_lm
 from shopeasy.config.settings import REPO_ROOT, load_settings
 from shopeasy.evals.modes import judge as J
 from shopeasy.evals.modes.common import detect, labelled_calls
@@ -201,6 +202,8 @@ def model_of(name: str) -> str:
 
 def _lm(name: str, model: str | None = None) -> dspy.LM:
     s, model = load_settings(), model or model_of(name)
+    if model.startswith("modal/"):
+        return make_lm(model, "", serving=True)
     key = s.google_api_key if model.startswith("gemini/") else s.openai_api_key
     return dspy.LM(model, api_key=key, temperature=1.0, max_tokens=16000, cache=False)
 
@@ -248,7 +251,8 @@ def runs_of(name: str, which: str) -> list[list[dict]]:
         return []
     last = out[-1][0]["prompt"]
     pinned = model_of(name)
-    return [r[1:] for r in out if r[0]["prompt"] == last and r[0]["model"] == pinned]
+    same = lambda m: m.split("/", 1)[-1] == pinned.split("/", 1)[-1]  # noqa: E731 - modal/x was saved as openai/x
+    return [r[1:] for r in out if r[0]["prompt"] == last and same(r[0]["model"])]
 
 
 # --- report ---------------------------------------------------------------------------------------------------

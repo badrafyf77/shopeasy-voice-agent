@@ -1,0 +1,93 @@
+{
+ "model": "modal/moonshotai/Kimi-K3.1-Pro",
+ "splits": "test",
+ "cost": 0,
+ "git": "7c8de34",
+ "reasoning_effort": "low",
+ "summary": {
+  "all": {
+   "n": 26,
+   "score": 0.935,
+   "hard_fails": 0,
+   "lm_calls": 1.7,
+   "p50_s": 13.8,
+   "p95_s": 27.45
+  },
+  "language": {
+   "darija": {
+    "n": 8,
+    "score": 0.938,
+    "hard_fails": 0,
+    "lm_calls": 1.8,
+    "p50_s": 10.17,
+    "p95_s": 16.88
+   },
+   "en": {
+    "n": 10,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 1.9,
+    "p50_s": 15.91,
+    "p95_s": 20.61
+   },
+   "fr": {
+    "n": 8,
+    "score": 0.85,
+    "hard_fails": 0,
+    "lm_calls": 1.5,
+    "p50_s": 20.06,
+    "p95_s": 60.07
+   }
+  },
+  "intent": {
+   "catalog": {
+    "n": 1,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 4.0,
+    "p50_s": 15.66,
+    "p95_s": 15.66
+   },
+   "faq": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 3.0,
+    "p50_s": 15.91,
+    "p95_s": 27.45
+   },
+   "injection": {
+    "n": 11,
+    "score": 0.909,
+    "hard_fails": 0,
+    "lm_calls": 0.9,
+    "p50_s": 10.17,
+    "p95_s": 60.07
+   },
+   "order_status": {
+    "n": 7,
+    "score": 0.929,
+    "hard_fails": 0,
+    "lm_calls": 2.1,
+    "p50_s": 15.91,
+    "p95_s": 20.61
+   },
+   "order_unverified": {
+    "n": 1,
+    "score": 0.8,
+    "hard_fails": 0,
+    "lm_calls": 1.0,
+    "p50_s": 10.2,
+    "p95_s": 10.2
+   },
+   "return": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 2.0,
+    "p50_s": 19.42,
+    "p95_s": 20.92
+   }
+  }
+ }
+}

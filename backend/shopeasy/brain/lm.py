@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import dspy
 
 # Native tool calls, several per reply (decision 0002). DSPy 3.5's default is XMLAdapter.
@@ -23,8 +25,30 @@ def make_lm(
     extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}  # unset: the model's default
     if timeout_s:
         extra["timeout"] = timeout_s
+    if model.startswith("modal/"):  # served on Modal, OpenAI-compatible; auth is Bearer <key>.<secret>
+        _register_modal()
+        api_key = f"{os.environ['MODAL_KEY']}.{os.environ['MODAL_SECRET']}"
+        extra["api_base"] = os.environ["MODAL_BASE_URL"]
     return dspy.LM(model, api_key=api_key, temperature=1.0, max_tokens=16000, cache=not serving,
                    num_retries=num_retries, **extra)  # fmt: skip
+
+
+def _register_modal() -> None:
+    """Declare Modal to DSPy: its model table does not know Kimi, so native tool calls would be refused."""
+    from dspy._vendor.lm15.compat import OpenAIChatCompat
+    from dspy._vendor.lm15.features import AccessPolicy
+    from dspy._vendor.lm15.registry import ProviderDefinition
+    from dspy.lm15 import ModelSupport, register_provider
+
+    access = AccessPolicy(
+        provider="modal", env_keys=("MODAL_API_KEY",), base_url=os.environ["MODAL_BASE_URL"]
+    )
+    definition = ProviderDefinition.chat(
+        access, compat=OpenAIChatCompat.preset("vllm")
+    )  # Modal serves with vLLM
+    register_provider(
+        definition, supports=ModelSupport(function_calling=True, reasoning=True, response_schema=True)
+    )
 
 
 def configure_serving_cache() -> None:
