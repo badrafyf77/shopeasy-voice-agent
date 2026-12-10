@@ -128,6 +128,20 @@ uv run python -m shopeasy.evals.run --split val,test --judges    # paid (~$0.11)
 uv run python -m shopeasy.evals.run --rescore evals/reports/<run>    # free: rescore a run with new metrics
 ```
 
+### Compare Luna with DeepSeek on Modal
+
+Set `MODAL_BRAIN_MODEL` and `MODAL_BRAIN_BASE_URL` in `.env.local` using the values in `.env.example`.
+The endpoint uses the `MODAL_KEY` and `MODAL_SECRET` proxy token. Run both models against the same locked test split with one scenario at a time.
+
+```bash
+SHOPEASY_BRAIN_MODEL=openai/gpt-6-luna SHOPEASY_BRAIN_REASONING=low \
+  uv run python -m shopeasy.evals.run --split test --concurrency 1
+SHOPEASY_BRAIN_MODEL=modal/deepseek-ai/DeepSeek-V4.1-Flash-1017 SHOPEASY_BRAIN_REASONING=low \
+  uv run python -m shopeasy.evals.run --split test --concurrency 1
+```
+
+Compare the score, hard fails, and p50/p95 turn latency in the two reports. To use DeepSeek for local calls, set `SHOPEASY_BRAIN_MODEL` to the Modal model in `.env.local` and restart the backend.
+
 ## Live evals (L2)
 
 Sara in typed turns on real Gemini Live. 34 scripted scenarios (`evals/datasets/live_scenarios.yaml`, locked
