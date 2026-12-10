@@ -285,7 +285,7 @@ test("the manager reviews calls one at a time with Pass / Fail / Defer and hotke
 test("the manager corrects Claude's Darija draft in pass 1, and pass 2 stays closed for a week", async ({ page }) => {
   const posted: object[] = [];
   const items = [
-    { id: "i01", source: "cli-d4df#2", stratum: "other", caller: "أنا خوها", sara: "واش نتا هو سلمى؟" },
+    { id: "i01", source: "cli-d4df#2", stratum: "other", caller: "رقم التيفون ديالي هو the phone number on file.", sara: "Salam, bonjour, معكم سارة من ShopEasy، الطلب ديال ZenBook 14 laptop ب 8,990 درهم." },
     { id: "i02", source: "cc2fd7a0#10", stratum: "other", caller: "", sara: "واش بغيتي نساعدك" },
   ];
   const drafts = { i01: { id: "i01", wrong_language: false, darija_unnatural: true, reason: "masculine with a woman's name", rewrite: "واش معايا سلمى؟" } };
@@ -313,6 +313,10 @@ test("the manager corrects Claude's Darija draft in pass 1, and pass 2 stays clo
   await expect(page.getByTestId("darija-left")).toHaveText("2 left");
   await expect(page.getByLabel("Better Darija")).toHaveValue("واش معايا سلمى؟"); // the draft, ready to correct
   await expect(page.getByText("Claude's note: masculine with a woman's name")).toBeVisible();
+  // code-switched lines stay right to left, even when they start with a French word, and each Latin run is whole
+  await expect(page.getByTestId("darija-sara")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByTestId("darija-sara").locator("bdi")).toHaveText(["Salam, bonjour", "ShopEasy", "ZenBook 14 laptop"]);
+  await expect(page.getByTestId("darija-caller").locator("bdi")).toHaveText(["the phone number on file"]);
   await page.screenshot({ path: "test-results/darija-panel.png", fullPage: true });
   await page.getByLabel("Better Darija").fill("واش معايا سلمى عافاك؟");
   await page.getByRole("group", { name: "wrong_language" }).getByRole("button", { name: "n/a" }).click();

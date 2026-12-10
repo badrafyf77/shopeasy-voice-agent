@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { BidiText, textDir } from "@/components/bidi-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -266,7 +267,9 @@ function TraceView({ trace, selected, onSelect }: { trace: Trace; selected: numb
             <span className="mr-2 font-mono text-xs text-muted-foreground">
               {line.turn} {line.role === "customer" ? "caller" : "Sara"}
             </span>
-            {line.text}
+            <bdi dir={textDir(line.text ?? "")}>
+              <BidiText text={line.text ?? ""} />
+            </bdi>
             {line.repeated && <Badge variant="outline" className="ml-2">repeated</Badge>}
           </button>
         ))}
