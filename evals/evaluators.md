@@ -64,5 +64,7 @@ perturbation brittleness) and the retrieval metrics (hit rate, MRR). Calls are s
   is a lead, not a decision. More of your rewrites on the Pass side (D16) is the way to raise it.
 - **Debug calls.** 16 simulated calls on the current code, scored and read: `evals/judges/debug-20261210.md`. One
   evaluator bug found there and fixed (a caller asking for English); the Sara and brain bugs found go to Phase 18.
-- **One model family for the brain judge.** The Gemini key is on the free tier (20 requests a day, used up on
-  2026-12-10), so `contradicts_itself` is judged by another OpenAI model. Switch it to Gemini when the key is paid.
+- **Judge models.** `contradicts_itself` (it judges the brain's answers) runs on Kimi K3.1 Pro on Modal, another
+  family than the brain (D5): 100/100 on test, same as gpt-6.1-terra. The others stay on gpt-6.1-terra, which
+  judges Sara (Gemini): Kimi was even with it on answers_alone and session_success and no better on darija_unnatural.
+  Pins: `evals/judges/models.json`. Kimi as the brain: `evals/reports/brain-kimi-vs-luna-20261210.md`.
