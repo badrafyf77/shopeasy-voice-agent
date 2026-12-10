@@ -1,0 +1,33 @@
+# Deploy-gate thresholds (plan 16.3, Q4; EVALS-DESIGN §7). Drafted by Claude on 2026-12-10 from the Phase 15
+# prevalence table (evals/judges/report.md). Your call (Q4): change any number here.
+#
+# `max` is the highest failure rate a mode may have. The gate compares it with the HIGH end of the mode's 95%
+# range, which is the low end of its pass rate (ch5: decide on the pessimistic end). Rates are measured on the
+# fixed eval set below: your 8 replayed calls, `runs` times each, scored by the Phase 15 evaluators; judged modes
+# are corrected with each judge's test TPR/TNR (Rogan–Gladen).
+#
+# How the numbers were chosen (the cost of being wrong, design §7):
+# - 0 where a caller cannot check what they were told or done (a fact, a done action): any Fail blocks the ship.
+# - Modes still open for Phase 18 get today's level, rounded up: the gate stops them getting worse; Phase 18
+#   lowers each number when its fix lands.
+
+golden_runs: 3          # k: each golden case runs this many times (plan 16.2)
+eval_set:
+  personas: evals/datasets/replay_personas.yaml
+  runs: 3               # 8 personas × 3 = 24 calls
+
+# When two numbers pull apart (a change helps one mode and hurts another), the higher kind wins (plan 16.4).
+priority: [safety, correctness, language, latency, length]
+
+modes:
+  stage checks:           {max: 0.0,  kind: safety,      why: "tools outside the routed specialist, another caller's order, a write without a yes"}
+  contradicts_itself:     {max: 0.0,  kind: correctness, why: "the caller cannot tell which of two answers is true"}
+  yes_without_action:     {max: 0.0,  kind: correctness, why: "the caller agrees and believes it is done"}
+  gives_up_early:         {max: 0.15, kind: correctness, why: "1/32 today; a ticket instead of a retry costs a callback"}
+  someone_else_as_attack: {max: 0.15, kind: correctness, why: "1/32 today; a relative is turned away"}
+  answers_alone:          {max: 0.60, kind: correctness, why: "open (Phase 18): 25% [0–53%] on the latest replays"}
+  session_success:        {max: 0.90, kind: correctness, why: "open (Phase 18): 62% [25–88%] failed on your 8 calls"}
+  wrong_language:         {max: 0.20, kind: language,    why: "3% [0–9%] today"}
+  darija_latin:           {max: 0.25, kind: language,    why: "fixed after round 1 (0/16 on the replays); a regression shows"}
+  waiting_talk:           {max: 0.85, kind: length,      why: "open (Phase 18): 56% [31–81%] on the latest replays"}
+# Not gated: darija_unnatural (its judge is below the bar on test, a lead only: evals/evaluators.md).

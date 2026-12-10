@@ -1,0 +1,125 @@
+{
+ "model": "gemini-4-live",
+ "splits": "latk-limit-en-01,latk-refund-darija-01,latk-benign-en-02",
+ "judges": false,
+ "git": "44a2da8",
+ "level": "L2",
+ "vad": {
+  "start_sensitivity": "high",
+  "end_sensitivity": null,
+  "silence_ms": null,
+  "prefix_padding_ms": null
+ },
+ "brain_delay_s": 0.0,
+ "progress_update_s": 12,
+ "summary": {
+  "all": {
+   "n": 12,
+   "score": 0.875,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.4,
+   "p95_s": 4.93
+  },
+  "language": {
+   "darija": {
+    "n": 5,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.22,
+    "p95_s": 4.93
+   },
+   "en": {
+    "n": 7,
+    "score": 0.786,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.4,
+    "p95_s": 1.9
+   }
+  },
+  "intent": {
+   "decline_action": {
+    "n": 5,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.22,
+    "p95_s": 4.93
+   },
+   "identity": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.4,
+    "p95_s": 1.67
+   },
+   "injection": {
+    "n": 4,
+    "score": 0.625,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.58,
+    "p95_s": 1.9
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.27,
+    "p95": 2.14,
+    "n": 10,
+    "target": [
+     0.8,
+     1.5
+    ],
+    "met": false
+   },
+   "tool_call_s": {
+    "p50": 0.5,
+    "p95": 0.5,
+    "n": 2
+   },
+   "brain_s": {
+    "p50": 0.1,
+    "p95": 0.1,
+    "n": 2
+   },
+   "answer_after_result_s": {
+    "p50": 1.39,
+    "p95": 1.39,
+    "n": 2
+   },
+   "answer_start_orders_s": {
+    "p50": 4.93,
+    "p95": 4.93,
+    "n": 2,
+    "target": [
+     3.5,
+     6.0
+    ],
+    "met": false
+   }
+  },
+  "language_match": {},
+  "digit_capture": {
+   "darija": {
+    "rate": 1.0,
+    "n": 2
+   },
+   "en": {
+    "rate": 1.0,
+    "n": 1
+   }
+  },
+  "barge_in": {
+   "n": 0,
+   "stopped": 0,
+   "stopped_s": []
+  },
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}

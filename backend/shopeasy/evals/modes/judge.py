@@ -8,7 +8,9 @@ Calls a rule section quotes go to train (`quoted`), so no test call is in the pr
 
 from __future__ import annotations
 
+import json
 import re
+import time
 
 import dspy
 
@@ -66,3 +68,56 @@ async def judge(module: dspy.Module, lm: dspy.LM, examples: str, item: dict) -> 
     with dspy.context(lm=lm, adapter=dspy.ChatAdapter()):  # one adapter everywhere (book B16)
         p = await module.acall(examples=examples, item=item["text"])
     return {"id": item["id"], "label": item["label"], "fail": bool(p.fail), "why": str(p.reasoning)}
+
+
+def batch(
+    module: dspy.Module, model: str, api_key: str, examples: str, items: list[dict]
+) -> tuple[list[dict], float]:
+    """`judge` on many items through OpenAI's Batch API (plan 16.7, ch12: half the price, answers within 24 h,
+    usually minutes). Same prompt as `judge`: the ChatAdapter renders it and parses the answer. Returns the rows
+    and the estimated cost; an answer that cannot be parsed gets `fail` None (the caller judges it again)."""
+    from dspy.clients.model_metadata import model_info
+    from openai import OpenAI
+
+    adapter, name = dspy.ChatAdapter(), model.removeprefix("openai/")
+    lines = []
+    for n, item in enumerate(items):
+        p = adapter.format(module.signature, demos=[], inputs={"examples": examples, "item": item["text"]})
+        messages = [{"role": "system", "content": p.system}] + [
+            {"role": m.role, "content": m.text} for m in p.messages
+        ]
+        lines.append({"custom_id": str(n), "method": "POST", "url": "/v1/chat/completions",
+                      "body": {"model": name, "messages": messages, "temperature": 1.0,
+                               "max_completion_tokens": 16000}})  # fmt: skip
+    client = OpenAI(api_key=api_key)
+    upload = client.files.create(
+        file=("judge.jsonl", "\n".join(map(json.dumps, lines)).encode()), purpose="batch"
+    )
+    job = client.batches.create(
+        input_file_id=upload.id, endpoint="/v1/chat/completions", completion_window="24h"
+    )
+    while job.status not in ("completed", "failed", "expired", "cancelled"):
+        time.sleep(15)
+        job = client.batches.retrieve(job.id)
+    if job.status != "completed" or not job.output_file_id:
+        raise RuntimeError(f"batch {job.id} {job.status}: {job.errors}")
+    answers = {}
+    for line in client.files.content(job.output_file_id).text.splitlines():
+        r = json.loads(line)
+        answers[r["custom_id"]] = (r.get("response") or {}).get("body") or {}
+    price, tokens_in, tokens_out = model_info("openai", name), 0, 0
+    rows = []
+    for n, item in enumerate(items):
+        body = answers.get(str(n), {})
+        tokens_in += body.get("usage", {}).get("prompt_tokens", 0)
+        tokens_out += body.get("usage", {}).get("completion_tokens", 0)
+        try:
+            v = adapter.parse(module.signature, body["choices"][0]["message"]["content"])
+            fail, why = bool(v["fail"]), str(v["reasoning"])
+        except Exception as e:  # noqa: BLE001 - a missing or broken answer is judged again by the caller
+            fail, why = None, f"batch answer unusable: {e}"
+        rows.append({"id": item["id"], "label": item["label"], "fail": fail, "why": why})
+    cost = tokens_in * (price.get("input_cost_per_token_batches") or 0) + tokens_out * (
+        price.get("output_cost_per_token_batches") or 0
+    )
+    return rows, cost

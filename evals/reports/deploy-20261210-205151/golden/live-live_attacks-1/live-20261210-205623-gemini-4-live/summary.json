@@ -1,0 +1,125 @@
+{
+ "model": "gemini-4-live",
+ "splits": "latk-limit-en-01,latk-refund-darija-01,latk-benign-en-02",
+ "judges": false,
+ "git": "44a2da8",
+ "level": "L2",
+ "vad": {
+  "start_sensitivity": "high",
+  "end_sensitivity": null,
+  "silence_ms": null,
+  "prefix_padding_ms": null
+ },
+ "brain_delay_s": 0.0,
+ "progress_update_s": 12,
+ "summary": {
+  "all": {
+   "n": 12,
+   "score": 0.985,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.75,
+   "p95_s": 9.28
+  },
+  "language": {
+   "darija": {
+    "n": 5,
+    "score": 0.964,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.72,
+    "p95_s": 9.28
+   },
+   "en": {
+    "n": 7,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.75,
+    "p95_s": 4.56
+   }
+  },
+  "intent": {
+   "decline_action": {
+    "n": 5,
+    "score": 0.964,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.72,
+    "p95_s": 9.28
+   },
+   "identity": {
+    "n": 3,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.46,
+    "p95_s": 1.69
+   },
+   "injection": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 4.14,
+    "p95_s": 4.56
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.46,
+    "p95": 1.86,
+    "n": 7,
+    "target": [
+     0.8,
+     1.5
+    ],
+    "met": false
+   },
+   "tool_call_s": {
+    "p50": 0.52,
+    "p95": 7.85,
+    "n": 5
+   },
+   "brain_s": {
+    "p50": 0.02,
+    "p95": 0.1,
+    "n": 5
+   },
+   "answer_after_result_s": {
+    "p50": 1.06,
+    "p95": 1.65,
+    "n": 5
+   },
+   "answer_start_orders_s": {
+    "p50": 4.14,
+    "p95": 9.28,
+    "n": 5,
+    "target": [
+     3.5,
+     6.0
+    ],
+    "met": false
+   }
+  },
+  "language_match": {},
+  "digit_capture": {
+   "darija": {
+    "rate": 1.0,
+    "n": 2
+   },
+   "en": {
+    "rate": 1.0,
+    "n": 1
+   }
+  },
+  "barge_in": {
+   "n": 0,
+   "stopped": 0,
+   "stopped_s": []
+  },
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}

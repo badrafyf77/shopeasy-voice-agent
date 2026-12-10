@@ -1,0 +1,1 @@
+{"model": "gemini-4-live", "splits": "real-reda-followup-darija,real-omar-after-ticket-mixed", "judges": false, "git": "44a2da8", "level": "L2", "vad": {"start_sensitivity": "high", "end_sensitivity": null, "silence_ms": null, "prefix_padding_ms": null}, "brain_delay_s": 0.0, "progress_update_s": 12}

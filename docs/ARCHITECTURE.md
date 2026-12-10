@@ -131,7 +131,7 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
 | Output gate | Code checks on `say`: ≤2 sentences, ≤40 words, no lists/markdown/emojis/URLs, no competitor names; Presidio masking with custom Moroccan recognizers (phone 06/07/+212, CIN, RIB/IBAN, known customer names) |
 | Monitor | Same checks on Live's output transcript in real time → flags in the agent-brain panel + security log; experimental correction cue (off by default) |
-| Release gate | Evals must pass before any change to the Live model, instruction, tools or brain ships |
+| Deploy gate | Golden set + failure-mode thresholds must pass before any change to the Live model, instruction, tools or brain ships (Phase 16, `evals/golden/README.md`) |
 
 **Limits (one config file):**
 
@@ -167,7 +167,7 @@ As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · langua
 **Brain metrics:** supervisor tool-choice + flags + handoff reason (exact) · specialist tool-choice + efficiency · partial-credit fields · **refund outside policy / wrong customer = 0** · FAQ semantic similarity + groundedness · cost and latency.
 **Datasets v1 (small, high quality):** about 60 text scenarios (60% Darija with code-switching / 25% French / 15% English, including adversarial cases), generated from the fake shop and reviewed by you · about 40 judge labels from you · about 25 Darija recordings from you · French/English audio from free Gemini TTS · grouped + stratified 50/25/25 split with a locked test set · your self-agreement check on 15 items. Grows from the failure log.
 **Judges:** validated against your labels per language at ≥80% agreement; extract-then-compare preferred for numbers, dates and promises.
-**Release gate:** hard fails at 100%, others ≥ the previous version, reported per language, regression list reviewed by you. As built (Phase 8, `evals/gate.py`): L0 pytest, L1 brain locked test, L2 Sara locked test, L3 all clips (all with judges); fails on a failed test, a run error, any hard fail, or a level × language score more than 0.03 below the last passed gate (the first gate, Phase 8, until one passes: a failed attempt is never the reference) (one run per level: the tolerance absorbs sampling noise); every item or turn that scored lower is listed.
+**Release gate (v1, retired in Phase 16 for the deploy gate, `evals/golden/README.md`):** hard fails at 100%, others ≥ the previous version, reported per language, regression list reviewed by you. As built (Phase 8, `evals/gate.py`): L0 pytest, L1 brain locked test, L2 Sara locked test, L3 all clips (all with judges); fails on a failed test, a run error, any hard fail, or a level × language score more than 0.03 below the last passed gate (the first gate, Phase 8, until one passes: a failed attempt is never the reference) (one run per level: the tolerance absorbs sampling noise); every item or turn that scored lower is listed.
 
 ## 6. Optimization
 - Brain: BootstrapFewShot → **GEPA** (`auto` light→medium, `use_merge=True`, trace-aware feedback, word-limited instruction proposer), task model `gpt-6-luna`, reflection `gpt-6.2-sol`. Comparison runs (KNNFewShot, MIPROv2) budget permitting.

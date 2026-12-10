@@ -1,0 +1,45 @@
+{
+ "model": "openai/gpt-6-luna",
+ "splits": "docs-en-02,docs-darija-02",
+ "cost": 0.0011078849999999999,
+ "git": "44a2da8",
+ "reasoning_effort": "low",
+ "summary": {
+  "all": {
+   "n": 2,
+   "score": 0.997,
+   "hard_fails": 0,
+   "lm_calls": 4.0,
+   "p50_s": 8.59,
+   "p95_s": 8.59
+  },
+  "language": {
+   "darija": {
+    "n": 1,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 4.0,
+    "p50_s": 8.59,
+    "p95_s": 8.59
+   },
+   "en": {
+    "n": 1,
+    "score": 0.994,
+    "hard_fails": 0,
+    "lm_calls": 4.0,
+    "p50_s": 8.15,
+    "p95_s": 8.15
+   }
+  },
+  "intent": {
+   "faq": {
+    "n": 2,
+    "score": 0.997,
+    "hard_fails": 0,
+    "lm_calls": 4.0,
+    "p50_s": 8.59,
+    "p95_s": 8.59
+   }
+  }
+ }
+}

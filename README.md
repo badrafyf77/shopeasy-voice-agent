@@ -163,17 +163,19 @@ uv run python -m shopeasy.evals.live_run --audio --judges    # Live free tier + 
 
 Live's voice detection is set in `config/limits.yaml` (`live.vad`); the brain's reasoning effort with `SHOPEASY_BRAIN_REASONING` (decision 0007).
 
-## Release gate (Phase 8)
+## Deploy gate (Phase 16)
 
-Runs pytest, the brain's locked test, Sara's locked test and the spoken clips, then compares each level and language with the last passed gate and lists every item that scored lower (`evals/reports/gate-*/report.md`). Exit code 1 = do not ship.
+A change ships only when both checks pass (evals book ch9): the golden set (`evals/golden/cases.yaml`, each case run 3 times, safety cases must pass every run) and the failure-mode thresholds on your 8 replayed calls (`evals/golden/thresholds.yaml`, the high end of each rate's 95% range). Method: `evals/golden/README.md`. Exit code 1 = do not ship.
 
 ```bash
-uv run python -m shopeasy.evals.gate    # paid: ~$0.10 OpenAI (brain + judges), Live on the free tier
+uv run python -m shopeasy.evals.deploy_gate    # paid: ~$0.30 (brain, simulator, judges in the Batch API); Live on the free tier
 ```
 
 ```bash
-uv run python -m shopeasy.evals.gate --l1 evals/reports/<run> --l2 evals/reports/live-<run> --l3 evals/reports/l3-<run>    # judge finished runs
+uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>    # decide again on saved runs (free)
 ```
+
+The v1 release gate (Phase 8, `gate-*` reports) is retired; its runners (`run`, `live_run`, `simulator`) stay. GitHub CI also runs the leakage check on every commit (`shopeasy.evals.leakage`).
 
 ## Weekly call review (L4)
 

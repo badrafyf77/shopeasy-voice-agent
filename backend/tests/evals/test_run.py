@@ -19,7 +19,7 @@ async def test_fake_run_scores_real_calls_and_writes_the_report(shop_db, tmp_pat
         json.dumps(splits | {"test_sha256": locked_hash(scenarios, splits["test"])})
     )
 
-    args = argparse.Namespace(dataset=dataset, split="val", fake=True, judges=False, limit=6, concurrency=3,
+    args = argparse.Namespace(dataset=dataset, split="val", ids=None, fake=True, judges=False, limit=6, concurrency=3,
                               reports=tmp_path / "reports")  # fmt: skip
     out = await run(args)
 

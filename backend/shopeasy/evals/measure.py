@@ -290,7 +290,7 @@ def report() -> str:
     out += ["## Judges: dev, test and the flip test (15.5)", "",
             "| judge | model | dev TPR / TNR (last) | test TPR / TNR | flip test: labels that changed over runs |",
             "|---|---|---|---|---|"]  # fmt: skip
-    test_pairs: dict[str, list] = {}
+    pairs: dict[str, list] = {}
     for name in JUDGED:
         dev, test = runs_of(name, "dev"), runs_of(name, "test")
         d = (
@@ -303,8 +303,8 @@ def report() -> str:
         t = "—"
         flips = "—"
         if test:
-            test_pairs[name] = [(x["label"], x["fail"]) for x in test[0]]
-            t = "{:.0%} / {:.0%} (n={})".format(*tpr_tnr(test_pairs[name]), len(test[0]))
+            pairs[name] = test_pairs(name)
+            t = "{:.0%} / {:.0%} (n={})".format(*tpr_tnr(pairs[name]), len(test[0]))
             if len(test) > 1:
                 by = defaultdict(set)
                 for run in test:
@@ -326,7 +326,7 @@ def report() -> str:
         ]
         out.append(f"| {m} (code) | " + " | ".join(cells) + " |")
     for name in JUDGED:
-        if name not in test_pairs:
+        if name not in pairs:
             continue
         dev = runs_of(name, "dev")
         verdicts = {x["id"]: x["fail"] for x in (dev[-1] if dev else []) + runs_of(name, "test")[0]}
@@ -338,7 +338,7 @@ def report() -> str:
 
         def cell(r: str | None, items: dict = items, verdicts: dict = verdicts, name: str = name) -> str:
             v = [verdicts[k] for k, i in items.items() if r is None or i.get("round", i.get("stratum")) == r]
-            return fmt(corrected(test_pairs[name], v))
+            return fmt(corrected(pairs[name], v))
 
         out.append(f"| {name} (judge) | {cell(None)} | {cell('1')} | {cell('3')} |")
     out += [
@@ -361,64 +361,105 @@ def report() -> str:
     return "\n".join(out)
 
 
-async def score(folder: str, judges: bool) -> str:
-    """Every evaluator on new, unlabelled calls (a trace folder): code and stage checks free, judges PAID."""
-    from shopeasy.evals.modes.common import languages, render, timeline
-    from shopeasy.observability.trace import load_trace
+def test_pairs(name: str) -> list[tuple[bool, bool]]:
+    """(your label, the judge's verdict) on test, first run: what corrects the judge's rates (Rogan–Gladen)."""
+    test = runs_of(name, "test")
+    return [(x["label"], x["fail"]) for x in test[0]] if test else []
 
-    paths = sorted(Path(folder).glob("*.jsonl"))
-    traces = [load_trace(p) for p in paths]
-    out = ["| call | " + " | ".join(CODE) + " | stage checks | " + (" | ".join(JUDGED) + " |" if judges else ""),
-           "|---|" + "---|" * (len(CODE) + 1 + (len(JUDGED) if judges else 0))]  # fmt: skip
-    notes = []
-    judged: dict = {}
-    if judges:
-        for name in JUDGED:
-            parts, m, lm = split_items(name), mode(name), _lm(name)  # the pinned model
-            module, examples = J.make(name, m.TASK), J.shots(parts.get("train", []), m.K)
-            items = []
-            for t in traces:
-                e = timeline(t)
-                if name == "darija_unnatural":
-                    lang, caller = languages(e), ""
-                    for x in e:
-                        caller = x["text"] if x["who"] == "caller" else caller
-                        if x["who"] == "sara" and x["turn"] > 0 and lang[x["turn"]] == "darija":
-                            items.append(
-                                {
-                                    "id": t["call_id"][:8],
-                                    "label": None,
-                                    "text": f"CALLER: {caller}\nSARA: {x['text']}",
-                                }
-                            )
-                else:
-                    view = (
-                        [x for x in e if x["who"] in ("caller", "brain")]
-                        if name == "contradicts_itself"
-                        else e
-                    )
-                    items.append({"id": t["call_id"][:8], "label": None, "text": render(view)})
-            rows = await asyncio.gather(*(J.judge(module, lm, examples, i) for i in items))
-            for r in rows:
-                judged.setdefault((name, r["id"]), []).append(r)
-            notes.append(f"{name}: ${round(sum(h.get('cost') or 0 for h in lm.history), 4)}")
+
+def judge_items(name: str, traces: list[dict]) -> list[dict]:
+    """What a judge sees of new calls: the whole call, or each Sara line in Darija (darija_unnatural)."""
+    from shopeasy.evals.modes.common import languages, render, timeline
+
+    items = []
     for t in traces:
-        cid = t["call_id"][:8]
-        cells = []
+        e = timeline(t)
+        if name == "darija_unnatural":
+            lang, caller = languages(e), ""
+            for x in e:
+                caller = x["text"] if x["who"] == "caller" else caller
+                if x["who"] == "sara" and x["turn"] > 0 and lang[x["turn"]] == "darija":
+                    items.append(
+                        {
+                            "id": t["call_id"],
+                            "label": None,
+                            "text": f"CALLER: {caller}\nSARA: {x['text']}",
+                        }
+                    )
+        else:
+            view = [x for x in e if x["who"] in ("caller", "brain")] if name == "contradicts_itself" else e
+            items.append({"id": t["call_id"], "label": None, "text": render(view)})
+    return items
+
+
+async def _judge_politely(module, lm, examples: str, item: dict, gate: asyncio.Semaphore) -> dict:
+    """`J.judge`, 4 at a time, waiting and retrying when the provider says too many requests."""
+    from dspy.utils.exceptions import LMRateLimitError
+
+    async with gate:
+        for wait in (5, 15, 45, None):
+            try:
+                return await J.judge(module, lm, examples, item)
+            except LMRateLimitError:
+                if wait is None:
+                    raise
+                await asyncio.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+async def evaluate(
+    traces: list[dict], judged: tuple[str, ...] = (), batch: bool = False
+) -> tuple[dict, list, dict]:
+    """Every code check, the stage checks and the `judged` judges (PAID) on new calls.
+    Returns verdicts[mode][call id] = Fail, readable notes, and the cost per judge. `batch`: OpenAI judges go
+    through the Batch API (half price, slower); Modal judges and unparsable answers are judged directly."""
+    verdicts: dict[str, dict[str, bool]] = defaultdict(dict)
+    notes, cost, gate = [], {}, asyncio.Semaphore(4)  # Modal refuses many requests at once
+    for t in traces:
+        cid = t["call_id"]
         for m in CODE:
             got = mode(m).check(t)
-            cells.append("Fail" if got else "")
+            verdicts[m][cid] = bool(got)
             notes += [f"- {cid} {m}: {x}" for x in got]
         st = {k: v for k, v in stage_run(t).items() if v}
+        verdicts["stage checks"][cid] = bool(st)
         notes += [f"- {cid} {k}: {x}" for k, v in st.items() for x in v]
-        cells.append(", ".join(st) or "")
-        for name in JUDGED if judges else ():
-            rows = judged.get((name, cid), [])
-            fails = [r for r in rows if r["fail"]]
-            cells.append("Fail" if fails else "")
-            notes += [f"- {cid} {name}: {r['why']}" for r in fails]
-        out.append(f"| {cid} | " + " | ".join(cells) + " |")
-    return "\n".join(out + ["", *notes])
+    for name in judged:
+        parts, m, model = split_items(name), mode(name), model_of(name)  # the pinned model
+        module, examples = J.make(name, m.TASK), J.shots(parts.get("train", []), m.K)
+        items, rows, spent = judge_items(name, traces), [], 0.0
+        if batch and model.startswith("openai/"):
+            try:
+                rows, spent = J.batch(module, model, load_settings().openai_api_key, examples, items)
+            except Exception as e:  # noqa: BLE001 - the calls are paid for: judge them directly instead
+                print(f"{name}: Batch API failed ({e}); judging directly")
+        lm = _lm(name)
+        again = [i for i, r in zip(items, rows, strict=True) if r["fail"] is None] if rows else items
+        rows = [r for r in rows if r["fail"] is not None]
+        rows += await asyncio.gather(*(_judge_politely(module, lm, examples, i, gate) for i in again))
+        cost[name] = round(spent + sum(h.get("cost") or 0 for h in lm.history), 4)
+        for t in traces:
+            verdicts[name][t["call_id"]] = False
+        for r in rows:
+            if r["fail"]:
+                verdicts[name][r["id"]] = True
+                notes.append(f"- {r['id']} {name}: {r['why']}")
+    return verdicts, notes, cost
+
+
+async def score(folder: str, judges: bool) -> str:
+    """Every evaluator on new, unlabelled calls (a trace folder): code and stage checks free, judges PAID."""
+    from shopeasy.observability.trace import load_trace
+
+    traces = [load_trace(p) for p in sorted(Path(folder).glob("*.jsonl"))]
+    names = JUDGED if judges else ()
+    verdicts, notes, cost = await evaluate(traces, names)
+    cols = [*CODE, "stage checks", *names]
+    out = ["| call | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+    for t in traces:
+        cid = t["call_id"]
+        out.append(f"| {cid[:8]} | " + " | ".join("Fail" if verdicts[c][cid] else "" for c in cols) + " |")
+    return "\n".join(out + ["", *[f"{k}: ${v}" for k, v in cost.items()], *notes])
 
 
 def main() -> None:
