@@ -1,6 +1,6 @@
 # Session success: did the call achieve the caller's goal?
 
-- **Status:** draft v0 (2026-12-10). Your answers to the questions below make it v1.
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call, from the greeting to the hang-up. One Pass/Fail per call (book ch6: the session first; turns
   only to find where a failed call broke).
 - **Used by:** the Pass/Fail button in `/manager` (if you agree, question 1), the session judge (Phase 15), the
@@ -63,22 +63,24 @@ Otherwise it **fails**.
 - **4c61b191, Imane, jeans.** The return was refused because the packaging was opened (a true rule). When she
   insisted, the case was handed to a colleague who will call her back.
 
-## Borderline: decide these (questions for you)
+## Decisions on borderline cases (v1)
 
 1. **What does your Pass/Fail button mean?** Your labels mix "the goal was reached" with "I would accept this call":
    - Karim's note says "solved my issue … but it acts very weird", and you chose Fail.
    - G4 (cc2fd7a0) was Fail for too much talk and the echo.
 
-   Proposal: **the button = this rubric**, and style goes into the mode tags. With rule 2, Karim's call is still a
+   **Ruling:** **the button = this rubric**, and style goes into the mode tags. With rule 2, Karim's call is still a
    Fail. G4 needs question 2.
 2. **G4 (cc2fd7a0), TV broken, asks about repair.** Sara gave the return option and the 12-month warranty, but no
    way to get it repaired, and the call ended on the echo. Is "warranty 12 months, invoice in your email" an
-   outcome for "can I get it repaired?"? Proposal: no, so Fail on rule 1.
+   outcome for "can I get it repaired?"? **Ruling:** no, so Fail on rule 1.
 3. **A handoff the caller did not ask for.** 4c61b191 turn 5: an exception request was passed to a colleague.
-   Proposal: Pass when the request really needs a human (an exception, a policy dispute); Fail when the shop could
+   **Ruling:** Pass when the request really needs a human (an exception, a policy dispute); Fail when the shop could
    have answered.
 
 ## Changelog
 
 - 2026-12-10, v0: drafted by Claude from your 8 reviewed calls, your notes and design §5 (E1, E2). Under this
   draft, your 8 calls get your verdict, except G4 (question 2) and Karim (Fail for a different reason).
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.
+  Under v1 all 8 of your verdicts hold: G4 fails on rule 1, Karim on rule 2.

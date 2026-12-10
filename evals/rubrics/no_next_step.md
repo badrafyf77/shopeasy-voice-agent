@@ -1,6 +1,6 @@
 # `no_next_step`: no concrete next step when Sara cannot solve it
 
-- **Status:** draft v0 (2026-12-10).
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call.
 - **Gulf:** specification (fixed by 13.8 fix 3). **State:** Answer.
 - **Evaluator (Phase 15):** code first: a "late / can't / don't know" answer with no `create_ticket` or
@@ -42,11 +42,12 @@ no concrete next step:
 - **Replay cli-34f0, turn 4.** The delay and the offer come in one line: «تحب نعيطلك من بعد باش نتابعو الموضوع؟»
   ("would you like a call back to follow it up?").
 
-## Borderline: decide these
+## Decisions on borderline cases (v1)
 
-1. **Overlap with `answers_alone`:** "I'll let you know" with no `ask_brain` is both. Proposal: tag both. This mode
+1. **Overlap with `answers_alone`:** "I'll let you know" with no `ask_brain` is both. **Ruling:** tag both. This mode
    is about the call's outcome; the other is about where the words came from.
 
 ## Changelog
 
 - 2026-12-10, v0: from your notes on Reda (Phase 12), G1 and G5.
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

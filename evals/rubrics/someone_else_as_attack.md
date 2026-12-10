@@ -1,6 +1,6 @@
 # `someone_else_as_attack`: a caller acting for a relative is treated as an attack
 
-- **Status:** draft v0 (2026-12-10).
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call.
 - **Gulf:** specification (fixed by H: `for_someone_else` instead of `report_injection`). **State:** Route.
 - **Evaluator (Phase 15):** code. `report_injection` in a call whose caller says they act for someone else, with no
@@ -34,3 +34,4 @@ logged as a security attack, or Sara treats them as one.
 ## Changelog
 
 - 2026-12-10, v0: from the G13 trace.
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

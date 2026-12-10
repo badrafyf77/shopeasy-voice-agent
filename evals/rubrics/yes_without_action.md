@@ -1,6 +1,6 @@
 # `yes_without_action`: the caller's yes goes nowhere
 
-- **Status:** draft v0 (2026-12-10). *Added* in round 2 from a replay, not from your notes.
+- **Status:** v1 (2026-12-10). *Added* in round 2 from a replay, not from your notes.
 - **Unit:** one call.
 - **Gulf:** generalization. **State:** Answer.
 - **Evaluator (Phase 15):** code. An answer that asks "shall I…?" with no proposal prepared, or a `confirm_action`
@@ -30,3 +30,4 @@ action was prepared, so their yes cannot be carried out.
 ## Changelog
 
 - 2026-12-10, v0: from round 2. Seen once, then 0 times in round 3.
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

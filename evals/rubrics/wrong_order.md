@@ -1,6 +1,6 @@
 # `wrong_order`: the brain picks an order the caller did not mean
 
-- **Status:** draft v0 (2026-12-10).
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call.
 - **Gulf:** specification (fixed by 13.8 fix 4). **State:** Select.
 - **Evaluator (Phase 15):** code on golden cases: the selected `order_id` against the scenario's expected order.
@@ -33,3 +33,4 @@ one.
 ## Changelog
 
 - 2026-12-10, v0: from Karim's call (Phase 12). One call only: you may drop this mode.
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

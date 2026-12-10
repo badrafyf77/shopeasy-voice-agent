@@ -12,7 +12,7 @@ Status against v1.0 (2026-12-07): ☑ have it · ◐ partly · ☐ missing · �
 
 | # | Principle | Status |
 |---|---|---|
-| P1 | Define what good output means for your use case | ◐ (gold per scenario; no rubric per failure mode, no session-success definition) |
+| P1 | Define what good output means for your use case | ☑ (Phase 14: `evals/rubrics/`, session success first) |
 | P2 | Break quality into specific dimensions you can observe | ◐ (parts per turn; not one binary per failure mode) |
 | P3 | Build datasets that match real use | ☐ (3 real calls; the rest is synthetic) |
 | P4 | Analyze errors before you change the system | ◐ (failure log; mostly Claude's reading, not yours) |
@@ -64,17 +64,17 @@ Status against v1.0 (2026-12-07): ☑ have it · ◐ partly · ☐ missing · �
 
 | # | Principle | ShopEasy today | Gap / what it means for us | Status |
 |---|---|---|---|---|
-| C1 | **Benevolent dictator**: one expert's labels are ground truth; independent dev = you | 80 judge labels by Claude, 10 by you (relabel) | **you** become the labeler of record; Claude's labels become "draft" | ◐ |
-| C2 | Rubric per criterion: definition + Pass/Fail examples + decision rules | judge signatures + docs; no rubric file | `evals/rubrics/*.md` per failure mode (also feeds the judge prompts) | ☐ |
-| C3 | Second annotator where criteria are subjective → **Cohen's κ ≥ 0.6** per criterion | none | Darija naturalness / language mirroring: you + a native Moroccan speaker on 20–50 shared items | ☐ |
-| C4 | Alignment sessions → clarify, add examples, decision rules, **split the criterion** | relabel showed you're stricter on FR/EN mixed into Darija | that disagreement is a rubric decision to write down ("is French mixed into Darija a fail?") | ◐ |
-| C5 | **Anchor set relabeled periodically** to catch annotator drift | `relabels.jsonl` (15 items, fixed seed) | ☑ exists; make it a monthly routine | ◐ |
-| C6 | Synthetic-annotator collusion (same LLM helping both) | Claude labels + GPT judges | keep human labels LLM-free | ◐ |
+| C1 | **Benevolent dictator**: one expert's labels are ground truth; independent dev = you | 80 judge labels by Claude, 10 by you (relabel) | **you** become the labeler of record; Claude's labels become "draft" | ☑ (Phase 14: your labels are ground truth; Claude's are drafts) |
+| C2 | Rubric per criterion: definition + Pass/Fail examples + decision rules | judge signatures + docs; no rubric file | `evals/rubrics/*.md` per failure mode (also feeds the judge prompts) | ☑ (Phase 14: `evals/rubrics/` v1) |
+| C3 | Second annotator where criteria are subjective → **Cohen's κ ≥ 0.6** per criterion | none | Darija naturalness / language mirroring: you + a native Moroccan speaker on 20–50 shared items | ◐ (Phase 14: no second speaker; pass 2 dropped by your ruling, decision 0013) |
+| C4 | Alignment sessions → clarify, add examples, decision rules, **split the criterion** | relabel showed you're stricter on FR/EN mixed into Darija | that disagreement is a rubric decision to write down ("is French mixed into Darija a fail?") | ☑ (Phase 14: code-switching ruling in `wrong_language`) |
+| C5 | **Anchor set relabeled periodically** to catch annotator drift | `relabels.jsonl` (15 items, fixed seed) | ☑ exists; make it a monthly routine | ◐ (Phase 14: `evals/anchor_set.yaml`, first relabel 2027-01-09) |
+| C6 | Synthetic-annotator collusion (same LLM helping both) | Claude labels + GPT judges | keep human labels LLM-free | ◐ (Phase 14: pass 1 corrected Claude's draft, at your request) |
 | C7 | Save everything (gold set + rubric decisions) | datasets in git, decisions/ | ☑ | ☑ |
-| C8 | Agreement bar depends on use: **κ≈0.5 rubric iteration, ≥0.6 judge validation, ≥0.7 training data**; human κ is a **ceiling** on any judge | — | Darija naturalness labels that feed GEPA need κ ≥ 0.7 with the second annotator | ☐ |
-| C9 | Document **every rubric change and why**; escalation rulings go into the rubric; no majority vote to fix a rubric | decisions/ for design choices | a changelog at the bottom of each rubric file | ◐ |
-| C10 | Independent dev = expert by default: **be honest about your expertise, validate against real user feedback** (ch4) | you judge alone | your friends' "was it solved?" + their comments check your labels | ☐ |
-| C11 | Shared set 20–50 **including borderline cases**; label independently, no talking; neutral moderator; 5 min per disagreement | relabel only | Claude prepares the disagreement sheet and moderates; does not label | ☐ |
+| C8 | Agreement bar depends on use: **κ≈0.5 rubric iteration, ≥0.6 judge validation, ≥0.7 training data**; human κ is a **ceiling** on any judge | — | Darija naturalness labels that feed GEPA need κ ≥ 0.7 with the second annotator | ◐ (Phase 14: no κ measured, decision 0013) |
+| C9 | Document **every rubric change and why**; escalation rulings go into the rubric; no majority vote to fix a rubric | decisions/ for design choices | a changelog at the bottom of each rubric file | ☑ (Phase 14: a changelog in each rubric) |
+| C10 | Independent dev = expert by default: **be honest about your expertise, validate against real user feedback** (ch4) | you judge alone | your friends' "was it solved?" + their comments check your labels | ◐ (Phase 14: the callers' "was it solved?" button is the outside check) |
+| C11 | Shared set 20–50 **including borderline cases**; label independently, no talking; neutral moderator; 5 min per disagreement | relabel only | Claude prepares the disagreement sheet and moderates; does not label | ◐ (Phase 14: round 1 of 36 borderline-heavy lines; one pass) |
 
 ## D. Measure: automated evaluators (ch5) — the core of Phase 19's metric
 
@@ -96,14 +96,14 @@ Status against v1.0 (2026-12-07): ☑ have it · ◐ partly · ☐ missing · �
 | D14 | If alignment stalls: stronger model, **split the criterion**, better train examples for edge cases | — | rule in the judge procedure | ☐ |
 | D15 | New production failure modes are added to **all three** judge splits | — | when monitoring finds a new case, it goes to train, dev and test, not only to the prompt | ☐ |
 | D16 | Raising **TPR** narrows the confidence interval most; judge errors mostly widen the interval, the correction removes the bias | — | spend labeling effort on the Pass side a judge misses | ☐ |
-| D17 | Labelers need **context on the app**; never outsource labels to people or LLMs without it | Claude labels with full context, but is an LLM | ground truth = your labels only | ◐ |
+| D17 | Labelers need **context on the app**; never outsource labels to people or LLMs without it | Claude labels with full context, but is an LLM | ground truth = your labels only | ☑ (Phase 14: gold = your labels only) |
 
 ## E. Measure: multi-turn, RAG, tools (ch6–ch8)
 
 | # | Principle | ShopEasy today | Gap / what it means for us | Status |
 |---|---|---|---|---|
-| E1 | **Session-level Pass/Fail first** (did the call achieve the goal?) | simulator scores the goal on 8 personas; L2/L3 score turns | a session-success rubric + judge for every call (real ones too), validated like D6 | ◐ |
-| E2 | Operational session success (book: resolved and **no re-contact within 48 h**) | no re-contact data (single demo user) | define ours: goal done / correct ticket / correct handoff, no repeated question, no hang-up mid-task | ☐ |
+| E1 | **Session-level Pass/Fail first** (did the call achieve the goal?) | simulator scores the goal on 8 personas; L2/L3 score turns | a session-success rubric + judge for every call (real ones too), validated like D6 | ◐ (Phase 14: session-success rubric v1; the judge is Phase 15) |
+| E2 | Operational session success (book: resolved and **no re-contact within 48 h**) | no re-contact data (single demo user) | define ours: goal done / correct ticket / correct handoff, no repeated question, no hang-up mid-task | ◐ (Phase 14: defined in `session_success.md`; no re-contact data yet) |
 | E3 | Turn level only to diagnose failed sessions | we score every turn | fine for code metrics (free); judges could run only on failed sessions (cheaper) | ◐ |
 | E4 | Coherence failures: **anchoring / truncation / instruction drift** | language drift to French is open | test whether drift grows with turn index (instruction drift?) before optimizing | ☐ |
 | E5 | **Isolate**: reproduce a multi-turn failure as one turn; else **N−1 prefix** sampled many times | not done | N−1 prefixes of failing calls as a dataset (great GEPA/optimize_anything input) | ☐ |

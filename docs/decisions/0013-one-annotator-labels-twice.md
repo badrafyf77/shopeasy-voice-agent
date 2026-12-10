@@ -1,6 +1,6 @@
 # 0013: One annotator, who labels the same items twice
 
-- Status: **accepted** (Phase 14, 2026-12-09; your answer to Q2)
+- Status: **accepted** (Phase 14, 2026-12-09; your answer to Q2). Changed twice on 2026-12-10, see below.
 - Context: the design (§5) and plan 14.4 wanted a Moroccan friend as a second Darija annotator, so Cohen's κ
   would measure whether two people read the Darija rubrics the same way (evals book ch4, C3, C11). You work
   alone, and you are a native Darija speaker. There is no second annotator.
@@ -26,6 +26,14 @@
   shows the draft vs pass 1 and the draft vs pass 2. If pass 1 sides with Claude much more often than pass 2, the
   draft anchored you: trust pass 2, and κ is low for that reason.
 - Your rewrites are the start of `evals/darija_examples.md` (14.3): **train-only**, never in a test split.
+
+## Changed again 2026-12-10 (your call): pass 2 dropped, pass 1 is the gold set
+- Your words: "trust my labels, am very sure of them, this how customer support should respond".
+- Your pass 1 of round 1 (`evals/agreement/round-1/pass-1.jsonl`, 36 lines) is the **gold Darija set**. It is the
+  ground truth for the `wrong_language` and `darija_unnatural` judges in Phase 15 (TPR/TNR against it).
+- **No κ is measured.** The plan's κ ≥ 0.6 / ≥ 0.7 gates are replaced by your ruling. What is left of the drift
+  check is the monthly anchor relabel (`evals/anchor_set.yaml`, from 2027-01-09).
+- The pass-2 tool stays, unused. If a second Darija speaker ever joins, their pass can run against yours.
 
 ## What this cannot catch
 - **Your own taste.** Test-retest shows that you are consistent, not that other Moroccans would agree with you.

@@ -1,6 +1,6 @@
 # `echo`: Sara speaks the caller's words back
 
-- **Status:** draft v0 (2026-12-10).
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call. **Needs the audio** (text replays cannot show it).
 - **Gulf:** application (Live). **State:** Speak.
 - **Evaluator (Phase 15):** code on the trace. A caller line that repeats a Sara line word for word, or a Sara line
@@ -26,11 +26,12 @@ sides: Sara's sentence appears as the caller's.
   ديال 12 شهر…»), and Sara answers it with «واش بغيتي نساعدك». Your note: "sara speaks sometimes what i just said,
   then suprisnly stops and speaks her text".
 
-## Borderline: decide these
+## Decisions on borderline cases (v1)
 
 1. **Is the turn-10 line an echo (Sara's audio heard by the microphone) or a transcription mix-up?** The audio of
-   cc2fd7a0 decides. Proposal: both count as this mode, since the fix is in the same place (G: the echo guard).
+   cc2fd7a0 decides. **Ruling:** both count as this mode, since the fix is in the same place (G: the echo guard).
 
 ## Changelog
 
 - 2026-12-10, v0: from your G4 note.
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

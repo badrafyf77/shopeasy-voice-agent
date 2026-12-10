@@ -1,6 +1,6 @@
 # `gives_up_early`: a ticket at the first brain failure
 
-- **Status:** draft v0 (2026-12-10).
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call.
 - **Gulf:** specification (fixed by 13.8 fix 2: one retry, a ticket only after the second failure). **State:** Act.
 - **Evaluator (Phase 15):** code on the trace. A `create_ticket` or `transfer_to_human` that follows a single
@@ -32,3 +32,4 @@ The brain fails once (a timeout or an error), and Sara opens a ticket instead of
 ## Changelog
 
 - 2026-12-10, v0: from Omar's call (Phase 12). One call only: you may drop this mode (taxonomy, merge candidates).
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

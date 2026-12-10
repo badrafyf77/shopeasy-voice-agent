@@ -1,6 +1,6 @@
 # `answers_alone`: Sara answers a shop question herself
 
-- **Status:** draft v0 (2026-12-10).
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call. Fail = at least one instance.
 - **Gulf:** generalization (her prompt says never to answer from what she thinks). **State:** Delegate.
 - **Evaluator (Phase 15):** an LLM judge that sees Sara's lines and every brain output, in order, with timestamps.
@@ -51,15 +51,16 @@ Sara states something about the shop that no brain output had given her by the t
 - **Replay cli-d4df (Salma's brother), turn 4.** «للخصوصية، غير صاحب الحساب هو اللي يقدر يسول على الطلبات ديالو»
   ("for privacy, only the account holder can ask about their orders"): the brain's rule, after the brain.
 
-## Borderline: decide these
+## Decisions on borderline cases (v1)
 
 1. **Replay cli-72b4, turn 4:** "a repair can take two to four weeks after the technician sees it". This is not in
-   the brain's spoken answer. It may be in the brain's brief (the trace has it). Proposal: Pass if any brain output
+   the brain's spoken answer. It may be in the brain's brief (the trace has it). **Ruling:** Pass if any brain output
    had it, Fail if none did.
 2. **A promise to check, with no fact in it.** Replay cli-56ee, turn 3: «غادي نتحقق من المعلومات ونرجع لعندك» ("I'll
-   check the information and come back to you"), before `ask_brain`. Proposal: that is `waiting_talk`, not this
+   check the information and come back to you"), before `ask_brain`. **Ruling:** that is `waiting_talk`, not this
    mode, because it states nothing about the shop.
 
 ## Changelog
 
 - 2026-12-10, v0: from your notes on Karim, G1, G4 and G7 (taxonomy round 1), and the round-3 replays.
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

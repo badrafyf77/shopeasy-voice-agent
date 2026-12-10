@@ -32,7 +32,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 11 ☑ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
 | 12 ☑ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
 | 13 ☐ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
-| 14 ◐ | Rubrics + agreement | a rubric per mode, session success, Darija κ | none | ~4–6 h, two passes a week apart |
+| 14 ☑ | Rubrics + agreement | a rubric per mode, session success, Darija gold labels | none | ~2 h (one pass) |
 | 15 ☐ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
 | 16 ☐ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
 | 17 ☐ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
@@ -443,7 +443,7 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 
 ---
 
-## Phase 14 — What "good" means: rubrics and agreement ◐
+## Phase 14 — What "good" means: rubrics and agreement ☑
 **Step:** Analyze: turn each failure into a Pass/Fail rule, ready to be measured.
 **Goal:** a written Pass/Fail definition for every failure mode and for the whole call, and labels you can trust (design §5).
 **Branch:** `phase-14-rubrics`. Code: the κ script and the disagreement sheet.
@@ -460,11 +460,12 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 | 14.6 | **Anchor set:** 10–15 calls for a monthly relabel | anchor list |
 | 14.7 | PR "Phase 14" | merged |
 
-**Started 2026-12-10 (your go).** Branch `phase-14-rubrics`. Claude's part is done; the rest is yours:
-- **14.1:** `evals/rubrics/session_success.md` (draft v0). Four rules: every request got an outcome, no wrong fact,
-  no action without a yes, the caller did not give up. Under it your 8 calls keep your verdicts, except G4 and
-  Karim (questions 1–2 in the file: does your Pass/Fail button mean "goal reached"?).
-- **14.2:** one rubric per mode in `evals/rubrics/` (draft v0, real quotes as examples, a "decide these" list each),
+**Done 2026-12-10.** Branch `phase-14-rubrics`:
+- **14.1:** `evals/rubrics/session_success.md` (v1). Four rules: every request got an outcome, no wrong fact,
+  no action without a yes, the caller did not give up. The Pass/Fail button means this rubric; style goes into the
+  mode tags. Under v1 all 8 of your verdicts hold.
+- **14.2:** one rubric per mode in `evals/rubrics/` (v1: real quotes as examples; every borderline question settled with Claude's proposal, at your go "finish
+  phase 14", overrule any),
   plus `wrong_language` and `darija_unnatural`, added to the taxonomy from note #3 and your relabel reasons
   (not counted yet). In `/manager` the failure modes are tags, on Pass too (style modes do not fail the session).
 - **14.3:** `evals/darija_examples.md`: empty agent table for you, plus your own caller lines.
@@ -475,11 +476,14 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
   Pass 2 is blind, a week later. The report compares the draft with each pass, to show anchoring (decision 0013).
 - **Round 1, pass 1 done (2026-12-10):** 36 lines. You fail 2 `wrong_language` and 32 `darija_unnatural` (the draft
   failed 1 and 18; draft vs you: 35/36 and 21/35). Your 34 rewrites are in `evals/darija_examples.md` (i32 fixed to
-  offer the follow-up, at your request). **Pass 2 opens 2026-12-17 18:29 UTC.**
+  offer the follow-up, at your request).
+- **Pass 2 dropped (2026-12-10, your call: "trust my labels, am very sure of them").** Pass 1 is the gold Darija
+  set; no κ is measured (decision 0013). `wrong_language` and `darija_unnatural` are v1, with rules from your labels
+  and rewrites. Phase 15's Darija judges are validated against this set.
 - **14.5:** Claude's 80 v1 labels, and the 5 relabels Claude wrote, now carry `"status": "draft"`.
 - **14.6:** `evals/anchor_set.yaml`: your 8 reviewed calls (the book asks 10–15; Phase 17's calls complete it).
   First relabel on or after 2027-01-09; `agreement anchor` compares it with your first sitting.
-**Exit:** rubrics, κ ≥ 0.6 on the Darija criteria, and gold labels. **Evals book:** P1, C1, C2, C3, C4, C5, C6, C8, C9, C10, C11, D17, E1, E2.
+**Exit:** rubrics, gold labels (κ dropped by your ruling, decision 0013). **Evals book:** P1, C1, C2, C3, C4, C5, C6, C8, C9, C10, C11, D17, E1, E2.
 
 ---
 

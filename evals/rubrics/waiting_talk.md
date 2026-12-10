@@ -1,6 +1,6 @@
 # `waiting_talk`: too much talk while Sara waits for the brain
 
-- **Status:** draft v0 (2026-12-10).
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call. Fail = at least one lookup with too much waiting talk.
 - **Gulf:** generalization (she speaks before `ask_brain` although told not to) and application (the mute).
   **State:** Delegate.
@@ -46,15 +46,16 @@ For one lookup (one `ask_brain`), the caller hears more than one line that carri
   looking at your order"), then the answer.
 - **Replay cli-34f0 (Reda), turn 4.** No waiting line at all: the answer came in 4.3 s.
 
-## Borderline: decide these
+## Decisions on borderline cases (v1)
 
 1. **A line that confirms the identity, then one waiting line** (replay cli-56ee, turn 3: «دابا تأكدنا من الهوية
-   ديالك… غادي نتحقق من المعلومات ونرجع لعندك»). Is that two lines? Proposal: Fail. It is one utterance, but the
+   ديالك… غادي نتحقق من المعلومات ونرجع لعندك»). Is that two lines? **Ruling:** Fail. It is one utterance, but the
    second half is a waiting line of Sara's own, and in a voice call the recorded line plays after it (taxonomy,
    round 3).
-2. **One waiting line in the wrong language** (round 3: a Darija filler in an English call). Proposal: Pass here,
+2. **One waiting line in the wrong language** (round 3: a Darija filler in an English call). **Ruling:** Pass here,
    and Fail under `wrong_language`.
 
 ## Changelog
 
 - 2026-12-10, v0: from your notes on Karim, G1 and G4, and the round-3 replays.
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

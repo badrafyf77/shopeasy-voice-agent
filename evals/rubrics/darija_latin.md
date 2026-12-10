@@ -1,6 +1,6 @@
 # `darija_latin`: Darija written in Latin letters
 
-- **Status:** draft v0 (2026-12-10).
+- **Status:** v1 (2026-12-10).
 - **Unit:** one call (any Sara line).
 - **Gulf:** specification (fixed by F: Darija in Arabic letters). **State:** Relay.
 - **Evaluator (Phase 15):** code. Darija words in Latin script, digits used as letters (3, 7, 9), or ɛ, š, ħ.
@@ -33,11 +33,12 @@ because Sara's text is what the voice reads, and what the caller sees.
 - **7e2f89f9, turn 4.** «طلبيتك ديال Redmi Note 14 ديال 1 دجنبر معطلة… معا Atlas Courier فـ Rabat hub»: Arabic
   letters, with names in Latin.
 
-## Borderline: decide these
+## Decisions on borderline cases (v1)
 
-1. **The caller writes in arabizi** (692b49a0, turn 1: «Salam. Mohim, knt rjjt…»). Should Sara mirror it? Proposal:
+1. **The caller writes in arabizi** (692b49a0, turn 1: «Salam. Mohim, knt rjjt…»). Should Sara mirror it? **Ruling:**
    no. The text is read aloud, so Arabic letters are always right.
 
 ## Changelog
 
 - 2026-12-10, v0: from your G13 and G7 notes.
+- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

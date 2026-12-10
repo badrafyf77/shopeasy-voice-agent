@@ -1,7 +1,7 @@
 # `wrong_language`: Sara answers in the wrong language, or mixes in too much French or English
 
-- **Status:** draft v0.1 (2026-12-10): your ruling on code-switching is in. The decision rules quote your own
-  relabel reasons (plan 10.3,
+- **Status:** v1 (2026-12-10). Gold examples: your 36 labels of round 1 (`evals/agreement/round-1/pass-1.jsonl`,
+  decision 0013). The decision rules quote your own relabel reasons (plan 10.3,
   `evals/datasets/relabels.jsonl`). This is one of the two Darija criteria of plan 14.4 (κ, decision 0013).
 - **Unit:** one Sara line, judged with the caller's line before it. As a tag on a call: at least one Fail line.
 - **Gulf:** generalization. **State:** Relay.
@@ -53,16 +53,21 @@ a Darija line where the French or English carries the sentence.
 - 8d7fd100, turn 7: the caller went back from English to Darija, and Sara followed:
   «تعطلات علينا النتيجة، وداكشي علاش…».
 
-## Borderline: decide these
+## Decisions on borderline cases (v1)
 
-1. **Where exactly "too much" starts** is left to your eye on purpose. Round 1 of the agreement tool shows
-   whether you draw the line in the same place twice. If κ is low, the changed lines become examples here.
-2. **A Darija waiting line during an English call** (taxonomy round 3). Proposal: Fail.
-3. **The caller mixes Darija and English in one sentence** (replay cli-fb68: "عافاك واش ممكن تهضري بالإنجليزية؟ I'd
-   like a list…"). Proposal: follow the language they ask for.
+1. **Where "too much" starts: your round-1 labels draw the line.**
+   - Pass, from round 1: «ZenBook 14 laptop … 8,990 درهم للكارط» (i05); «كريديط فـ ShopEasy … RIB» (i21);
+     «t'verifiyer le numéro» (i34).
+   - Fail: «Parfait. Comment puis-je vous aider aujourd'hui ?» (i15, all French).
+2. **Darija in Latin letters to a caller who writes Arabic letters,** as in «Mrehba Lalla Salma, wash sma3tek
+   mezyan?» (i26). **Ruling, from your label:** Fail here too, not only under `darija_latin`.
+3. **A Darija waiting line during an English call** (taxonomy round 3). **Ruling:** Fail.
+4. **The caller mixes Darija and English in one sentence** (replay cli-fb68: "عافاك واش ممكن تهضري بالإنجليزية؟ I'd
+   like a list…"). **Ruling:** follow the language they ask for.
 
 ## Changelog
 
 - 2026-12-10, v0: drafted from your 7 Live relabels (2026-12-05/06) and your Phase 13 calls.
 - 2026-12-10, v0.1: your ruling. Code-switching inside Darija is normal, and sometimes needed. Only too much French
   or English fails. Dropped the draft's "any English word fails" and "an English word where Darija has one fails".
+- 2026-12-10, v1: your 36 round-1 labels are the gold examples (pass 2 dropped, decision 0013); i26 added as a rule; the other questions settled with their proposals, to finish Phase 14.
