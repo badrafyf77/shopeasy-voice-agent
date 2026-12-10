@@ -32,7 +32,7 @@ from pathlib import Path
 
 import yaml
 
-from shopeasy.config.settings import REPO_ROOT
+from shopeasy.config.settings import REPO_ROOT, load_settings
 from shopeasy.evals import leakage
 from shopeasy.evals.rates import corrected, fmt
 
@@ -212,11 +212,12 @@ def verdict(g: dict) -> str:
 
 def report(gate: dict, config: dict, judged: dict | None) -> str:
     golden, modes = gate["golden"], gate["modes"]
+    models = gate.get("models")
     lines = [
         f"# Deploy gate {gate['id']}: {'PASSED' if gate['passed'] else 'FAILED'}",
         "",
-        f"git `{gate['git']}` · cost ${gate['cost']:.3f} (OpenAI and Modal; Live on the free tier) · "
-        "method: `evals/golden/README.md`",
+        f"git `{gate['git']}` · reported model cost ${gate['cost']:.3f} · method: `evals/golden/README.md`",
+        *([f"Brain: `{models['brain']}` · Live: `{models['live']}`"] if models else []),
         "",
         *[f"- ✗ {f}" for f in gate["failures"]],
         "",
@@ -295,6 +296,7 @@ def main() -> None:
         gate = decide(a.decide)
     else:
         cases, config = load_config()
+        settings = load_settings()
         git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                              cwd=REPO_ROOT).stdout.strip()  # fmt: skip
         gate_id = f"deploy-{datetime.now(UTC):%Y%m%d-%H%M%S}"
@@ -302,7 +304,13 @@ def main() -> None:
         out.mkdir(parents=True)
         runs = run_golden(cases["cases"], config["golden_runs"], out)
         sim_runs = [] if a.golden_only else run_eval_set(config)  # after: both use Live sessions (free tier)
-        (out / "gate.json").write_text(json.dumps({"id": gate_id, "git": git, "golden_runs": runs}, indent=1))
+        gate = {
+            "id": gate_id,
+            "git": git,
+            "models": {"brain": settings.brain_model, "live": settings.live_model},
+            "golden_runs": runs,
+        }
+        (out / "gate.json").write_text(json.dumps(gate, indent=1))
         if sim_runs:
             judged = asyncio.run(judge_eval_set(sim_runs, config, batch=not a.no_batch))
             (out / "judged.json").write_text(json.dumps(judged, indent=1, ensure_ascii=False))

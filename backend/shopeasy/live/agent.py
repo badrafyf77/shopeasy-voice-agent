@@ -93,9 +93,13 @@ LANGUAGE_NAMES = {
 NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12-05/06)
     "confirm_name": "Ask, in the caller's language, whether they are first_name. Then stop and wait for their "
     "answer: call confirm_identity only after they reply.",
+    "verified": "If the caller already asked a shop question that is still open, call ask_brain with that "
+    "question now, before you speak. If they only gave their identity, ask how you can help.",
     "confirm_action": "Ask this yes/no question. The customer's answer, even if they cut you off, goes to "
     "confirm_action with this proposal_id, never to ask_brain.",
-    "ask_customer": "Ask the question in say. Pass the customer's answer to ask_brain.",
+    "ask_customer": "Say the answer and ask its question. Use transfer_to_human if the caller accepts an "
+    "offered callback. Pass any other answer or new shop question to ask_brain before you speak, unless a "
+    "previous brief explicitly answers the new question.",
     "already_asked": "Say nothing new about it: answer from the result of your first ask_brain for this turn.",
     "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
     "customer's answer, then call this tool again with it.",
