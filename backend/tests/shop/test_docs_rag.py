@@ -80,7 +80,13 @@ def test_the_shop_docs_are_long_and_say_what_the_shop_rules_say():
     from shopeasy.shop.seed_data import FAQ, POLICIES
 
     faq = " ".join(f"{a} {b}" for _, _, _, a, _, b in FAQ) + " ".join(en + fr for _, _, en, fr in POLICIES)
-    for wrong in ("not stored", "n'est pas conservé", "available instantly", "disponible immédiatement", "(instant)"):
+    for wrong in (
+        "not stored",
+        "n'est pas conservé",
+        "available instantly",
+        "disponible immédiatement",
+        "(instant)",
+    ):
         assert wrong not in faq
     assert "not stored" not in " ".join(docs.values())  # real calls are recorded (decision 0009)
     assert "must be paid by card" in faq and "must be paid by card" in docs["02-payments.md"]

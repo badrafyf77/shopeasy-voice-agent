@@ -206,12 +206,17 @@ def test_the_review_queue_lists_calls_and_keeps_every_label_edit(client, review)
     url = "/api/manager/calls/c-1/label"
     assert client.post(url, headers=ADMIN, json={"verdict": "fail"}).status_code == 422  # Fail needs a note
     assert client.post(url, headers=ADMIN, json={"verdict": "pass", "broke_state": "Nope"}).status_code == 422
+    assert client.post(url, headers=ADMIN, json={"verdict": "pass", "modes": ["nope"]}).status_code == 422
     first = client.post(url, headers=ADMIN, json={"verdict": "fail", "note": "wrong ETA", "broke_turn": 1,
                                                   "broke_state": "Relay"})  # fmt: skip
     assert first.status_code == 200
-    again = client.post(url, headers=ADMIN, json={"verdict": "pass"}).json()  # changed your mind: an edit
+    again = client.post(
+        url, headers=ADMIN, json={"verdict": "pass", "modes": ["waiting_talk"]}
+    ).json()  # an edit
     assert [x["verdict"] for x in again["labels"]] == ["fail", "pass"]
+    assert again["labels"][-1]["modes"] == ["waiting_talk"]  # a style mode on a Pass (session_success rubric)
     listed = client.get("/api/manager/calls", headers=ADMIN).json()
+    assert {"session_success", "README"}.isdisjoint(listed["modes"]) and "answers_alone" in listed["modes"]
     assert listed["left"] == 0 and listed["calls"][0]["label"]["verdict"] == "pass"
     trace = client.get("/api/manager/calls/c-1", headers=ADMIN).json()
     assert trace["trace"]["versions"] == {"sara": "abc"} and len(trace["labels"]) == 2
@@ -250,3 +255,32 @@ def test_the_caller_answers_was_it_solved_once(client, review, monkeypatch):
     from shopeasy.observability.trace import load_trace
 
     assert load_trace(review.log_dir / "calls" / f"{call_id}.jsonl")["verdict"] == {"solved": False}
+
+
+def test_darija_agreement_pass_one_shows_the_draft_and_pass_two_waits_a_week(client, monkeypatch, tmp_path):
+    from shopeasy.evals import agreement
+
+    monkeypatch.setattr(agreement, "AGREEMENT", tmp_path)
+    (tmp_path / "round-1").mkdir()
+    (tmp_path / "round-1" / "items.yaml").write_text(
+        "items:\n- {id: i01, source: c#1, stratum: other, caller: سلام, sara: واش نتا هو سلمى؟}\n"
+    )
+    draft = {"id": "i01", "wrong_language": False, "darija_unnatural": True, "rewrite": "واش معايا سلمى؟"}
+    (tmp_path / "round-1" / "claude.jsonl").write_text(json.dumps(draft, ensure_ascii=False) + "\n")
+    url = "/api/manager/agreement/1"
+    first = client.get(f"{url}/1", headers=ADMIN).json()
+    assert first["drafts"]["i01"]["rewrite"] == "واش معايا سلمى؟" and first["labels"] == {}
+    assert client.get(f"{url}/2", headers=ADMIN).status_code == 409  # pass 1 not finished
+    body = {
+        "wrong_language": False,
+        "darija_unnatural": True,
+        "reason": "",
+        "rewrite": "واش معايا سلمى عافاك؟",
+    }
+    assert client.post(f"{url}/1/i09", headers=ADMIN, json=body).status_code == 409  # no such item
+    assert client.post(f"{url}/1/i01", headers=ADMIN, json=body).json()["done"] == 1
+    assert client.get(f"{url}/1", headers=ADMIN).json()["labels"]["i01"]["rewrite"] == "واش معايا سلمى عافاك؟"
+    r = client.get(f"{url}/2", headers=ADMIN)
+    assert r.status_code == 409 and "a week after pass 1" in r.json()["detail"]
+    assert client.get("/api/manager/agreement/7/1", headers=ADMIN).status_code == 404
+    assert client.get(f"{url}/1").status_code == 401

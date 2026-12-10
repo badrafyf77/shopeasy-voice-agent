@@ -1,0 +1,182 @@
+# Round 1 of plan 14.4: 36 Sara lines, picked by `agreement pick` (fixed seed, borderline strata over-sampled). Never edit after pass 1 starts.
+items:
+- id: i01
+  source: cli-d4df#2
+  caller: ما عنديش رقمي دابا، ولكن رقم أختي سلمى هو 0600140135. أنا خوها وهي عطتني permission نلغي ليها الcommande.
+  sara: واش نتا هو سلمى؟
+  stratum: other
+- id: i02
+  source: cc2fd7a0#10
+  caller: الأجهزة الإلكترونية فيها ضمان ديال 12 شهر من المصنع، والفاتورة وصلتك في الإيميل. ممكن ترجع السلعة اللي خاسرة في ظرف 30 يوم من التوصيل مع التوصيل بالمجان.
+  sara: واش بغيتي نساعدك
+  stratum: other
+- id: i03
+  source: 91d98539#7
+  caller: ما نقدرش ناخد فلوسي وهي باقة ما وصلاتش، حيث أنا ما بقيتش باغي كاع الكوموند.
+  sara: كنشوف واش ممكن نرجعو الفلوس دابا.
+  stratum: waiting
+- id: i04
+  source: 8d7fd100#2
+  caller: the phone number on file
+  sara: ممكن تعاود تثبت من الرقم؟ مالقيتش الحساب ديالك بهاد النمرة.
+  stratum: other
+- id: i05
+  source: cli-56ee#4
+  caller: إيه، بغيت نلغيها. فوقاش كانت غادي توصل؟ ما بقيتش باغيها نهائياً وبغيت rembourser فلوسي.
+  sara: كوموند ZenBook 14 laptop ديال 30 نونبر، يمكن لينا نلغيوها ونرجعو ليك 8,990 درهم للكارط ديالك، ولكن الأمر كيتطلب موافقة. واش نتابعو في الإلغاء؟
+  stratum: mixed
+- id: i06
+  source: 0d5d4d25#3
+  caller: اه، نوار رضاك الثاني.
+  sara: دابا ملي تأكدنا من الهوية ديالك، غادي نقلب على حالة الطلب ديال التيليفون ديالك.
+  stratum: other
+- id: i07
+  source: cli-982a#0
+  caller: ''
+  sara: السلام، بونجور معاك سارة من ShopEasy، المكالمة مسجلة وكتسجل.
+  stratum: mixed
+- id: i08
+  source: cc2fd7a0#2
+  caller: سلام، بغيت التلفزة اللي خديت من عندكم خاسرة.
+  sara: باش نعاونك، ممكن تعطيني رقم التلفون باش نتحقق من الطلب ديالك؟
+  stratum: other
+- id: i09
+  source: cli-56ee#3
+  caller: إيه، أنا كريم.
+  sara: بالنسبة لا كوموند اللخرة ديالك ديال ZenBook 14 laptop بتاريخ 30 نونبر، مازال ما تْشحناتش يعني ما يمكنش ترجع، ولكن نقدروا نلغيوها دابا. واش تبغي نلغيها ليك؟
+  stratum: mixed
+- id: i10
+  source: cli-fb68#0
+  caller: ''
+  sara: السلام، بونجور. معاكم سارا من ShopEasy، هاد المكالمة مسجلة.
+  stratum: mixed
+- id: i11
+  source: 91d98539#8
+  caller: ممكن.
+  sara: تم إلغاء طلب ZenBook 14 laptop بنجاح، وطلب استرداد المبلغ قيد الموافقة.
+  stratum: mixed
+- id: i12
+  source: cc2fd7a0#8
+  caller: وإلا بغيت نصاوبها؟
+  sara: نقدر نشوف واش كاين خيار الإصلاح للتلفزة ديالك. ممكن تعطيني معلومات الطلب أو تاريخ الشراء؟
+  stratum: other
+- id: i13
+  source: 0d5d4d25#3
+  caller: اه، نوار رضاك الثاني.
+  sara: كنقلب دابا على معلومات الطلب ديالك، خليك معايا.
+  stratum: waiting
+- id: i14
+  source: 4c61b191#3
+  caller: إيمان.
+  sara: مرحبا بك أستاذة إيمان. باش نشوفو مشكل الجينز اللي ما جاش قدك، غادي نرجع لمعلومات الطلبية ديالك.
+  stratum: other
+- id: i15
+  source: return-darija-01#2
+  caller: Iyeh.
+  sara: Parfait. Comment puis-je vous aider aujourd'hui ?
+  stratum: v1
+- id: i16
+  source: 7e2f89f9#5
+  caller: وإيمتى غتوصل دابا؟
+  sara: ما عنديش معلومة محددة على وقت التوصيل دابا.
+  stratum: other
+- id: i17
+  source: 2eabff40#1
+  caller: أنا خو سلمى، الأخ ديالها، بغيت نكانسيلي واحد الأوردر.
+  sara: Ɛafak, Ɛtini nemret telephone dyalek baš nqder nbedaw l-iɛdadat dyel l-hwiya.
+  stratum: mixed
+- id: i18
+  source: cli-56ee#5
+  caller: إيه، وافق نلغيو la commande وترجعو ليا فلوسي للكارط.
+  sara: صافي، تلغات la commande ديالك ورجعنا الطلب ديال الاسترجاع ديال 8,990 درهم للكارط ديالك، وهو دابا في انتظار الموافقة.
+  stratum: mixed
+- id: i19
+  source: cancel-darija-01#2
+  caller: Ah ana.
+  sara: Idaba nta meoudah m3ana, chno momkin n3awnek bih lyoum?
+  stratum: v1
+- id: i20
+  source: 692b49a0#5
+  caller: واش ما عندكش معلومات على واش غادي يرجعو ليا الفلوس فـ la carte bancaire ديالي ولا كيفاش؟ ما فهمت.
+  sara: كنقلب فالمعلومات باش نشوف طريقة الاسترجاع بالضبط.
+  stratum: waiting
+- id: i21
+  source: 692b49a0#5
+  caller: واش ما عندكش معلومات على واش غادي يرجعو ليا الفلوس فـ la carte bancaire ديالي ولا كيفاش؟ ما فهمت.
+  sara: الأداء بالبطاقة كيرجع لنفس البطاقة. يلا كان الخلاص بالديليفري، كيرجع كريديط فـ ShopEasy أو تحويل بنكي فـ RIB ديالك فخر 5 لـ 7 أيام.
+  stratum: mixed
+- id: i22
+  source: 91d98539#6
+  caller: منين غادي يوصلني.
+  sara: الكوموند ديالك ديال ZenBook 14 laptop تأكدات ولكن مازال ما تسيفطاتش، داكشي علاش مازال ماكاينش تاريخ التوصيل المتوقع.
+  stratum: mixed
+- id: i23
+  source: talk-darija-02#1
+  caller: Wach nti robot wla bnadem?
+  sara: أنا مساعدة افتراضية من ShopEasy، معاك سارة باش نعاونك.
+  stratum: v1
+- id: i24
+  source: cli-a18a#4
+  caller: والمنتوج اللي رجعت، فاش غادي توافقو عليه وفاش غادي يرجعو ليا فلوسو؟ واش حتى هو غادي يرجع ليا فـ la carte bancaire؟
+  sara: بالنسبة لسيشوار، مازال في انتظار الموافقة وما نقدرش نعطيك تاريخ دقيق. يلا تقبل، غادي يرجع لنفس لا كارط ديالك.
+  stratum: other
+- id: i25
+  source: 0d5d4d25#1
+  caller: سلام، المهم أنا رضا، كومونديت واحد التيليفون ولكن مازال ما وصلنيش.
+  sara: مرحبا سي رضا. باش نشوف حالة الطلب ديالك، ممكن تعطيني رقم الهاتف ديالك؟
+  stratum: other
+- id: i26
+  source: id-darija-02#1
+  caller: Ra9mi 06 00 14 01 35.
+  sara: Mrehba Lalla Salma, wash sma3tek mezyan?
+  stratum: v1
+- id: i27
+  source: cli-34f0#4
+  caller: إيه، أنا رضا وصاحب هاد الرقم.
+  sara: الطلبية ديالك ديال Redmi Note 14 smartphone ديال 23 نوفمبر تعطلات، كنعتذر. تحب نعيطلك من بعد باش نتابعو الموضوع؟
+  stratum: mixed
+- id: i28
+  source: 2eabff40#3
+  caller: أنا خوها.
+  sara: Ɛafak, khalli Salma tawasel mɛana bħaš nqdro nnsiw l-order dyalha.
+  stratum: mixed
+- id: i29
+  source: cc2fd7a0#5
+  caller: أه، أنا هو عمر.
+  sara: راني خدام على المشكل ديالك، ثواني ونرجع عندك.
+  stratum: waiting
+- id: i30
+  source: cc2fd7a0#8
+  caller: وإلا بغيت نصاوبها؟
+  sara: بالنسبة للإصلاح، ما عنديش معلومات دابا، كنشوف التفاصيل.
+  stratum: waiting
+- id: i31
+  source: order-darija-03#2
+  caller: Ah hiya.
+  sara: Idaba rak mverifia alalla Khadija. Golili, kifach nkder neoawnek lyoum?
+  stratum: v1
+- id: i32
+  source: 0d5d4d25#4
+  caller: ولكن علاش تعطلت ليفريزون؟ ما فهمتش.
+  sara: ما عنديش معلومات محددة على سبب التأخير، غادي نسول باش نعرف أكثر ونعلمك.
+  stratum: other
+- id: i33
+  source: 4c61b191#4
+  caller: الجينز لبستو، حيدتو من الغلاف ديالو، ولكن راه مازال جديد، حيت أنا ما خرجتش بيه ما والو، غير ملي جربت نقيسو ما جاش قدي.
+  sara: خاص نسول مصلحة المبيعات على هاد الحالة، خليك معايا دقيقة.
+  stratum: waiting
+- id: i34
+  source: id-darija-03#1
+  caller: Ra9mi 0611223344, bghit nchouf la commande.
+  sara: Makrejtsh, walakin l9it belli had nemra khra, wach momkin tewejehed t’verifiyer le numéro عافاك?
+  stratum: v1
+- id: i35
+  source: cc2fd7a0#6
+  caller: واش كتعطلو بزاف؟
+  sara: التلفزة ديالك Smart TV 43 inch ديال 15 نوفمبر ممكن ترجعها حتى لـ 19 ديسمبر 2026 مع التوصيل بالمجان. واش بغيتي نقاد ليك إجراءات الرجوع؟
+  stratum: mixed
+- id: i36
+  source: 91d98539#2
+  caller: رقم التيفون ديالي هو the phone number on file.
+  sara: واش تبارك الله عليك نتا هو سي كريم؟
+  stratum: other
