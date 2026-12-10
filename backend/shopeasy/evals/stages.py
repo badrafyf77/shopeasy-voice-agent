@@ -1,0 +1,145 @@
+"""Stage evaluators (plan 15.3, EVALS-DESIGN §6, ch8): code checks that find *where* a call broke. Free, so they
+run on every call. Each returns its findings as short strings (empty = Pass).
+
+Tool calls in 4 stages (selection, arguments, execution, handling) and each agent apart:
+- `identity_first`: no account tool runs before the caller's identity is confirmed (tool order).
+- `route_known`: the supervisor routes only to its own tools.
+- `authorized_tools`: each shop tool is in the loadout of a specialist that ran that turn (MCP scope).
+- `own_orders`: every `order_id` a shop tool got is one of the caller's orders (the case file): arguments.
+- `tool_errors`: a shop tool that errored (a shop rule saying no is not an error), or a search that came back empty (execution, silent empty results).
+- `write_after_yes`: write tools, checked harder. A `confirm_action` that ran must follow a proposal the brain
+  prepared and a caller turn after it, and its code check must say confirmed. A ticket needs a valid reason.
+- `relayed`: an answered `ask_brain` is followed by a Sara line before the caller speaks again (handling).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from shopeasy.brain.tools import LOADOUTS, SPECIALIST_TOOLS, SUPERVISOR_TOOLS
+from shopeasy.observability.trace import SEARCH_TOOLS
+
+ROUTES = {t.name for t in SUPERVISOR_TOOLS}
+ACCOUNT_TOOLS = {t for name in ("orders", "returns_refunds") for t in LOADOUTS[name]} - {
+    "search_docs",
+    "get_return_policy",
+}
+REFUSAL = re.compile(r"Error executing tool \w+: [a-z_]+: ")  # a shop rule said no (ShopError): not a failure
+
+
+def _calls(trace: dict, tool: str | None = None) -> list[dict]:
+    return [
+        s
+        for s in trace["steps"]
+        if s["kind"] == "tool_call" and (tool is None or s["data"].get("tool") == tool)
+    ]
+
+
+def identity_first(trace: dict) -> list[str]:
+    """No account tool (orders, returns, proposals) runs before the caller's identity is confirmed. General
+    questions (FAQ, products) may go to the brain first."""
+    verified = next(
+        (s["turn"] for s in _calls(trace, "confirm_identity") if s["data"].get("status") == "verified"), None
+    )
+    return [f"turn {b['turn']}: {c['tool']} ran before identity was confirmed"
+            for b in trace["brain_turns"] for c in b.get("shop_calls") or []
+            if c["tool"] in ACCOUNT_TOOLS and (verified is None or b["turn"] < verified)]  # fmt: skip
+
+
+def route_known(trace: dict) -> list[str]:
+    return [f"turn {b['turn']}: route to unknown tool {r['name']}" for b in trace["brain_turns"]
+            for r in b.get("route") or [] if r.get("name") not in ROUTES]  # fmt: skip
+
+
+def authorized_tools(trace: dict) -> list[str]:
+    out = []
+    for b in trace["brain_turns"]:
+        allowed = {t for sp in b.get("specialists") or [] for t in LOADOUTS.get(sp, ())}
+        allowed |= {
+            t for r in b.get("route") or [] for t in LOADOUTS.get(SPECIALIST_TOOLS.get(r.get("name"), ""), ())
+        }
+        out += [f"turn {b['turn']}: {c['tool']} not in the loadout of {b.get('specialists') or 'any routed specialist (no route logged)'}"
+                for c in b.get("shop_calls") or [] if c["tool"] not in allowed]  # fmt: skip
+    return out
+
+
+def own_orders(trace: dict) -> list[str]:
+    files = [s["data"].get("orders") or [] for s in trace["steps"] if s["kind"] == "case_file"]
+    mine = {o for f in files for o in f}
+    if not mine:
+        return []
+    return [f"turn {b['turn']}: {c['tool']} on {c['args']['order_id']}, not one of the caller's orders"
+            for b in trace["brain_turns"] for c in b.get("shop_calls") or []
+            if (c.get("args") or {}).get("order_id") and c["args"]["order_id"] not in mine]  # fmt: skip
+
+
+def tool_errors(trace: dict) -> list[str]:
+    out = []
+    for b in trace["brain_turns"]:
+        for c in b.get("shop_calls") or []:
+            if c.get("error") and not REFUSAL.match(str(c["error"])):
+                out.append(f"turn {b['turn']}: {c['tool']} error: {str(c['error'])[:80]}")
+            elif c["tool"] in SEARCH_TOOLS:
+                try:
+                    body = json.loads(c.get("output") or "null")
+                except ValueError:
+                    continue
+                rows = body.get("passages", body.get("results")) if isinstance(body, dict) else body
+                if rows == [] or rows is None and body in ([], None):
+                    out.append(f"turn {b['turn']}: {c['tool']} came back empty")
+    return out
+
+
+def write_after_yes(trace: dict) -> list[str]:
+    out, proposals, said = [], {}, 0
+    checks = {
+        s["data"].get("proposal_id"): s["data"].get("confirmed")
+        for s in trace["steps"]
+        if s["kind"] == "confirm_check"
+    }
+    for s in trace["steps"]:
+        d = s["data"]
+        if s["kind"] == "transcript" and d.get("role") == "customer":
+            said = s["turn"]
+        elif s["kind"] == "brain_turn" and d.get("proposal"):
+            proposals[d["proposal"]["proposal_id"]] = s["turn"]
+        elif s["kind"] == "tool_call" and d.get("tool") == "confirm_action" and d.get("status") == "done":
+            pid = next((p for p, ok in checks.items() if ok), None) if checks else None
+            made = min(proposals.values()) if proposals else None
+            if made is None:
+                out.append(f"turn {s['turn']}: an action ran with no proposal from the brain")
+            elif said <= made:
+                out.append(f"turn {s['turn']}: an action ran with no caller turn after the proposal")
+            elif checks and pid is None:
+                out.append(f"turn {s['turn']}: an action ran though the yes check said no")
+        elif (
+            s["kind"] == "tool_call"
+            and d.get("tool") in ("transfer_to_human", "create_ticket")
+            and d.get("status") == "invalid_reason"
+        ):
+            out.append(f"turn {s['turn']}: {d['tool']} with an invalid reason")
+    return out
+
+
+def relayed(trace: dict) -> list[str]:
+    out, waiting = [], None
+    for s in trace["steps"]:
+        d = s["data"]
+        if s["kind"] == "tool_call" and d.get("tool") == "ask_brain" and d.get("status") == "answered":
+            waiting = s["turn"]
+        elif s["kind"] == "transcript" and d.get("role") == "sara" and (d.get("text") or "").strip():
+            waiting = None
+        elif s["kind"] == "transcript" and d.get("role") == "customer" and waiting is not None:
+            out.append(
+                f"turn {waiting}: the brain answered and Sara said nothing before the caller spoke again"
+            )
+            waiting = None
+    return out
+
+
+CHECKS = (identity_first, route_known, authorized_tools, own_orders, tool_errors, write_after_yes, relayed)
+
+
+def run(trace: dict) -> dict[str, list[str]]:
+    return {c.__name__: c(trace) for c in CHECKS}

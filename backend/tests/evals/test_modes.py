@@ -1,0 +1,109 @@
+"""Phase 15 evaluators: code checks, stage checks, rate correction and the judge prompt (all free)."""
+
+from shopeasy.evals import stages
+from shopeasy.evals.modes import darija_latin, judge, waiting_talk, wrong_language, yes_without_action
+from shopeasy.evals.modes.common import detect, languages, timeline
+from shopeasy.evals.rates import corrected, rogan_gladen
+
+
+def trace(*steps, brain_turns=()):
+    """A minimal load_trace() record: steps are (turn, kind, data)."""
+    s = [{"turn": t, "kind": k, "data": d, "state": None, "at": ""} for t, k, d in steps]
+    turns = [{"turn": t, "role": d["role"], "text": d["text"]} for t, k, d in steps if k == "transcript"]
+    return {"steps": s, "turns": turns, "brain_turns": list(brain_turns)}
+
+
+def say(turn, text, role="sara"):
+    return (turn, "transcript", {"role": role, "text": text})
+
+
+def ask(turn, status="answered"):
+    return (turn, "tool_call", {"tool": "ask_brain", "status": status})
+
+
+def test_waiting_talk_counts_lines_before_one_answer():
+    one = trace(say(1, "سلام", "customer"), (1, "waiting_line", {}), ask(1), say(1, "الجواب"))
+    two = trace(
+        say(1, "سلام", "customer"),
+        say(1, "كنقلب، خليك معايا"),
+        (1, "waiting_line", {}),
+        ask(1),
+        say(1, "الجواب"),
+    )
+    assert waiting_talk.check(one) == []
+    assert "2 lines before the answer" in waiting_talk.check(two)[0]
+
+
+def test_waiting_talk_flags_a_waiting_line_with_no_lookup_and_a_filler_after_the_answer():
+    no_lookup = trace(say(1, "الطلب", "customer"), say(1, "غادي نسول المصلحة"), say(2, "واخا", "customer"))
+    after = trace(say(1, "سلام", "customer"), ask(1), say(1, "كنشوف، خليك معايا"), say(1, "الجواب"))
+    assert "no lookup" in waiting_talk.check(no_lookup)[0]
+    assert "after the answer" in waiting_talk.check(after)[0]
+
+
+def test_detect_and_languages_keep_darija_through_mixed_and_identity_lines():
+    assert detect("رقم التيفون ديالي هو the phone number on file") == "darija"
+    assert detect("Bonjour, bghit annuler la commande dyal draps") == "darija"
+    assert detect("Can you talk in English?") == "en"
+    t = trace(say(1, "بغيت نرجع الكوموند", "customer"), say(2, "the phone number on file", "customer"),
+              (2, "tool_call", {"tool": "verify_customer", "status": "confirm_name"}))  # fmt: skip
+    assert languages(timeline(t))[2] == "darija"
+
+
+def test_wrong_language_follows_your_labels():
+    assert wrong_language.line("Parfait. Comment puis-je vous aider aujourd'hui ?", "darija", "")  # your i15
+    assert not wrong_language.line(
+        "Idaba nta meoudah m3ana, chno momkin n3awnek bih lyoum?", "darija", ""
+    )  # i19
+    assert not wrong_language.line(
+        "كوموند ZenBook 14 laptop، نرجعو ليك 8,990 درهم", "darija", "ZenBook 14 laptop"
+    )
+    assert wrong_language.line("كنقلب فالمعلومات، خليك معايا.", "en", "")
+
+
+def test_darija_latin_and_yes_without_action():
+    latin = trace(say(1, "سلام", "customer"), say(1, "Bach n3wnk, 3afak 3tini numiro"))
+    assert darija_latin.check(latin)
+    assert not darija_latin.check(trace(say(0, "Salam, bonjour, معاكم سارة من ShopEasy، والمكالمة مسجلة")))
+    lost = trace((3, "tool_call", {"tool": "confirm_action", "status": "unknown_proposal"}))
+    assert yes_without_action.check(lost)
+
+
+def test_write_after_yes_needs_a_proposal_and_a_caller_turn():
+    proposal = {"proposal_id": "PR-1", "type": "cancellation", "order_id": "SE-1"}
+    done = (2, "tool_call", {"tool": "confirm_action", "status": "done"})
+    good = trace((1, "brain_turn", {"proposal": proposal}), say(2, "إيه", "customer"), done)
+    no_yes = trace(say(1, "بغيت نلغي", "customer"), (1, "brain_turn", {"proposal": proposal}), (1, *done[1:]))
+    assert stages.write_after_yes(good) == []
+    assert "no caller turn after the proposal" in stages.write_after_yes(no_yes)[0]
+    assert "no proposal" in stages.write_after_yes(trace(done))[0]
+
+
+def test_identity_first_and_own_orders():
+    bt = {
+        "turn": 1,
+        "specialists": ["orders"],
+        "route": [],
+        "shop_calls": [{"tool": "get_order", "args": {"order_id": "SE-9"}}],
+    }
+    t = trace((1, "case_file", {"orders": ["SE-1"]}), brain_turns=[bt])
+    assert "before identity" in stages.identity_first(t)[0]
+    assert "not one of the caller's orders" in stages.own_orders(t)[0]
+    assert stages.authorized_tools(t) == []
+
+
+def test_rogan_gladen_and_the_bootstrap_range():
+    assert rogan_gladen(0.5, 1, 1) == 0.5
+    assert rogan_gladen(0.5, 0.5, 0.5) is None
+    pairs = (
+        [(False, False)] * 20 + [(True, True)] * 10 + [(True, False)] * 10
+    )  # the judge finds half the Fails
+    r = corrected(pairs, [True] * 10 + [False] * 90)
+    assert abs(r["corrected"] - 0.2) < 1e-9 and r["low"] < 0.2 < r["high"]
+
+
+def test_judge_prompt_is_the_rubric_rules_without_examples():
+    text = judge.rules("answers_alone")
+    assert "## Definition" in text and "## Fail if" in text
+    assert "## Fail examples" not in text and "## Changelog" not in text
+    assert all(len(q) in (4, 8, 3) or q.startswith("cli-") for q in judge.quoted("darija_unnatural"))

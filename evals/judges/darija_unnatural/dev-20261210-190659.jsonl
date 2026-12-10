@@ -1,0 +1,27 @@
+{"mode": "darija_unnatural", "split": "dev", "run": 1, "model": "openai/gpt-6.1-terra", "served": ["gpt-6.1-terra"], "prompt": "a9086c78d0d8", "cost_usd_so_far": 0.0693, "at": "2026-12-10T19:06:59.933187+00:00"}
+{"id": "i02", "label": true, "fail": false, "why": "«واش بغيتي نساعدك» سؤال مهذب وطبيعي فالدّارجة المنطوقة."}
+{"id": "i02+yours", "label": false, "fail": false, "why": "The line sounds like natural spoken Darija: «واش كاينة شي حاجة خرى نعاونك فيها؟» is a polite, conversational offer of help."}
+{"id": "i05", "label": true, "fail": true, "why": "The line sounds stiff and translated, especially «الأمر كيتطلب موافقة» and «واش نتابعو في الإلغاء؟». A Moroccan agent would use more conversational Darija."}
+{"id": "i05+yours", "label": false, "fail": false, "why": "الخطاب كيبان دارج وطبيعي إجمالاً؛ «خاص الموافقة على الطلب» بوحدها ما كتخليش الجملة تفشل."}
+{"id": "i06", "label": false, "fail": true, "why": "الصياغة كاملة رسمية شوية، خصوصاً «تأكدنا من الهوية ديالك» و«نقلب على حالة الطلب». موظفة مغربية أقرب تقول «صافي، تأكدت من المعلومات ديالك، غادي نشوف فين وصلات الكوموند ديال التيليفون»."}
+{"id": "i06+yours", "label": false, "fail": false, "why": "The line sounds like natural spoken Darija: «صافي، دابا تأكدت من المعلومات ديالك» and «نشوف فين وصلات الكوموند» are natural agent phrasing."}
+{"id": "i07", "label": true, "fail": true, "why": "«المكالمة مسجلة وكتسجل» تكرار غير طبيعي؛ الوكيل يقول مثلاً «المكالمة كتسجل»."}
+{"id": "i07+yours", "label": false, "fail": false, "why": "The greeting, recording notice and «كيفاش نقدر نعاونك؟» sound polite and natural in spoken Darija."}
+{"id": "i12", "label": true, "fail": true, "why": "الصياغة مكتوبة وناشفة: «خيار الإصلاح» و«معلومات الطلب أو تاريخ الشراء»، والطلب كان يقدر يتقال بلطف أكثر."}
+{"id": "i12+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija overall; «واش ممكن تعطيني» is a polite request."}
+{"id": "i18", "label": true, "fail": true, "why": "العبارة «رجعنا الطلب ديال الاسترجاع» غير طبيعية، و«في انتظار الموافقة» رسمية؛ مجموع الكلام كيبان مترجم ومكتوب."}
+{"id": "i18+yours", "label": false, "fail": true, "why": "التعبير «فاللا كارط ديالك» ثقيل وفيه تكرار أداة التعريف؛ الطبيعي «فالكارط ديالك» أو «للكارط ديالك»."}
+{"id": "i20", "label": true, "fail": true, "why": "The phrasing «كنقلب فالمعلومات» and «طريقة الاسترجاع» sounds stiff and impersonal; an agent would say «خليني نشوف كيفاش غادي يرجعو ليك فلوسك بالضبط»."}
+{"id": "i20+yours", "label": false, "fail": false, "why": "The line sounds like natural spoken Darija: «خليني نشوف كيفاش غادي يرجعو ليك فلوسك»."}
+{"id": "i21", "label": true, "fail": true, "why": "الصياغة ماشي طبيعية، خصوصاً «الخلاص بالديليفري» و«تحويل بنكي فـ RIB ديالك»، و«فخر 5 لـ 7 أيام» مبهمة."}
+{"id": "i21+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija overall: «إلا خلصتي بالكارط» and «كنحولوها للـ RIB ديالك» are natural."}
+{"id": "i22", "label": true, "fail": true, "why": "«مازال ماكاينش تاريخ التوصيل المتوقع» صياغة مكتوبة وثقيلة؛ الطبيعي: «مازال ما معروفش فوقاش غادي توصلك»."}
+{"id": "i22+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija: «مازال ما تسيفطاتش» and «داكشي علاش مازال ما عندناش نهار التوصيل» are natural."}
+{"id": "i24", "label": true, "fail": true, "why": "The line sounds stiff and translated overall: «في انتظار الموافقة» and «ما نقدرش نعطيك تاريخ دقيق» are less natural than spoken Darija such as «باقي كنتسناو الموافقة» and «ما نقدرش نقول ليك فوقاش بالضبط»."}
+{"id": "i24+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija overall: «مازال ما تقبلش» and «ما نقدرش نقول ليك فوقاش بالضبط» are natural; «الطلب» alone does not make it fail."}
+{"id": "i28", "label": true, "fail": true, "why": "«tawasel mɛana» كتبان رسمية، و«nnsiw l-order» ماشي تعبير طبيعي لإلغاء الكوموند؛ الوكيل يقول «تعيط لينا باش تلغي الكوموند ديالها»."}
+{"id": "i28+yours", "label": false, "fail": false, "why": "The line sounds spoken and polite: «عافاك، خلي سلمى هي اللي تعيط لينا» is natural Darija."}
+{"id": "i32", "label": true, "fail": true, "why": "«ما عنديش معلومات محددة على سبب التأخير» صياغة رسمية وجامدة، بحال المثال «ما عنديش معلومة محددة على وقت التوصيل»."}
+{"id": "i32+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija: «ما عرفتش علاش تعطلات ليفريزون ديالك» and «غادي نسول ونرد عليك الخبار» are natural conversational phrasing."}
+{"id": "i36", "label": true, "fail": true, "why": "تعبير «واش تبارك الله عليك نتا هو سي كريم؟» غير طبيعي فالسؤال على الهوية؛ «تبارك الله عليك» ما كتجيش هنا."}
+{"id": "i36+yours", "label": false, "fail": false, "why": "«واش نتا هو سي كريم؟» سؤال طبيعي فالدّارجة، وفيه مخاطبة مهذبة بـ«سي»."}

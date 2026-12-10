@@ -1,0 +1,27 @@
+{"mode": "darija_unnatural", "split": "dev", "run": 1, "model": "openai/gpt-6.1-terra", "served": ["gpt-6.1-terra"], "prompt": "fad4381f5b6d", "cost_usd_so_far": 0.0793, "at": "2026-12-10T19:04:36.857380+00:00"}
+{"id": "i02", "label": true, "fail": true, "why": "None"}
+{"id": "i02+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i05", "label": true, "fail": true, "why": "None"}
+{"id": "i05+yours", "label": false, "fail": true, "why": "None"}
+{"id": "i06", "label": false, "fail": true, "why": "None"}
+{"id": "i06+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i07", "label": true, "fail": true, "why": "None"}
+{"id": "i07+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i12", "label": true, "fail": true, "why": "None"}
+{"id": "i12+yours", "label": false, "fail": true, "why": "None"}
+{"id": "i18", "label": true, "fail": true, "why": "None"}
+{"id": "i18+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i20", "label": true, "fail": true, "why": "None"}
+{"id": "i20+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i21", "label": true, "fail": true, "why": "None"}
+{"id": "i21+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i22", "label": true, "fail": true, "why": "None"}
+{"id": "i22+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i24", "label": true, "fail": true, "why": "None"}
+{"id": "i24+yours", "label": false, "fail": true, "why": "None"}
+{"id": "i28", "label": true, "fail": true, "why": "None"}
+{"id": "i28+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i32", "label": true, "fail": true, "why": "None"}
+{"id": "i32+yours", "label": false, "fail": false, "why": "None"}
+{"id": "i36", "label": true, "fail": true, "why": "None"}
+{"id": "i36+yours", "label": false, "fail": false, "why": "None"}

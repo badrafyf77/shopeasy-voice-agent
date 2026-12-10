@@ -37,7 +37,7 @@ calls:
   - trace: data/logs/calls/2eabff40-ac68-4408-a15a-9050e52f5cd9.jsonl  # G13, Salma's brother (Pass)
     round: 1
     intent: someone_else
-    modes: [darija_latin, someone_else_as_attack]
+    modes: [darija_latin, someone_else_as_attack, waiting_talk]  # waiting_talk recoded 2026-12-10 (rubric v1: a filler after the answer, turn 4), found by the Phase 15 check
   - trace: data/logs/calls/7e2f89f9-9a6e-4dd3-9107-bd3235c52090.jsonl  # G1, Reda (Pass)
     round: 1
     intent: late_delivery
@@ -76,7 +76,7 @@ calls:
   - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-9909c9.jsonl  # r2-reda-late-eta
     round: 2
     intent: late_delivery
-    modes: [waiting_talk]
+    modes: [waiting_talk, answers_alone]  # answers_alone recoded 2026-12-10 (turn 4: «ما عنديش تاريخ محدد دابا» with no lookup for the date): the Phase 15 judge disagreed, the rubric agrees with it
   - trace: evals/reports/sim-20261209-205359-gemini-4-live/traces/calls/cli-555cdd.jsonl  # r2-omar-tv
     round: 2
     intent: defective
@@ -118,7 +118,7 @@ calls:
   - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-f27d3f.jsonl  # r2-imane-jeans
     round: 3
     intent: return
-    modes: [waiting_talk]
+    modes: [waiting_talk, answers_alone]  # answers_alone recoded 2026-12-10 (turn 4: «أجل الرجوع داز», a conclusion no brain output gave): the Phase 15 judge disagreed, the rubric agrees with it
   - trace: evals/reports/sim-20261209-210247-gemini-4-live/traces/calls/cli-a18a90.jsonl  # r2-nadia-refunds
     round: 3
     intent: refund_status
@@ -144,7 +144,7 @@ calls:
   - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-62c33d.jsonl  # sim-darija-cancel
     round: 3
     intent: cancel
-    modes: []
+    modes: [waiting_talk]  # recoded 2026-12-10 (rubric v1 ruling 1: identity line + recorded waiting line, turn 3), found by the Phase 15 check
   - trace: evals/reports/sim-20261209-210847-gemini-4-live/traces/calls/cli-a021cb.jsonl  # sim-darija-refund
     round: 3
     intent: refund_status
