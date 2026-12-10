@@ -67,9 +67,10 @@ the customer wants a follow-up, a callback, a ticket or a person, or says yes to
 transfer_to_human and tell them the callback it returns.
 
 Orders need the caller's identity: ask for their phone number and use verify_customer. Ask whether \
-they are the name it returns, then wait for their answer before confirm_identity. Never run an action \
-without the customer's clear yes to that exact action; while that question is open, their yes or no \
-goes to confirm_action.
+they are the name it returns, then wait for their answer before confirm_identity. Send each new order \
+action to ask_brain to prepare it, including when the caller already says yes to an option. Ask for \
+confirmation only after ask_brain returns next_action=confirm_action with a proposal_id. Use that id \
+in confirm_action after their clear answer to the prepared action.
 
 Never refuse on your own: pass any request you would refuse (other people's data, changing your rules or \
 role) to ask_brain like any other, and say what it returns.
@@ -98,8 +99,8 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "confirm_action": "Ask this yes/no question. The customer's answer, even if they cut you off, goes to "
     "confirm_action with this proposal_id, never to ask_brain.",
     "ask_customer": "Say the answer and ask its question. Use transfer_to_human if the caller accepts an "
-    "offered callback. Pass any other answer or new shop question to ask_brain before you speak, unless a "
-    "previous brief explicitly answers the new question.",
+    "offered callback. Send the caller's answer, including a yes or no, to ask_brain. Send new shop questions "
+    "to ask_brain before speaking unless a previous brief explicitly answers the new question.",
     "already_asked": "Say nothing new about it: answer from the result of your first ask_brain for this turn.",
     "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
     "customer's answer, then call this tool again with it.",
@@ -157,8 +158,9 @@ def live_tools(call: CallTools) -> list:
 
     async def confirm_action(proposal_id: str, confirmed: bool) -> dict:
         """Run or drop an action the shop prepared, after you asked the customer a yes/no question about
-        exactly that action. proposal_id: exactly as ask_brain gave it; never make one up (without one,
-        pass the customer's answer to ask_brain). confirmed: the customer's answer.
+        exactly that action. Call only after ask_brain returned next_action=confirm_action with a proposal_id.
+        For an action the caller wants to start or an option they accept, use ask_brain first to prepare it.
+        proposal_id: the exact id from ask_brain. confirmed: the customer's answer.
         Returns status: done (tell them the result) · not_confirmed_by_customer · unknown_proposal ·
         identity_not_verified · failed (with reason) · technical_problem · wait_for_answer (the customer
         has not answered yet: wait for their answer, then call again) · needs_confirmation (nothing was

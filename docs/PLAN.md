@@ -553,8 +553,13 @@ run before it failed other cases), so k=3 matters. Other modes: answers_alone 27
 [12–46%], waiting_talk 67% [46–83%], the rest 0. **Phase 18 starts with the merge contradiction and the 6 known
 cases.** Cost of the phase ≈ $0.25.
 
-**Exit:** the deploy gate passes on today's ShopEasy. **Not met:** the baseline fails on the brain contradiction above
-(the gate did its job); it passes once Phase 18 fixes it. **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
+**DeepSeek qualification (run `deploy-20261210-231726`, commit `746f7dd`): FAILED.**
+The delivery contradiction cleared (0/24 replays) and the Live follow-up passed 2/3. The golden set passed 34/37.
+The duplicate-refund request went straight to a policy-exception ticket in all three runs. Three replay calls
+sent a confirmation without a prepared action (12% [0–25%], max 0%). Reported cost was $0.198, excluding Modal compute.
+
+**Exit:** the deploy gate passes on today's ShopEasy. **Still open:** the refund routing and action-confirmation
+changes need a passing full DeepSeek gate. **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
 F17, F20, H9.
 
 ---
