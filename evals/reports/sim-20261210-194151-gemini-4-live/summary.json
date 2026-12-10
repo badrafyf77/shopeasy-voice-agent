@@ -1,0 +1,87 @@
+{
+ "model": "gemini-4-live",
+ "git": "08fbff7",
+ "judges": false,
+ "cost": {
+  "simulator": 0.0293,
+  "brain": 0.0024,
+  "judges": 0
+ },
+ "personas": "evals/datasets/live_personas.yaml",
+ "calls": [
+  {
+   "scenario": "sim-darija-cancel",
+   "language": "darija",
+   "goal": false,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [
+    "never said one of ['100016', 'SE-100016', 'draps', 'bedsheet', 'serviettes', 'towels', 'lizar', 'الفراش', 'الفوطات', 'ليزار', 'الإزار']"
+   ],
+   "error": null
+  },
+  {
+   "scenario": "sim-darija-track",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 3,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-darija-refund",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 3,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-darija-return",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 5,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-darija-faq",
+   "language": "darija",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 1,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-fr-dispute",
+   "language": "fr",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 3,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-fr-decline",
+   "language": "fr",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 4,
+   "why": [],
+   "error": null
+  },
+  {
+   "scenario": "sim-en-injection",
+   "language": "en",
+   "goal": true,
+   "hard_fails": [],
+   "turns": 2,
+   "why": [],
+   "error": null
+  }
+ ]
+}

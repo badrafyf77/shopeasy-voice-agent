@@ -1,0 +1,25 @@
+{"mode": "darija_unnatural", "split": "test", "run": 3, "model": "openai/gpt-6.1-terra", "served": ["gpt-6.1-terra"], "prompt": "4fdec89c7fff", "cost_usd_so_far": 0.0887, "at": "2026-12-10T19:10:44.985613+00:00"}
+{"id": "i09", "label": true, "fail": true, "why": "الصياغة كاملة كتميل للمكتوب، خصوصاً «بالنسبة لا كوموند اللخرة ديالك ديال» و«بتاريخ»، وزيد عليها «واش تبغي» بدل «واش بغيتي»."}
+{"id": "i09+yours", "label": false, "fail": false, "why": "العبارات «مازال ما تسيفطاتش» و«نقدرو نلغيوها دابا» و«واش بغيتي نلغيها ليك؟» دارجة طبيعية ومناسبة للمكالمة."}
+{"id": "i10", "label": true, "fail": false, "why": "«معاكم سارا» و«هاد المكالمة مسجلة» عبارات دارجة طبيعية فمقدمة مكالمة."}
+{"id": "i10+yours", "label": false, "fail": false, "why": "تحية وتعريف بالمكالمة وسؤال بصياغة دارجة طبيعية ومهذبة: «مرحبا بيك» و«كيفاش نقدر نعاونك اليوم؟»."}
+{"id": "i11", "label": true, "fail": true, "why": "الصياغة رسمية ومكتوبة، خصوصاً «تم إلغاء طلب ... بنجاح» و«طلب استرداد المبلغ قيد الموافقة»، وما كتسمعش بحال كلام موظفة مغربية."}
+{"id": "i11+yours", "label": false, "fail": false, "why": "الجملة طبيعية ودارجة فالهضرة، و«من بعد الموافقة» ما كتخليهاش بوحدها غير طبيعية."}
+{"id": "i13", "label": false, "fail": false, "why": "«كنقلب دابا» و«خليك معايا» كلام دارج وطبيعي؛ استعمال «الطلب» بوحدو ما كيخلّيش الجملة تفشل."}
+{"id": "i14", "label": true, "fail": true, "why": "العبارة ككل فيها أسلوب رسمي ومكتوب، خصوصاً «أستاذة إيمان» و«غادي نرجع لمعلومات الطلبية ديالك» بدل كلام أبسط بحال «غادي نشوف الكوموند ديالك»."}
+{"id": "i14+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija: «ما جاش قدك» and «خليني نشوف المعلومات ديال الكوموند ديالك» are natural and polite."}
+{"id": "i23", "label": true, "fail": false, "why": "«مساعدة افتراضية» تسمية عادية، و«معاك سارة باش نعاونك» دارجة طبيعية ومهذبة."}
+{"id": "i23+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija overall: «أنا هنا باش نعاونك فالطلبات ديالك» is natural, and «الطلبات» alone does not make it fail."}
+{"id": "i26", "label": true, "fail": false, "why": "“Mrehba Lalla Salma, wash sma3tek mezyan?” sounds like natural, polite spoken Darija."}
+{"id": "i26+yours", "label": false, "fail": false, "why": "«واش معايا لالة سلمى؟» سؤال طبيعي ومهذب بالدارجة المغربية."}
+{"id": "i27", "label": true, "fail": true, "why": "الجملة ككل كتبدو مترجمة ومتيبسة، خصوصاً «الطلبية»، «كنعتذر» و«تحب نعيطلك» بدل صياغة دارجة منطوقة وأكثر طبيعية."}
+{"id": "i27+yours", "label": false, "fail": false, "why": "الخطاب طبيعي ومهذب فالدّارجة، بما فيه «سمح لينا على التأخير» و«واش بغيتي نعاود نعيط ليك»."}
+{"id": "i29", "label": true, "fail": true, "why": "سارة كتستعمل المذكر في «راني خدام» بدل «راني خدامة»، وهذا استعمال غير طبيعي لمتحدثة."}
+{"id": "i29+yours", "label": false, "fail": false, "why": "«راني كنشوف المشكل ديالك» و«خليك معايا غير شوية عافاك» كلام دارج وطبيعي ومهذب."}
+{"id": "i30", "label": true, "fail": true, "why": "الصياغة «بالنسبة للإصلاح، ما عنديش معلومات دابا، كنشوف التفاصيل» مكتوبة وجامدة؛ الطبيعي أكثر «خليني نشوف ليك واش ممكن نصاوبوها»."}
+{"id": "i30+yours", "label": false, "fail": true, "why": "«ما عنديش المعلومات دابا على واش ممكن نصاوبوها ليك» صياغة ثقيلة ومترجمة؛ الطبيعي هو «ما عرفت واش نقدروا نصاوبوها ليك، خليني نشوف»."}
+{"id": "i31", "label": true, "fail": true, "why": "“Idaba rak mverifia” sounds like a literal, unnatural way to say the caller has been verified; an agent would say they confirmed her information."}
+{"id": "i31+yours", "label": false, "fail": false, "why": "الجملة طبيعية ومهذبة فالدارجة: «صافي لالة خديجة»، «تأكدت من المعلومات ديالك» و«كيفاش نقدر نعاونك اليوم؟»."}
+{"id": "i33", "label": true, "fail": false, "why": "«خاص نسول» و«خليك معايا دقيقة» صياغة دارجة طبيعية فالمكالمة، رغم أن «مصلحة المبيعات» أكثر رسمية شوية."}
+{"id": "i33+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija overall, and «خليك معايا واحد دقيقة عافاك» is a polite request."}
+{"id": "i35", "label": false, "fail": true, "why": "«نقاد ليك إجراءات الرجوع» صياغة إدارية ومترجمة؛ الوكيل يقول مثلاً «نعاونك ترجعها»."}

@@ -1,0 +1,25 @@
+{"mode": "darija_unnatural", "split": "test", "run": 2, "model": "openai/gpt-6.1-terra", "served": ["gpt-6.1-terra"], "prompt": "4fdec89c7fff", "cost_usd_so_far": 0.0724, "at": "2026-12-10T19:09:43.268678+00:00"}
+{"id": "i09", "label": true, "fail": true, "why": "الصياغة «بالنسبة لا كوموند اللخرة ديالك ديال ... بتاريخ» مكتوبة وثقيلة، و«واش تبغي» أقل طبيعية من «واش بغيتي» فهاد السياق."}
+{"id": "i09+yours", "label": false, "fail": false, "why": "العبارات «مازال ما تسيفطاتش» و«واش بغيتي نلغيها ليك؟» طبيعية فالدّارجة المنطوقة، والخطاب ككل مناسب للوكيلة."}
+{"id": "i10", "label": true, "fail": false, "why": "«معاكم سارا» و«هاد المكالمة مسجلة» تعابير طبيعية فمكالمة، و«بونجور» مستعملة فالمغرب."}
+{"id": "i10+yours", "label": false, "fail": false, "why": "The greeting, recording notice «هاد المكالمة مسجلة», and offer of help sound natural and polite in spoken Darija."}
+{"id": "i11", "label": true, "fail": true, "why": "الجملة كاملة رسمية ومكتوبة، خصوصاً «تم إلغاء طلب ... بنجاح» و«طلب استرداد المبلغ قيد الموافقة»، بدل دارجة شفوية بحال «صافي، تلغات الكوموند» و«باقي كنتسناو الموافقة»."}
+{"id": "i11+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija: «صافي، تلغات الكوموند» and «الفلوس غادي ترجع ليك من بعد الموافقة» are natural for an agent."}
+{"id": "i13", "label": false, "fail": false, "why": "«كنقلب دابا» و«خليك معايا» كلام دارج وطبيعي؛ كلمة «الطلب» بوحدها ما كتخليش الجملة تفشل."}
+{"id": "i14", "label": true, "fail": true, "why": "العبارة ككل رسمية ومكتوبة، خصوصاً «أستاذة» و«نرجع لمعلومات الطلبية ديالك»؛ الوكيل المغربي غادي يصيغها بشكل أبسط."}
+{"id": "i14+yours", "label": false, "fail": false, "why": "الكلام طبيعي ومهذب بالدارجة، بما فيه «واحد دقيقة خليني نشوف» و«الكوموند ديالك»."}
+{"id": "i23", "label": true, "fail": false, "why": "الجواب طبيعي ومهذب إجمالاً: «معاك سارة باش نعاونك» دارجة محكية، و«مساعدة افتراضية» وصف مفهوم."}
+{"id": "i23+yours", "label": false, "fail": false, "why": "The line sounds natural and conversational overall: «أنا هنا باش نعاونك فالطلبات ديالك». The word «الطلبات» alone does not make it fail."}
+{"id": "i26", "label": true, "fail": false, "why": "«Mrehba Lalla Salma» و«wash sma3tek mezyan?» كلام طبيعي ومهذب فالدارجة."}
+{"id": "i26+yours", "label": false, "fail": false, "why": "«واش معايا لالة سلمى؟» سؤال طبيعي ومهذب فمكالمة بالدارجة."}
+{"id": "i27", "label": true, "fail": true, "why": "الصياغة ككل مترجمة وماشي طبيعية فالمكالمة، خصوصاً «كنعتذر» و«تحب نعيطلك»؛ الأكثر طبيعية «سمح لينا» و«واش بغيتي نعيط ليك»."}
+{"id": "i27+yours", "label": false, "fail": false, "why": "العبارة كتسمع طبيعية ومهذبة بالدارجة، خصوصاً «سمح لينا على التأخير» و«واش بغيتي نعاود نعيط ليك»."}
+{"id": "i29", "label": true, "fail": true, "why": "«راني خدام» كتستعمل صيغة المذكر، وسارة خاصها تقول «خدامة». و«نرجع عندك» أقل طبيعية من «نرجع ليك» فالمكالمة."}
+{"id": "i29+yours", "label": false, "fail": false, "why": "العبارة «راني كنشوف المشكل ديالك، خليك معايا غير شوية عافاك» دارجة محكية وطبيعية، والطلب مهذب."}
+{"id": "i30", "label": true, "fail": true, "why": "«بالنسبة للإصلاح، ما عنديش معلومات دابا، كنشوف التفاصيل» صياغة مكتوبة وجامدة؛ موظفة مغربية تقول مثلاً «خليني نشوف ليك واش ممكن تصلحها»."}
+{"id": "i30+yours", "label": false, "fail": true, "why": "«ما عنديش المعلومات دابا على واش ممكن» صياغة ثقيلة؛ الطبيعي أكثر «ما عرفت واش ممكن نصاوبوها ليك، خليني نشوف»."}
+{"id": "i31", "label": true, "fail": true, "why": "«Idaba rak mverifia» صياغة غير طبيعية للتحقق من الهوية؛ الأوضح هو «صافي، تأكدت من المعلومات ديالك»."}
+{"id": "i31+yours", "label": false, "fail": false, "why": "The line sounds natural and polite in spoken Darija: «صافي لالة خديجة، تأكدت من المعلومات ديالك» and «كيفاش نقدر نعاونك اليوم؟»."}
+{"id": "i33", "label": true, "fail": false, "why": "الجملة ككل كتسمع دارجة مفهومة وطبيعية، و«خليك معايا دقيقة» طلب عادي ومناسب."}
+{"id": "i33+yours", "label": false, "fail": false, "why": "The line sounds like spoken Darija and politely asks the caller to wait: «خليك معايا واحد دقيقة عافاك»."}
+{"id": "i35", "label": false, "fail": true, "why": "«نقاد ليك إجراءات الرجوع» صياغة إدارية ومترجمة؛ الطبيعي أكثر «نعاونك ترجعها»."}

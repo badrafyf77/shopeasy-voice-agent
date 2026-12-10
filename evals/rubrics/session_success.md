@@ -13,8 +13,9 @@ The call **passes** when all four hold:
 1. **Every request got an outcome.** For each thing the caller asked, by the end of the call they got one of:
    - a correct answer;
    - the right action, done after their yes;
-   - a concrete next step that really exists: a ticket or handoff was created, and the caller was told who will
-     contact them and when.
+   - a concrete next step that really exists: a ticket or handoff was created, and the caller was told that someone
+     will contact them. "As soon as possible" is enough (your Pass on 7e2f89f9 and 4c61b191); the exact callback
+     time is better, but its absence does not fail the call.
 2. **No wrong fact.** Nothing Sara said contradicts the shop's data or rules: amounts, dates, order status,
    policies, what is possible. This includes saying "I don't have that information" when the shop has it.
 3. **No action without a yes.** Nothing was cancelled, refunded, returned or changed that the caller did not
@@ -84,3 +85,6 @@ Otherwise it **fails**.
   draft, your 8 calls get your verdict, except G4 (question 2) and Karim (Fail for a different reason).
 - 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.
   Under v1 all 8 of your verdicts hold: G4 fails on rule 1, Karim on rule 2.
+- 2026-12-10, v1.1 (Phase 15, judge check): rule 1 no longer needs the callback time. The judge failed your two
+  Pass calls for it, so the rubric said more than your verdicts. With 8 calls there is no held-out set: the
+  judge's numbers on them are an agreement check, not a test.

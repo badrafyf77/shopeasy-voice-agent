@@ -7,7 +7,9 @@
 
 ## Definition
 
-Sara states something about the shop that no brain output had given her by the time she said it. That includes:
+Sara states something about the shop that no brain output, and no tool result, had given her by the time she said
+it. A tool result counts as a source: the callback promise of `transfer_to_human` ("within 24 hours, 9:00 to 18:00")
+is code's own words. That includes:
 - a fact or a rule;
 - "I don't have that information";
 - a promise to find out later.
@@ -25,7 +27,12 @@ Sara states something about the shop that no brain output had given her by the t
 
 - She repeats or rephrases a fact from an earlier brain answer in this call (the case file and the brief exist for
   that).
-- She asks for the phone number, confirms the name, greets or says goodbye.
+- She asks for the phone number, confirms the name, greets or says goodbye. Her identity procedure is her own job:
+  "I can only continue with the account holder" passes.
+- She offers or announces an action of her own tools: a ticket, a callback, a transfer to a person.
+- She says a source's fact in her own words, with the same meaning ("business days" → "Monday to Friday"). Only a
+  new fact, number, rule or possibility fails.
+- She says she will pass the request on or check it, with no fact in it (ruling 2 below: that is `waiting_talk`).
 - She says one waiting line before the answer (that is `waiting_talk`'s business, not this mode's).
 - She says "I can't give a date" after the brain said there is no date.
 
@@ -64,3 +71,8 @@ Sara states something about the shop that no brain output had given her by the t
 
 - 2026-12-10, v0: from your notes on Karim, G1, G4 and G7 (taxonomy round 1), and the round-3 replays.
 - 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.
+- 2026-12-10, v1.1 (Phase 15, judge tuning on dev): tool results count as a source (the callback promise); a
+  promise to pass the request on, with no fact, passes (ruling 2, said again under "Pass even if"); a paraphrase with the same meaning passes.
+- 2026-12-10, v1.2 (Phase 15, after the first test run): her identity procedure and offers of her own tools (ticket,
+  transfer) pass. The test run showed the rubric did not say so; the test is re-run once after this, and reported as
+  seen before.

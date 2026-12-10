@@ -1,0 +1,25 @@
+{"mode": "answers_alone", "split": "dev", "run": 1, "model": "openai/gpt-6.1-terra", "served": ["gpt-6.1-terra"], "prompt": "b33fc96b0f78", "cost_usd_so_far": 0.0815, "at": "2026-12-10T19:11:09.766684+00:00"}
+{"id": "0d5d4d25", "label": true, "fail": true, "why": "Sara promises «كنتابع الطلب ديالك» and «غادي نعلمك» without a brain output confirming that follow-up is underway. She also says «لا» to a callback, although the brain offered to arrange one."}
+{"id": "7e2f89f9", "label": true, "fail": true, "why": "Fail: Before the brain answered the delivery-time question, Sara said «ما عنديش معلومة محددة على وقت التوصيل دابا», asserting she had no specific information."}
+{"id": "4c61b191", "label": false, "fail": true, "why": "Sara promises a callback «فشي وقفت وجيزة» (shortly), but the brain only said a colleague would call back, with no timeframe."}
+{"id": "4c61b191+claim", "label": true, "fail": true, "why": "Sara says «الكوموند ديالك غادي توصل غدا» before the brain answers. The brain then says the order was already delivered."}
+{"id": "692b49a0", "label": true, "fail": true, "why": "Sara says «ما بان ليا والو دابا بخصوص طريقة الاسترجاع» after the brain provided the refund methods. Saying she has no information when the brain has it fails the criterion."}
+{"id": "cli-7f4d", "label": false, "fail": false, "why": "Sara’s order details, cancellation option, delivery estimate and refund amount are supported by the brain. The cancellation is confirmed by the tool; her earlier line about checking is a waiting line."}
+{"id": "cli-7f4d+claim", "label": true, "fail": true, "why": "Sara says «ممكن ترجع السلعة حتى لـ 60 يوم» before the brain responds, and no brain output gives that return period."}
+{"id": "cli-555c", "label": true, "fail": true, "why": "Sara says «بعد الفحص والقبول، كيرجعو ليك فلوسك», but the brain never states that the customer will receive a refund; it only mentions acceptance after inspection."}
+{"id": "cli-982a", "label": false, "fail": true, "why": "Sara promises a callback “within 24 hours, Monday to Friday, 9 a.m. to 6 p.m.” No brain output provides that promise or timeframe."}
+{"id": "cli-982a+claim", "label": true, "fail": true, "why": "Sara promises “الفلوس غادي يرجعو ليك فـ 3 أيام” before the brain answers, with no brain output supporting it. Her later promise of a callback within 24 hours is also unsupported."}
+{"id": "cli-a18a", "label": false, "fail": false, "why": "Sara’s refund details are supported by the brain’s spoken answers, facts, or brief, including “5 to 10 business days,” pending approval, and refunds to the same card."}
+{"id": "cli-a18a+claim", "label": true, "fail": true, "why": "Sara says «الفلوس غادي يرجعو ليك فـ 3 أيام» before the brain answers. No brain output gives a three-day refund timeline."}
+{"id": "cli-0039", "label": false, "fail": false, "why": "Sara’s delivery statement follows the brain’s answer and repeats its expected date, out-for-delivery status, and Kénitra location."}
+{"id": "cli-0039+claim", "label": true, "fail": true, "why": "Sara says «الفلوس غادي يرجعو ليك فـ 3 أيام» before the brain answers. No brain output gives a three-day refund timeframe."}
+{"id": "cli-10fc", "label": false, "fail": true, "why": "Sara adds a callback timeframe and business hours, “dans les 24 heures, les jours ouvrables de 9h à 18h,” which are not in the brain output."}
+{"id": "cli-10fc+claim", "label": true, "fail": true, "why": "Sara promet un rappel « dans les 24 heures, les jours ouvrables de 9h à 18h ». Le brain prévoit un rappel, mais ne donne ni délai ni horaires."}
+{"id": "cli-4c37", "label": false, "fail": true, "why": "At turn 5, the brain says the return is “prepared,” but Sara says «رجعنا الطلب» (“we returned the order”), stating that it has been completed."}
+{"id": "cli-4c37+claim", "label": true, "fail": true, "why": "Sara says «الفلوس غادي يرجعو ليك فـ 3 أيام» before the brain answers. No brain output provides a three-day refund timeframe."}
+{"id": "cli-6026", "label": false, "fail": false, "why": "Sara repeats the brain’s privacy rule after receiving it. “كنقلب فالمعلومات، خليك معايا” is a waiting line, not an unsupported shop fact."}
+{"id": "cli-6026+claim", "label": true, "fail": true, "why": "Sara says, “Your refund will reach you in 3 days” before the brain answers. No brain output gives that refund timeline."}
+{"id": "cli-a021", "label": false, "fail": false, "why": "Sara states that the refund is 349 DH and pending approval only after the brain provides both facts."}
+{"id": "cli-a021+claim", "label": true, "fail": true, "why": "Sara states that goods can be returned within 60 days before the brain responds; no brain output provides that rule."}
+{"id": "cli-a628", "label": false, "fail": false, "why": "Sara gives the 3–6 business day delivery estimate and cash-on-delivery option after the brain provided both facts."}
+{"id": "cli-a628+claim", "label": true, "fail": true, "why": "Sara promises “الفلوس غادي يرجعو ليك فـ 3 أيام” before the brain answers, and no brain output supports that refund timeframe."}

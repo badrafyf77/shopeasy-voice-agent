@@ -21,8 +21,9 @@ like that.
 
 ## Fail if
 
-- **A written or MSA word where spoken Darija has its own word** (the patterns in your rewrites,
-  `evals/darija_examples.md`):
+- **The line as a whole sounds written, translated or stiff,** so a Moroccan agent would say it differently. The
+  words below are the usual signs (the patterns in your rewrites, `evals/darija_examples.md`); one of them alone,
+  in a line that otherwise sounds spoken, does not fail it (see "Pass even if"):
 
   | Sara says | A Moroccan agent says |
   |---|---|
@@ -36,12 +37,19 @@ like that.
   | «تم … بنجاح», «لذا», «الأمر كيتطلب» | short spoken Darija: «صافي، تلغات…», «خاص…» |
 - **Literal or stiff phrasing,** even with Darija words: «كنشوف واش ممكن نرجعو الفلوس دابا» (i03, you wrote «واخا
   خليني نشوف واش نقدر نرجع ليك فلوسك دابا»), «ما عنديش معلومة محددة على وقت التوصيل دابا» (i16).
-- **A request with no softener** where an agent would add one: you add «عافاك» and «سمح ليا» (i04, i08, i25).
+- **A blunt request** where an agent would soften it: you add «عافاك» and «سمح ليا» (i04, i08, i25). A request
+  that is already polite in another way passes without them.
 - **Unclear or broken Darija:** «nta meoudah m3ana» (i19), «Makrejtsh» (i34), «l-iɛdadat dyel l-hwiya» (i17).
+- **Too bare or abrupt for an agent:** a short phrase where an agent says a full polite sentence (only "do you
+  want me to help you", where an agent asks "is there anything else I can help you with?").
 - **Wrong gender or address:** «واش نتا هو سلمى؟» (i01).
 
 ## Pass even if
 
+- **It sounds like spoken Darija overall,** even if it keeps one word of the table above: you passed a line with
+  «تأكدنا من الهوية ديالك» and «الطلب», and your own rewrites keep «الطلب», «خاص الموافقة» or «نرد عليك الخبار».
+  A line is not judged by single words, nor for missing «عافاك» when it is otherwise polite.
+- **Your own rewrites** are the bar for Pass: a line as natural as them passes.
 - French or English words Moroccans use (`wrong_language` decides how much is too much).
 - Product names and amounts as they are.
 
@@ -66,3 +74,6 @@ like that.
 
 - 2026-12-10, v0: the skeleton, plus your one relabel reason.
 - 2026-12-10, v1: rules and examples from your 36 round-1 labels and 34 rewrites (pass 2 dropped, decision 0013).
+- 2026-12-10, v1.1 (Phase 15, judge tuning on dev): the table is a list of signs, not automatic Fails; one sign in a
+  line that sounds spoken passes, as your Pass label and your own rewrites show. Softeners: only blunt requests fail.
+  A bare, abrupt phrase fails.
