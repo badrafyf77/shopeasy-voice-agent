@@ -8,6 +8,7 @@ import wave
 import numpy as np
 from shopeasy.brain.brain import ShopBrain
 from shopeasy.brain.cli import open_call
+from shopeasy.brain.fake_lm import demo_respond, scripted_lm
 from shopeasy.config import load_settings
 from shopeasy.core.limits import Limits
 from shopeasy.evals.live_harness import run_live_scenario
@@ -23,9 +24,10 @@ def only_trace(log_dir):
 
 
 async def test_a_text_call_leaves_one_trace_with_every_part(shop_db, tmp_path):
-    settings = dataclasses.replace(load_settings(), db_path=shop_db)
+    settings = dataclasses.replace(load_settings(), db_path=shop_db, brain_model="openai/gpt-6.1-terra")
+    fake, _ = scripted_lm(demo_respond)
     async with open_call(settings, lambda _: None, customer="C003", real=False, log_dir=tmp_path,
-                         trace={"scenario": "demo"}) as tools:  # fmt: skip
+                         lm=fake, trace={"scenario": "demo"}) as tools:  # fmt: skip
         for words in ("where is my order", "is delivery free"):
             tools._emit("transcript", {"role": "customer", "text": words})
             tools.note_customer_turn()
@@ -33,7 +35,7 @@ async def test_a_text_call_leaves_one_trace_with_every_part(shop_db, tmp_path):
                 pass
     t = only_trace(tmp_path)
     assert (t["runner"], t["caller_type"], t["customer"]) == ("brain-text", "script", "C003")
-    assert len(t["versions"]["brain"]) == 12 and t["versions"]["brain_model"] == settings.brain_model
+    assert len(t["versions"]["brain"]) == 12 and t["versions"]["brain_model"] == fake.model
     assert t["ended"]["outcome"] == "resolved" and t["ended"]["customer_id"] == "C003"
     assert [x["turn"] for x in t["turns"]] == [1, 2]
     first, second = t["brain_turns"]
