@@ -58,5 +58,11 @@ perturbation brittleness) and the retrieval metrics (hit rate, MRR). Calls are s
 - **Your debug calls' caller lines are unreliable** (your note, 2026-12-10: "the phone number on file", ASR errors).
   The language check therefore trusts the brain's reading of the language over the caller's text, and ignores
   identity turns.
+- **`wrong_language` misses i26** (Latin-letter Darija to a caller writing Arabic letters, rubric ruling 2): the
+  line check cannot tell how the caller writes from one line; `darija_latin` catches it at call level.
+- **`darija_unnatural` is below the bar on test** (TPR 85%, TNR 64–73%; a stronger model did worse on dev). Its rate
+  is a lead, not a decision. More of your rewrites on the Pass side (D16) is the way to raise it.
+- **Debug calls.** 16 simulated calls on the current code, scored and read: `evals/judges/debug-20261210.md`. One
+  evaluator bug found there and fixed (a caller asking for English); the Sara and brain bugs found go to Phase 18.
 - **One model family for the brain judge.** The Gemini key is on the free tier (20 requests a day, used up on
   2026-12-10), so `contradicts_itself` is judged by another OpenAI model. Switch it to Gemini when the key is paid.

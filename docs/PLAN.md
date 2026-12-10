@@ -33,7 +33,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 12 ☑ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
 | 13 ☑ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
 | 14 ☑ | Rubrics + agreement | a rubric per mode, session success, Darija gold labels | none | ~2 h (one pass) |
-| 15 ☐ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
+| 15 ☑ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
 | 16 ☐ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
 | 17 ☐ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
 | 18 ☐ | Improve | spec, architecture and few-shot fixes, each one measured | ~$0.50–1 per change | ~1–2 h |
@@ -487,7 +487,7 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 
 ---
 
-## Phase 15 — Evaluators ☐
+## Phase 15 — Evaluators ☑
 **Step:** Measure: build one evaluator per failure.
 **Goal:** one evaluator per generalization failure mode, each validated, each written once and reused by CI, monitoring and guardrails (design §6). The checks for multi-turn, retrieval and the heatmap are built **only if the taxonomy has those modes**.
 **Branch:** `phase-15-evaluators`.
@@ -507,6 +507,12 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 | 15.11 | PR "Phase 15" | merged |
 
 PAID (ask, ~$2–5 in total, rough): judge iterations on dev, test runs and flip tests; batch pricing where possible.
+**Done (2026-12-10):** 6 code checks and 4 judges (`backend/shopeasy/evals/modes/`), 7 stage checks, corrected rates with
+ranges, heatmap: `evals/judges/report.md`, method and limits in `evals/evaluators.md`. Judges on test: contradicts_itself
+and session_success 100/100, answers_alone 67–100 / 92–100, darija_unnatural 85 / 64–73 (below the bar, a lead only).
+L1 attacks 19/19 blocked, 0/7 false positives. 15.7 and 15.8 not built: no multi-turn or retrieval mode in the taxonomy.
+Debug calls: `evals/judges/debug-20261210.md`; its Sara and brain bugs are Phase 18's input. Cost ≈ $2.
+
 **Exit:** every generalization mode has a validated evaluator. **Evals book:** A7, A8, A9, A11, D2, D3, D4, D5, D6, D7, D8, D10, D13, D14, D16, E3, E4, E5, E7, E8, E9, E10, E11, E12, E13, E15, E16, E17, E19, E20, E21, E22.
 
 ---

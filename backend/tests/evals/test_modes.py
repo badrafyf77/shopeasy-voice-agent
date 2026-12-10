@@ -107,3 +107,21 @@ def test_judge_prompt_is_the_rubric_rules_without_examples():
     assert "## Definition" in text and "## Fail if" in text
     assert "## Fail examples" not in text and "## Changelog" not in text
     assert all(len(q) in (4, 8, 3) or q.startswith("cli-") for q in judge.quoted("darija_unnatural"))
+
+
+def test_caller_asking_for_english_switches_the_language():
+    from shopeasy.evals.modes.common import languages
+
+    entries = [
+        {"who": "sara", "turn": 0, "text": "السلام، معاك سارة", "data": {}},
+        {
+            "who": "caller",
+            "turn": 1,
+            "text": "السلام، بغيت نعرف المنتجات اللي شريت. Can you speak English, please?",
+            "data": {},
+        },
+        {"who": "sara", "turn": 1, "text": "Sure, could you give me your phone number?", "data": {}},
+        {"who": "caller", "turn": 2, "text": "0724921529", "data": {}},
+        {"who": "tool", "turn": 2, "text": "", "data": {"tool": "verify_customer"}},
+    ]
+    assert languages(entries)[1] == "en" and languages(entries)[2] == "en"

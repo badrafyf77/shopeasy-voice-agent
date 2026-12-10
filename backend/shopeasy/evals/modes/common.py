@@ -74,9 +74,20 @@ def norm(language: str | None) -> str | None:
     return "en" if lang.startswith("en") else "fr" if lang.startswith("fr") else "darija" if lang else None
 
 
+ASKED = {  # the caller asks to switch: that language from this turn on (cli-3af8: "Can you speak English, please?")
+    "en": re.compile(
+        r"\b(speak|talk|in) english\b|بالنجليزية|بالانجليزية|بالإنجليزية|بالانجليزي|بالنجليزي", re.I
+    ),
+    "fr": re.compile(
+        r"\b(parle[rz]?|en) fran[cç]ais\b|\b(speak|in) french\b|بالفرنسية|بالفرنساوية|بالفرونسي", re.I
+    ),
+    "darija": re.compile(r"\b(speak|in) darija\b|\ben darija\b|بالدارجة|بالداريجة", re.I),
+}
+
+
 def languages(entries: list[dict]) -> dict[int, str]:
     """The caller's language per turn: the brain's reading of it where the turn has one (the caller's text can be
-    mis-transcribed), else the caller's line (unless it is an identity turn, or 6 words or fewer with under 2 French or English function words), else the turn before's. Turn 0 (the greeting) gets the first one."""
+    mis-transcribed), unless the caller asks for a language, else the caller's line (unless it is an identity turn, or 6 words or fewer with under 2 French or English function words), else the turn before's. Turn 0 (the greeting) gets the first one."""
     brain = {e["turn"]: norm(e["data"].get("language")) for e in entries if e["who"] == "brain"}
     said = {e["turn"]: detect(e["text"]) for e in entries if e["who"] == "caller"}
     ident = {
@@ -90,7 +101,8 @@ def languages(entries: list[dict]) -> dict[int, str]:
         identity = turn in ident  # numbers and names: the turns Live's ASR gets wrong most
         cues = sum(w.lower() in FRENCH | ENGLISH for w in LATIN_WORD.findall(line))
         short = (identity or len(line.split()) <= 6 and cues < 2) and last  # a name, a number, "yes"
-        last = brain.get(turn) or (None if short else said.get(turn)) or last
+        asked = next((lang for lang, rx in ASKED.items() if rx.search(line)), None)
+        last = asked or brain.get(turn) or (None if short else said.get(turn)) or last
         out[turn] = last
     first = next((v for v in out.values() if v), "darija")
     return {t: v or first for t, v in out.items()}
