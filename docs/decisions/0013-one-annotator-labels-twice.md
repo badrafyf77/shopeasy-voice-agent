@@ -13,10 +13,19 @@
   - in a different order;
   - with no LLM help (C6: an LLM shared by both passes would make them agree for the wrong reason).
 - Claude picks the items (borderline ones included), computes κ per criterion, writes the sheet of the items
-  whose label changed, and moderates. Claude never labels.
+  whose label changed, and moderates. Claude's own labels are drafts only (see the change below).
 - When a label changed, the **rubric** is what gets fixed. Past labels are not argued over.
 - Repeat with new items until **κ ≥ 0.6**, or **≥ 0.7** for labels that will train GEPA (Phase 19).
 - Tool: `uv run python -m shopeasy.evals.agreement` (`label`, `report`, `anchor`).
+
+## Changed 2026-12-10 (your call): pass 1 corrects Claude's draft
+- To save time, Claude labels round 1 first (`claude.jsonl`, `"status": "draft"`) and suggests better Darija for
+  each line. In pass 1 you correct the draft and the rewrite, in `/manager` → *Darija labels*.
+- **Pass 2 stays blind:** no draft, no pass 1, at least 7 days later.
+- **The cost:** the book warns that a pre-filled label anchors the labeler (ch4, C6). The report therefore also
+  shows the draft vs pass 1 and the draft vs pass 2. If pass 1 sides with Claude much more often than pass 2, the
+  draft anchored you: trust pass 2, and κ is low for that reason.
+- Your rewrites are the start of `evals/darija_examples.md` (14.3): **train-only**, never in a test split.
 
 ## What this cannot catch
 - **Your own taste.** Test-retest shows that you are consistent, not that other Moroccans would agree with you.

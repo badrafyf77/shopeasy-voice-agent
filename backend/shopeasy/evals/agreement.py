@@ -116,20 +116,51 @@ def _answer(ask: Callable[[str], str], prompt: str) -> bool | None | str:
     return {"y": True, "n": False, "-": None, "q": "q"}[a]
 
 
+def items_of(round_: int) -> list[dict]:
+    return yaml.safe_load((AGREEMENT / f"round-{round_}" / "items.yaml").read_text())["items"]
+
+
+def drafts(round_: int) -> dict[str, dict]:
+    """Claude's draft labels and rewrites, shown in pass 1 only, for you to correct (your call, 2026-12-10)."""
+    return {r["id"]: r for r in _rows(AGREEMENT / f"round-{round_}" / "claude.jsonl")}
+
+
+def labels_of(round_: int, pass_: int) -> dict[str, dict]:
+    """Your labels of one pass, the latest per item (the file is append-only: a correction is a new line)."""
+    return {r["id"]: r for r in _rows(AGREEMENT / f"round-{round_}" / f"pass-{pass_}.jsonl")}
+
+
+def check_open(round_: int, pass_: int, now: datetime) -> None:
+    """Pass 2 opens only when pass 1 is complete and a week has passed since its last label (decision 0013)."""
+    if pass_ == 1:
+        return
+    before, n = labels_of(round_, pass_ - 1), len(items_of(round_))
+    if len(before) < n:
+        raise ValueError(f"pass {pass_ - 1} is not finished ({len(before)}/{n})")
+    ready = max(datetime.fromisoformat(r["at"]) for r in before.values()) + WEEK
+    if now < ready:
+        raise ValueError(f"pass {pass_} opens on {ready:%Y-%m-%d %H:%M} UTC: a week after pass {pass_ - 1}")
+
+
+def save(round_: int, pass_: int, entry: dict, now: datetime) -> dict:
+    check_open(round_, pass_, now)
+    if entry["id"] not in {it["id"] for it in items_of(round_)}:
+        raise ValueError(f"no item {entry['id']} in round {round_}")
+    entry = {**entry, "at": now.isoformat()}
+    with open(AGREEMENT / f"round-{round_}" / f"pass-{pass_}.jsonl", "a") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return entry
+
+
 def label(round_: int, pass_: int, ask: Callable[[str], str] = input, say: Callable[[str], None] = print,
           now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> int:  # fmt: skip
-    folder = AGREEMENT / f"round-{round_}"
-    items = yaml.safe_load((folder / "items.yaml").read_text())["items"]
-    out = folder / f"pass-{pass_}.jsonl"
-    if pass_ > 1:
-        before = _rows(folder / f"pass-{pass_ - 1}.jsonl")
-        if len(before) < len(items):
-            raise SystemExit(f"pass {pass_ - 1} is not finished ({len(before)}/{len(items)})")
-        ready = max(datetime.fromisoformat(r["at"]) for r in before) + WEEK
-        if now() < ready:
-            raise SystemExit(
-                f"pass {pass_} opens on {ready:%Y-%m-%d %H:%M} UTC: a week after pass {pass_ - 1}"
-            )
+    """The terminal way to label (the /manager page is the other one). Shows no draft."""
+    items = items_of(round_)
+    out = AGREEMENT / f"round-{round_}" / f"pass-{pass_}.jsonl"
+    try:
+        check_open(round_, pass_, now())
+    except ValueError as e:
+        raise SystemExit(str(e)) from e
     done = {r["id"] for r in _rows(out)}
     todo = [it for it in items if it["id"] not in done]
     random.Random(pass_).shuffle(todo)
@@ -144,17 +175,19 @@ def label(round_: int, pass_: int, ask: Callable[[str], str] = input, say: Calla
                 break
         if "q" in answers.values():
             break
-        entry = {"id": it["id"], **answers, "reason": ask("why (one line, optional): ").strip(),
-                 "at": now().isoformat()}  # fmt: skip
-        with open(out, "a") as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        save(
+            round_,
+            pass_,
+            {"id": it["id"], **answers, "reason": ask("why (one line, optional): ").strip()},
+            now(),
+        )
     return len(_rows(out))
 
 
 def report(round_: int) -> str:
     folder = AGREEMENT / f"round-{round_}"
     items = {it["id"]: it for it in yaml.safe_load((folder / "items.yaml").read_text())["items"]}
-    p1, p2 = ({r["id"]: r for r in _rows(folder / f"pass-{n}.jsonl")} for n in (1, 2))
+    p1, p2 = labels_of(round_, 1), labels_of(round_, 2)
     lines = [f"# Agreement, round {round_}: you, pass 1 vs pass 2 (decision 0013)", "",
              f"{len(p1)} items in pass 1, {len(p2)} in pass 2. Target: κ ≥ 0.6, ≥ 0.7 before GEPA (ch4). "
              "κ is a ceiling for any judge of these criteria.", "",
@@ -168,6 +201,19 @@ def report(round_: int) -> str:
         k = kappa(a, b)
         lines.append(f"| {c} | {len(pairs)} | {sum(x == y for x, y in pairs) / len(pairs):.0%} | {k:.2f} | "
                      f"{band(k)} | {sum(a)} | {sum(b)} |")  # fmt: skip
+    draft = drafts(round_)
+    if draft:
+        lines += ["", "**Claude's draft vs you.** Pass 1 corrected the draft, pass 2 never saw it. If pass 1 agrees with "
+                  "the draft much more than pass 2 does, the draft anchored you, and pass 2 is the label to trust.", "",
+                  "| criterion | draft vs pass 1 | draft vs pass 2 |", "|---|---|---|"]  # fmt: skip
+        for c in CRITERIA:
+            cells = []
+            for mine in (p1, p2):
+                pairs = [(draft[i][c], mine[i][c]) for i in draft.keys() & mine.keys()
+                         if None not in (draft[i][c], mine[i][c])]  # fmt: skip
+                cells.append(f"{sum(x == y for x, y in pairs)}/{len(pairs)}, κ {kappa([x for x, _ in pairs], [y for _, y in pairs]):.2f}"
+                             if pairs else "–")  # fmt: skip
+            lines.append(f"| {c} | {cells[0]} | {cells[1]} |")
     changed = [i for i in sorted(p1.keys() & p2.keys()) if any(p1[i][c] != p2[i][c] for c in CRITERIA)]
     word = {True: "Fail", False: "Pass", None: "n/a"}
     lines += ["", f"## The sheet: {len(changed)} items whose label changed", "",

@@ -281,3 +281,46 @@ test("the manager reviews calls one at a time with Pass / Fail / Defer and hotke
   await page.keyboard.press("p");
   await expect(page.getByLabel("Label history").getByRole("listitem")).toHaveCount(2);
 });
+
+test("the manager corrects Claude's Darija draft in pass 1, and pass 2 stays closed for a week", async ({ page }) => {
+  const posted: object[] = [];
+  const items = [
+    { id: "i01", source: "cli-d4df#2", stratum: "other", caller: "أنا خوها", sara: "واش نتا هو سلمى؟" },
+    { id: "i02", source: "cc2fd7a0#10", stratum: "other", caller: "", sara: "واش بغيتي نساعدك" },
+  ];
+  const drafts = { i01: { id: "i01", wrong_language: false, darija_unnatural: true, reason: "masculine with a woman's name", rewrite: "واش معايا سلمى؟" } };
+  await page.route(`${API}/api/manager/**`, (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.headers()["authorization"] !== "Bearer s3cret") return route.fulfill({ status: 401, json: { detail: "admin token required" } });
+    if (path === "/api/manager/agreement/1/1") return route.fulfill({ json: { items, labels: {}, drafts, criteria: ["wrong_language", "darija_unnatural"] } });
+    if (path === "/api/manager/agreement/1/2") return route.fulfill({ status: 409, json: { detail: "pass 1 is not finished (1/2)" } });
+    if (path.startsWith("/api/manager/agreement/1/1/")) {
+      posted.push(req.postDataJSON());
+      return route.fulfill({ json: { label: { id: path.split("/").at(-1), ...req.postDataJSON() }, done: posted.length } });
+    }
+    const empty: Record<string, object> = {
+      "/api/manager/refunds": { refunds: [] }, "/api/manager/tickets": { tickets: [] }, "/api/manager/calls": { calls: [], left: 0, modes: [] },
+      "/api/manager/security-events": { events: [] }, "/api/manager/evals": { brain: [], live: [] },
+    }; // prettier-ignore
+    return route.fulfill({ json: empty[path] ?? {} });
+  });
+  await page.goto("/manager");
+  await page.getByLabel("Admin token").fill("s3cret");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("tab", { name: "Darija labels" }).click();
+
+  await expect(page.getByTestId("darija-left")).toHaveText("2 left");
+  await expect(page.getByLabel("Better Darija")).toHaveValue("واش معايا سلمى؟"); // the draft, ready to correct
+  await expect(page.getByText("Claude's note: masculine with a woman's name")).toBeVisible();
+  await page.screenshot({ path: "test-results/darija-panel.png", fullPage: true });
+  await page.getByLabel("Better Darija").fill("واش معايا سلمى عافاك؟");
+  await page.getByRole("group", { name: "wrong_language" }).getByRole("button", { name: "n/a" }).click();
+  await page.getByRole("button", { name: "Save and next" }).click();
+  await expect(page.getByTestId("darija-left")).toHaveText("1 left");
+  expect(posted).toEqual([{ wrong_language: null, darija_unnatural: true, reason: "", rewrite: "واش معايا سلمى عافاك؟" }]);
+  await expect(page.getByLabel("Better Darija")).toHaveValue(""); // i02 has no draft
+
+  await page.getByRole("button", { name: "Pass 2" }).click();
+  await expect(page.getByText("pass 1 is not finished (1/2)")).toBeVisible();
+});

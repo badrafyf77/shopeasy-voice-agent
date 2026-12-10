@@ -70,7 +70,10 @@ def test_pass_two_waits_a_week_and_the_report_lists_what_changed(round1):
                            now=lambda: t0 + timedelta(days=7)) == 4  # fmt: skip
     assert not any("pass 1" in s and "Fail" in s for s in shown)  # pass 1 is never shown
     first = next(json.loads(x) for x in (round1 / "pass-1.jsonl").read_text().splitlines())
+    draft = {"id": first["id"], "wrong_language": False, "darija_unnatural": True}
+    (round1 / "claude.jsonl").write_text(json.dumps(draft) + "\n")  # pass 1 was a correction of this draft
     text = agreement.report(1)
+    assert "| wrong_language | 1/1, κ 1.00 | 0/1, κ 0.00 |" in text  # the draft vs each pass
     assert "## The sheet: 1 items whose label changed" in text
     assert f"### {first['id']}" in text and "**wrong_language**: pass 1 Pass, pass 2 Fail" in text
     assert "| darija_unnatural | 3 | 100% | 1.00 |" in text  # the n/a pair is left out

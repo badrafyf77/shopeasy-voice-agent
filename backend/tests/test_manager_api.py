@@ -255,3 +255,32 @@ def test_the_caller_answers_was_it_solved_once(client, review, monkeypatch):
     from shopeasy.observability.trace import load_trace
 
     assert load_trace(review.log_dir / "calls" / f"{call_id}.jsonl")["verdict"] == {"solved": False}
+
+
+def test_darija_agreement_pass_one_shows_the_draft_and_pass_two_waits_a_week(client, monkeypatch, tmp_path):
+    from shopeasy.evals import agreement
+
+    monkeypatch.setattr(agreement, "AGREEMENT", tmp_path)
+    (tmp_path / "round-1").mkdir()
+    (tmp_path / "round-1" / "items.yaml").write_text(
+        "items:\n- {id: i01, source: c#1, stratum: other, caller: سلام, sara: واش نتا هو سلمى؟}\n"
+    )
+    draft = {"id": "i01", "wrong_language": False, "darija_unnatural": True, "rewrite": "واش معايا سلمى؟"}
+    (tmp_path / "round-1" / "claude.jsonl").write_text(json.dumps(draft, ensure_ascii=False) + "\n")
+    url = "/api/manager/agreement/1"
+    first = client.get(f"{url}/1", headers=ADMIN).json()
+    assert first["drafts"]["i01"]["rewrite"] == "واش معايا سلمى؟" and first["labels"] == {}
+    assert client.get(f"{url}/2", headers=ADMIN).status_code == 409  # pass 1 not finished
+    body = {
+        "wrong_language": False,
+        "darija_unnatural": True,
+        "reason": "",
+        "rewrite": "واش معايا سلمى عافاك؟",
+    }
+    assert client.post(f"{url}/1/i09", headers=ADMIN, json=body).status_code == 409  # no such item
+    assert client.post(f"{url}/1/i01", headers=ADMIN, json=body).json()["done"] == 1
+    assert client.get(f"{url}/1", headers=ADMIN).json()["labels"]["i01"]["rewrite"] == "واش معايا سلمى عافاك؟"
+    r = client.get(f"{url}/2", headers=ADMIN)
+    assert r.status_code == 409 and "a week after pass 1" in r.json()["detail"]
+    assert client.get("/api/manager/agreement/7/1", headers=ADMIN).status_code == 404
+    assert client.get(f"{url}/1").status_code == 401

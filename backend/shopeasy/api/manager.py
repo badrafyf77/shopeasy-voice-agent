@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import random
 import re
 from datetime import UTC, datetime
 from typing import Annotated, Literal
@@ -18,6 +19,7 @@ from shopeasy.config import settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.core.gateway import ShopToolError
 from shopeasy.core.refunds import RefundNotWaiting
+from shopeasy.evals import agreement
 from shopeasy.observability.trace import STATES, load_trace
 
 
@@ -179,3 +181,43 @@ async def label_call(call_id: CallId, label: Label) -> dict:
     with open(settings.reviews_path, "a") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return {"label": entry, "labels": _labels().get(call_id, [])}
+
+
+# --- Darija agreement (plan 14.4, decision 0013): pass 1 corrects Claude's draft, pass 2 is blind ----------------
+
+
+class DarijaLabel(BaseModel):
+    """Fail = true for each criterion (evals/rubrics/), null = does not apply; `rewrite` is your better Darija."""
+
+    wrong_language: bool | None
+    darija_unnatural: bool | None
+    reason: str = Field("", max_length=1000)
+    rewrite: str = Field("", max_length=2000)
+
+
+@router.get("/agreement/{round_}/{pass_}")
+async def agreement_pass(
+    round_: Annotated[int, Path(ge=1, le=99)], pass_: Annotated[int, Path(ge=1, le=2)]
+) -> dict:
+    try:
+        agreement.check_open(round_, pass_, datetime.now(UTC))
+        items = agreement.items_of(round_)
+    except FileNotFoundError as e:
+        raise HTTPException(404, f"no round {round_}") from e
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    random.Random(pass_).shuffle(items)  # the same order as the terminal tool, a different one per pass
+    return {"items": items, "labels": agreement.labels_of(round_, pass_), "criteria": list(agreement.CRITERIA),
+            "drafts": agreement.drafts(round_) if pass_ == 1 else {}}  # fmt: skip
+
+
+@router.post("/agreement/{round_}/{pass_}/{item_id}")
+async def agreement_label(round_: Annotated[int, Path(ge=1, le=99)], pass_: Annotated[int, Path(ge=1, le=2)],
+                          item_id: Annotated[str, Path(pattern=r"^i\d{2,3}$")], label: DarijaLabel) -> dict:  # fmt: skip
+    try:
+        entry = agreement.save(round_, pass_, {"id": item_id, **label.model_dump()}, datetime.now(UTC))
+    except FileNotFoundError as e:
+        raise HTTPException(404, f"no round {round_}") from e
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    return {"label": entry, "done": len(agreement.labels_of(round_, pass_))}

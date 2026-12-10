@@ -470,6 +470,9 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 - **14.3:** `evals/darija_examples.md`: empty agent table for you, plus your own caller lines.
 - **14.4:** `uv run python -m shopeasy.evals.agreement` (decision 0013). Round 1 = `evals/agreement/round-1/items.yaml`:
   36 Sara lines, over-sampling mixed script, waiting lines and v1 replies. Pass 2 opens 7 days after pass 1.
+- **14.4 changed (2026-12-10, your call):** Claude drafted round 1 (`claude.jsonl`: 1 `wrong_language`, 18
+  `darija_unnatural`, a better-Darija rewrite for each). You correct it in `/manager` → *Darija labels*, pass 1.
+  Pass 2 is blind, a week later. The report compares the draft with each pass, to show anchoring (decision 0013).
 - **14.5:** Claude's 80 v1 labels, and the 5 relabels Claude wrote, now carry `"status": "draft"`.
 - **14.6:** `evals/anchor_set.yaml`: your 8 reviewed calls (the book asks 10–15; Phase 17's calls complete it).
   First relabel on or after 2027-01-09; `agreement anchor` compares it with your first sitting.
