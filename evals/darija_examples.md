@@ -6,7 +6,7 @@ fixed i32 at your request, and listed the patterns it saw.
 **What it is for:**
 - **Now:** Pass and Fail examples for [`rubrics/darija_unnatural.md`](rubrics/darija_unnatural.md) and
   [`rubrics/wrong_language.md`](rubrics/wrong_language.md).
-- **Later:** **train-only** few-shot examples for Sara (Phase 18–19). Never put them in a test or golden split,
+- **Later:** **train-only** few-shot examples for Sara (Phase 18.4; Phase 19's optimization is left for later). Never put them in a test or golden split,
   or the scores would measure memory (evals book, rule 7: failures become examples, not prompt rules).
 
 **Format:** Arabic letters, the way Sara should write. French words stay as Moroccans say them. One line each,

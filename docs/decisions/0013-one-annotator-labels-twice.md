@@ -15,7 +15,7 @@
 - Claude picks the items (borderline ones included), computes κ per criterion, writes the sheet of the items
   whose label changed, and moderates. Claude's own labels are drafts only (see the change below).
 - When a label changed, the **rubric** is what gets fixed. Past labels are not argued over.
-- Repeat with new items until **κ ≥ 0.6**, or **≥ 0.7** for labels that will train GEPA (Phase 19).
+- Repeat with new items until **κ ≥ 0.6**, or **≥ 0.7** for labels that will train GEPA (Phase 19, left for later on 2026-12-10).
 - Tool: `uv run python -m shopeasy.evals.agreement` (`label`, `report`, `anchor`).
 
 ## Changed 2026-12-10 (your call): pass 1 corrects Claude's draft

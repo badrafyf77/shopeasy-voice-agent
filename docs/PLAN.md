@@ -31,16 +31,16 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 10 ☑ | v1 finish (`v1.0` tagged) | fallbacks, monitoring loop, docs, v1 tag | ~$1 final gate | ~15 min |
 | 11 ☑ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
 | 12 ☑ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
-| 13 ☐ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
+| 13 ☑ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
 | 14 ☑ | Rubrics + agreement | a rubric per mode, session success, Darija gold labels | none | ~2 h (one pass) |
 | 15 ☐ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
 | 16 ☐ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
 | 17 ☐ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
 | 18 ☐ | Improve | spec, architecture and few-shot fixes, each one measured | ~$0.50–1 per change | ~1–2 h |
-| 19 ☐ | Optimization | GEPA brain, `optimize_anything` for Sara, on the v2 metrics | ~$3–15 total, per run approval | ~1 h review |
+| 19 ⏸ | Optimization: **left for later** (your call, 2026-12-10) | GEPA brain, `optimize_anything` for Sara: not planned | — | — |
 | 20 ☐ | Cost | caching, smaller models, batch | ~$1 | review PR |
 
-Order after v1: **11 → 20, in number order**, following the evals book's three steps: **Analyze** (11–14) → **Measure** (15–17) → **Improve** (18–20); see "Evaluation system v2" below. The Q1–Q4 decisions are in `EVALS-DESIGN.md` §14; each is asked at the start of the phase that needs it. The time and cost figures are rough, and each paid run is re-estimated first (rule 4).
+Order after v1: **11 → 18, then 20**, in number order (Phase 19, optimization, is left for later: your call, 2026-12-10), following the evals book's three steps: **Analyze** (11–14) → **Measure** (15–17) → **Improve** (18–20); see "Evaluation system v2" below. The Q1–Q4 decisions are in `EVALS-DESIGN.md` §14; each is asked at the start of the phase that needs it. The time and cost figures are rough, and each paid run is re-estimated first (rule 4).
 
 \*Free only if your Gemini key is on the free tier. We check this together before the first Live run.
 
@@ -288,7 +288,7 @@ Not planned (design appendix A):
 |---|---|---|---|
 | **Analyze** | How does Sara fail? | **11** fix what is not a measurement problem first (§4 step 0) · **12** one trace per call, so calls can be read · **13** real calls, your notes, the failure list and how often each failure happens · **14** a written Pass/Fail rule for each failure | §3–§5 |
 | **Measure** | How often does it fail, as a number we can trust? | **15** one evaluator per failure, judges checked against your labels · **16** the same evaluators before every ship (the deploy gate) · **17** the same evaluators on every real call | §6–§10 |
-| **Improve** | Which change makes it fail less? | **18** cheap fixes, one at a time · **19** GEPA and `optimize_anything` · **20** cost, once quality meets the thresholds | §11 |
+| **Improve** | Which change makes it fail less? | **18** cheap fixes, one at a time · ~~19 GEPA and `optimize_anything`~~ (left for later) · **20** cost, once quality meets the thresholds | §11 |
 
 - **Phase 11 is the only fix that comes before analysis.** The book allows it: those notes are a missing instruction or a bug, so there is nothing to measure. Fix those first, then measure what is left (ch5).
 - **Two rules set the order.** No change before analysis: Phase 18 cannot start without Phase 13's failure list. No change without a before-and-after number: Phase 16.9 sets the baseline that every change in Phases 18–20 is compared with.
@@ -455,7 +455,7 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 | 14.1 | **Session-success rubric first:** did the call achieve the caller's goal? | rubric file |
 | 14.2 | **One rubric per failure mode** (`evals/rubrics/<mode>.md`): definition, Pass/Fail examples, decision rules, changelog. The failure tags appear in the review page | rubrics + tags |
 | 14.3 | **Your Darija examples (note #3):** how Moroccan customers and agents really talk. Used as rubric examples now, and later as train-only few-shot | examples file |
-| 14.4 | **Darija agreement (decision 0013):** (1) you label the same 20–50 items (borderline ones included) twice, ≥ 7 days apart, without seeing the first pass and without an LLM; (2) Claude computes κ per criterion, prepares the disagreement sheet and moderates; (3) you revise the rubric; (4) repeat until κ ≥ 0.6 (≥ 0.7 for labels that will feed GEPA). If it stays stuck, split the criterion | κ report |
+| 14.4 | **Darija agreement (decision 0013):** (1) you label the same 20–50 items (borderline ones included) twice, ≥ 7 days apart, without seeing the first pass and without an LLM; (2) Claude computes κ per criterion, prepares the disagreement sheet and moderates; (3) you revise the rubric; (4) repeat until κ ≥ 0.6. If it stays stuck, split the criterion | κ report |
 | 14.5 | **Ground truth = your labels.** Claude's 80 v1 labels are marked as drafts | labels marked |
 | 14.6 | **Anchor set:** 10–15 calls for a monthly relabel | anchor list |
 | 14.7 | PR "Phase 14" | merged |
@@ -489,7 +489,7 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 
 ## Phase 15 — Evaluators ☐
 **Step:** Measure: build one evaluator per failure.
-**Goal:** one evaluator per generalization failure mode, each validated, each written once and reused by CI, monitoring, guardrails and GEPA (design §6). The checks for multi-turn, retrieval and the heatmap are built **only if the taxonomy has those modes**.
+**Goal:** one evaluator per generalization failure mode, each validated, each written once and reused by CI, monitoring and guardrails (design §6). The checks for multi-turn, retrieval and the heatmap are built **only if the taxonomy has those modes**.
 **Branch:** `phase-15-evaluators`.
 
 | ID | Task | Done when |
@@ -570,11 +570,15 @@ PAID (ask, ~$2–5 in total, rough): judge iterations on dev, test runs and flip
 | 18.6 | PR "Phase 18" | merged |
 
 PAID (ask, ~$0.50–1 per measured change).
-**Exit:** the top modes are improved, or shown to need GEPA. **Evals book:** A12, H2, H3, H4, H5, H13, H15.
+**Exit:** the top modes are improved. A mode the cheap fixes cannot move is written down for the optimization phase, if it ever comes back. **Evals book:** A12, H2, H3, H4, H5, H13, H15.
 
 ---
 
-## Phase 19 — Optimization ☐
+## Phase 19 — Optimization ⏸ left for later
+**Left for later (your call, 2026-12-10): no GEPA or `optimize_anything` in this plan.** After Phase 18 the plan goes
+straight to Phase 20. The section below is kept as it was, in case optimization comes back; nothing in Phases 15–18
+or 20 depends on it. Few-shot examples (your Darija rewrites, train-only) are still used, by hand, in Phase 18.4.
+
 **Step:** Improve: automated optimization, last for quality.
 **Deferred from v1, where it was Phase 9 (your call, 2026-12-06); moved here after the new eval system (2026-12-07).** GEPA needs 50+ of your labels and validated evaluators to use as its metric (evals book Table 12-1). Before Phase 15 we have neither. The v1 open items are read again in Phase 13 like any other call: language drift on real voice, `identity_skipped`, barge-in on a yes/no question, implicit identity yes, the brain's 3–5 sequential calls, misheard order numbers. They become failure modes only if your notes find them.
 **Goal:** measurable gains on the measured failure modes without breaking the deploy gate.
