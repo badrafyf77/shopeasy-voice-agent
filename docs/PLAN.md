@@ -458,7 +458,7 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 | 14.4 | **Darija agreement (decision 0013):** (1) you label the same 20–50 items (borderline ones included) twice, ≥ 7 days apart, without seeing the first pass and without an LLM; (2) Claude computes κ per criterion, prepares the disagreement sheet and moderates; (3) you revise the rubric; (4) repeat until κ ≥ 0.6. If it stays stuck, split the criterion | κ report |
 | 14.5 | **Ground truth = your labels.** Claude's 80 v1 labels are marked as drafts | labels marked |
 | 14.6 | **Anchor set:** 10–15 calls for a monthly relabel | anchor list |
-| 14.7 | PR "Phase 14" | merged |
+| 14.7 | PR "Phase 14" | merged (PR #15, 2026-12-10) |
 
 **Done 2026-12-10.** Branch `phase-14-rubrics`:
 - **14.1:** `evals/rubrics/session_success.md` (v1). Four rules: every request got an outcome, no wrong fact,
