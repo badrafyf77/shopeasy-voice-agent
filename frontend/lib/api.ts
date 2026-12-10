@@ -45,7 +45,7 @@ export type EvalRun = { run: string; model: string; splits: string; git: string;
 // The call review page (plan 12.6): one trace per call (backend observability/trace.py) and your labels.
 export const STATES = ["Hear", "Delegate", "Route", "Select", "Args", "Exec", "Retrieve", "Answer", "Gate", "Relay", "Speak", "Act"] as const;
 export type Verdict = "pass" | "fail" | "defer";
-export type ReviewLabel = { call_id: string; verdict: Verdict; note: string; broke_turn: number | null; broke_state: string | null; at: string };
+export type ReviewLabel = { call_id: string; verdict: Verdict; note: string; broke_turn: number | null; broke_state: string | null; modes?: string[]; at: string };
 export type CallSummary = {
   call_id: string;
   started_at: string | null;

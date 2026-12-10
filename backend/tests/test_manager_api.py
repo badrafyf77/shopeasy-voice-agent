@@ -206,12 +206,17 @@ def test_the_review_queue_lists_calls_and_keeps_every_label_edit(client, review)
     url = "/api/manager/calls/c-1/label"
     assert client.post(url, headers=ADMIN, json={"verdict": "fail"}).status_code == 422  # Fail needs a note
     assert client.post(url, headers=ADMIN, json={"verdict": "pass", "broke_state": "Nope"}).status_code == 422
+    assert client.post(url, headers=ADMIN, json={"verdict": "pass", "modes": ["nope"]}).status_code == 422
     first = client.post(url, headers=ADMIN, json={"verdict": "fail", "note": "wrong ETA", "broke_turn": 1,
                                                   "broke_state": "Relay"})  # fmt: skip
     assert first.status_code == 200
-    again = client.post(url, headers=ADMIN, json={"verdict": "pass"}).json()  # changed your mind: an edit
+    again = client.post(
+        url, headers=ADMIN, json={"verdict": "pass", "modes": ["waiting_talk"]}
+    ).json()  # an edit
     assert [x["verdict"] for x in again["labels"]] == ["fail", "pass"]
+    assert again["labels"][-1]["modes"] == ["waiting_talk"]  # a style mode on a Pass (session_success rubric)
     listed = client.get("/api/manager/calls", headers=ADMIN).json()
+    assert {"session_success", "README"}.isdisjoint(listed["modes"]) and "answers_alone" in listed["modes"]
     assert listed["left"] == 0 and listed["calls"][0]["label"]["verdict"] == "pass"
     trace = client.get("/api/manager/calls/c-1", headers=ADMIN).json()
     assert trace["trace"]["versions"] == {"sara": "abc"} and len(trace["labels"]) == 2

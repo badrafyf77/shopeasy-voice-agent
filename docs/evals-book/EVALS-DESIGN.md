@@ -230,7 +230,8 @@ failures go on to §6. Don't freeze the taxonomy: it changes as you see more cal
 
   Write it before any turn-level rubric.
 - **Darija needs a second person.** Naturalness and language mirroring are subjective, so one annotator is not enough
-  (ch4).
+  (ch4). **Changed 2026-12-09 (decision 0013):** there is no second person, so "the friend" below is you, a week
+  later.
   1. A Moroccan friend and you label the same 20–50 items, including borderline ones. You work **separately, with no
      talking and no LLM help**, because two people using the same LLM agree for the wrong reason (ch4,
      "synthetic-annotator collusion").
@@ -498,7 +499,8 @@ Paid runs (brain calls on synthetic traces, judge runs) each get a cost estimate
 - **Q1.** Can we record the audio of friends' calls? It would use fake customers and stay in `data/`, which git ignores.
   Without audio we cannot tell an ASR error (`Hear`) or a missing transcript (`Speak`, demo note #4) from an agent
   error (ch8). **Answered 2026-12-08: yes** (decision 0009).
-- **Q2.** Which friend is the second Darija annotator?
+- **Q2.** Which friend is the second Darija annotator? **Answered 2026-12-09: none.** You label the same items twice,
+  at least a week apart (decision 0013).
 - **Q3.** How is the caller's "was it solved?" asked: does Sara ask at the end, or is there a thumbs button on the call
   page? **Answered 2026-12-08: a Yes / No button on the call page after hanging up** (decision 0009).
 - **Q4.** What threshold does each failure mode get? Decide this after the first prevalence table, not before.

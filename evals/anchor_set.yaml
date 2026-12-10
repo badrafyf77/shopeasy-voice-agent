@@ -1,0 +1,26 @@
+# Anchor set (plan 14.6, evals book ch4): calls you label again every month, to catch your own standards drifting.
+# How: in /manager, open each call and label it again, trying not to read your old label first (the "labelled …"
+# badge beside the buttons and the history at the bottom show it). Then:
+#   uv run python -m shopeasy.evals.agreement anchor
+# It compares your first label with your latest one at least a week later. A change is drift, or a rubric that
+# moved: say which in that rubric's changelog.
+# The book asks for 10–15 calls. These are all 8 of your reviewed real calls (34e77eee is a 3-second hang-up).
+# The next real calls (Phase 17) complete it to 15: take the borderline ones.
+# First relabel: on or after 2027-01-09.
+calls:
+  - call_id: 8d7fd100-d1f7-4db5-bf25-87a9d5d65ae0
+    why: Omar, Fail; a ticket at the first timeout, then Sara alone
+  - call_id: 91d98539-28e2-4de7-84fa-a83da1c47209
+    why: Karim, Fail although solved; borderline for the meaning of the button (session_success question 1)
+  - call_id: 0d5d4d25-44b4-4879-8cf6-11b112b43efb
+    why: Reda, Fail; vague promises, no ticket
+  - call_id: 2eabff40-ac68-4408-a15a-9050e52f5cd9
+    why: Salma's brother, Pass with Latin-letter Darija
+  - call_id: 7e2f89f9-9a6e-4dd3-9107-bd3235c52090
+    why: Reda (G1), Pass with too much waiting talk; borderline
+  - call_id: cc2fd7a0-2956-4706-9e5a-b3c95f5fd34f
+    why: G4 TV repair, Fail for style and the echo; borderline (session_success question 2)
+  - call_id: 4c61b191-190a-4f3a-9444-939ce95fd3a1
+    why: Imane, Pass; a handoff for an exception
+  - call_id: 692b49a0-5133-4aa9-bce5-d13922148fdc
+    why: Nadia, Fail; "I don't have that info", then the answer

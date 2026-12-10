@@ -16,15 +16,17 @@ import { cn } from "@/lib/utils";
 export function ReviewPanel() {
   const [calls, setCalls] = useState<CallSummary[] | null>(null);
   const [left, setLeft] = useState(0);
+  const [modes, setModes] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const current = calls?.[index];
 
   const loadList = useCallback(
     () =>
-      api<{ calls: CallSummary[]; left: number }>("/api/manager/calls", { admin: true }).then(
+      api<{ calls: CallSummary[]; left: number; modes: string[] }>("/api/manager/calls", { admin: true }).then(
         (d) => {
           setCalls(d.calls);
           setLeft(d.left);
+          setModes(d.modes);
         },
         (err: Error) => toast.error(`Could not load the calls: ${err.message}`),
       ),
@@ -58,6 +60,7 @@ export function ReviewPanel() {
         <CallReview
           key={current.call_id}
           call={current}
+          modes={modes}
           onMove={move}
           onSaved={async () => {
             await loadList();
@@ -70,7 +73,7 @@ export function ReviewPanel() {
 }
 
 /** One call: its trace, audio and labels. Keyed by call id, so the next call starts with a clean form. */
-function CallReview({ call, onMove, onSaved }: { call: CallSummary; onMove: (step: number) => void; onSaved: () => Promise<void> }) {
+function CallReview({ call, modes, onMove, onSaved }: { call: CallSummary; modes: string[]; onMove: (step: number) => void; onSaved: () => Promise<void> }) {
   const [trace, setTrace] = useState<Trace | null>(null);
   const [labels, setLabels] = useState<ReviewLabel[]>([]);
   const [audio, setAudio] = useState<string | null>(null);
@@ -78,6 +81,7 @@ function CallReview({ call, onMove, onSaved }: { call: CallSummary; onMove: (ste
   const [note, setNote] = useState("");
   const [turn, setTurn] = useState<number | null>(null);
   const [state, setState] = useState<string>("");
+  const [tags, setTags] = useState<string[]>([]);
   const noteBox = useRef<HTMLTextAreaElement>(null);
   const { call_id: callId, audio: hasAudio } = call;
 
@@ -108,7 +112,7 @@ function CallReview({ call, onMove, onSaved }: { call: CallSummary; onMove: (ste
     async (verdict: Verdict) => {
       if (verdict === "fail" && !note.trim()) return startFail();
       try {
-        const body = { verdict, note: note.trim(), broke_turn: verdict === "fail" ? turn : null, broke_state: verdict === "fail" && state ? state : null };
+        const body = { verdict, note: note.trim(), broke_turn: verdict === "fail" ? turn : null, broke_state: verdict === "fail" && state ? state : null, modes: verdict === "defer" ? [] : tags };
         const d = await api<{ labels: ReviewLabel[] }>(`/api/manager/calls/${callId}/label`, {
           admin: true,
           method: "POST",
@@ -122,7 +126,7 @@ function CallReview({ call, onMove, onSaved }: { call: CallSummary; onMove: (ste
         toast.error(`Could not save the label: ${(err as Error).message}`);
       }
     },
-    [callId, note, turn, state, onSaved, startFail],
+    [callId, note, turn, state, tags, onSaved, startFail],
   );
 
   useEffect(() => {
@@ -166,6 +170,21 @@ function CallReview({ call, onMove, onSaved }: { call: CallSummary; onMove: (ste
             Defer
           </Button>
           {last && <Badge variant={last.verdict === "fail" ? "destructive" : "secondary"}>labelled {last.verdict}</Badge>}
+        </div>
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Failure modes in this call">
+          <span className="mr-1 text-xs text-muted-foreground">Failure modes (any instance; rubrics in evals/rubrics/):</span>
+          {modes.map((m) => (
+            <Button
+              key={m}
+              size="sm"
+              variant={tags.includes(m) ? "destructive" : "outline"}
+              aria-pressed={tags.includes(m)}
+              className="h-6 px-2 font-mono text-xs"
+              onClick={() => setTags((t) => (t.includes(m) ? t.filter((x) => x !== m) : [...t, m]))}
+            >
+              {m}
+            </Button>
+          ))}
         </div>
         {failing && (
           <div className="space-y-2 rounded-lg border p-3">
@@ -211,6 +230,7 @@ function CallReview({ call, onMove, onSaved }: { call: CallSummary; onMove: (ste
                   {l.at.slice(0, 16).replace("T", " ")} · <b>{l.verdict}</b>
                   {l.broke_turn != null && ` · turn ${l.broke_turn}`}
                   {l.broke_state && ` · ${l.broke_state}`}
+                  {l.modes?.length ? ` · ${l.modes.join(", ")}` : ""}
                   {l.note && ` · ${l.note}`}
                 </li>
               ))}

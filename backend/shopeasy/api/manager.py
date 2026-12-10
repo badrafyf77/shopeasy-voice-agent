@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
 from shopeasy.config import settings
+from shopeasy.config.settings import REPO_ROOT
 from shopeasy.core.gateway import ShopToolError
 from shopeasy.core.refunds import RefundNotWaiting
 from shopeasy.observability.trace import STATES, load_trace
@@ -90,20 +91,31 @@ async def eval_scores(limit: Annotated[int, Query(ge=1, le=50)] = 10) -> dict:
 # --- call review (plan 12.6, EVALS-DESIGN §9) ------------------------------------------------------------
 
 CallId = Annotated[str, Path(pattern=r"^[0-9A-Za-z_-]{1,64}$")]
+RUBRICS = REPO_ROOT / "evals" / "rubrics"
+
+
+def failure_modes() -> list[str]:
+    """The failure tags: one per rubric file (plan 14.2). Session success is the verdict itself, not a tag."""
+    return sorted(p.stem for p in RUBRICS.glob("*.md") if p.stem not in ("README", "session_success"))
 
 
 class Label(BaseModel):
-    """One review of a call. Fail needs a note; the turn and the state where it broke are optional."""
+    """One review of a call. Fail needs a note; the turn and the state where it broke are optional. `modes` are
+    the failure tags (a mode with at least one instance in the call), on a Pass too: style modes do not fail the
+    session (evals/rubrics/session_success.md)."""
 
     verdict: Literal["pass", "fail", "defer"]
     note: str = Field("", max_length=2000)
     broke_turn: int | None = Field(None, ge=0)
     broke_state: Literal[STATES] | None = None  # type: ignore[valid-type]
+    modes: list[str] = Field(default_factory=list, max_length=32)
 
     @model_validator(mode="after")
     def _fail_has_note(self) -> Label:
         if self.verdict == "fail" and not self.note.strip():
             raise ValueError("a Fail needs a note")
+        if unknown := set(self.modes) - set(failure_modes()):
+            raise ValueError(f"unknown failure modes: {sorted(unknown)}")
         return self
 
 
@@ -143,7 +155,7 @@ async def calls(limit: Annotated[int, Query(ge=1, le=500)] = 200) -> dict:
             "verdict": t["verdict"], "audio": bool(t["audio"]), "cost_usd": t["totals"]["cost_usd"],
             "label": (labels.get(t["call_id"]) or [None])[-1],
         })  # fmt: skip
-    return {"calls": out, "left": sum(1 for c in out if c["label"] is None)}
+    return {"calls": out, "left": sum(1 for c in out if c["label"] is None), "modes": failure_modes()}
 
 
 @router.get("/calls/{call_id}")

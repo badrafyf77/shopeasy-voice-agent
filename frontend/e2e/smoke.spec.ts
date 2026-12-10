@@ -239,7 +239,7 @@ test("the manager reviews calls one at a time with Pass / Fail / Defer and hotke
     }
     if (path === "/api/manager/calls") {
       const calls = ["call-a", "call-b"].map((c) => summary(c, labels[c].at(-1) ?? null));
-      return route.fulfill({ json: { calls, left: calls.filter((c) => !c.label).length } });
+      return route.fulfill({ json: { calls, left: calls.filter((c) => !c.label).length, modes: ["answers_alone", "waiting_talk"] } });
     }
     if (id) return route.fulfill({ json: { trace: trace(id), labels: labels[id] } });
     const empty: Record<string, object> = {
@@ -266,10 +266,11 @@ test("the manager reviews calls one at a time with Pass / Fail / Defer and hotke
   await page.getByLabel("Transcript").getByText("Ghadi twsel 3 décembre.").click();
   await page.getByLabel("State that broke").selectOption("Relay");
   await page.getByLabel("Review note").fill("said the passed ETA");
+  await page.getByLabel("Failure modes in this call").getByRole("button", { name: "answers_alone" }).click();
   await page.getByRole("button", { name: "Save fail" }).click();
   await expect(page.getByText("call-b", { exact: true })).toBeVisible(); // saving moves to the next call
   await expect(page.getByTestId("left")).toHaveText("1 left");
-  expect(labels["call-a"]).toMatchObject([{ verdict: "fail", note: "said the passed ETA", broke_turn: 1, broke_state: "Relay" }]);
+  expect(labels["call-a"]).toMatchObject([{ verdict: "fail", note: "said the passed ETA", broke_turn: 1, broke_state: "Relay", modes: ["answers_alone"] }]);
 
   await page.keyboard.press("d");
   await expect(page.getByTestId("left")).toHaveText("0 left");

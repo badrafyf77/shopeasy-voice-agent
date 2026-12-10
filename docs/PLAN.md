@@ -32,7 +32,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 11 ☑ | Demo-note fixes | notes 1, 2, 4, 5, 6; `ask_brain` | ~$0.10 (one v1 gate run) | ~30 min |
 | 12 ☑ | One trace per call | joined trace, versions, audio, minimal review page | none | ~30 min + Q1, Q3 |
 | 13 ☐ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
-| 14 ☐ | Rubrics + agreement | a rubric per mode, session success, Darija κ | none | ~4–6 h + one friend |
+| 14 ◐ | Rubrics + agreement | a rubric per mode, session success, Darija κ | none | ~4–6 h, two passes a week apart |
 | 15 ☐ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
 | 16 ☐ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
 | 17 ☐ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
@@ -443,22 +443,36 @@ sure of a case, debug it yourself". So: no sittings 2–3, and no synthetic tupl
 
 ---
 
-## Phase 14 — What "good" means: rubrics and agreement ☐
+## Phase 14 — What "good" means: rubrics and agreement ◐
 **Step:** Analyze: turn each failure into a Pass/Fail rule, ready to be measured.
 **Goal:** a written Pass/Fail definition for every failure mode and for the whole call, and labels you can trust (design §5).
 **Branch:** `phase-14-rubrics`. Code: the κ script and the disagreement sheet.
-**Your answer before it starts:** Q2, who is the second Darija annotator.
+**Q2 answered (2026-12-09):** no second annotator. You label the same items twice, at least a week apart
+(decision 0013).
 
 | ID | Task | Done when |
 |---|---|---|
 | 14.1 | **Session-success rubric first:** did the call achieve the caller's goal? | rubric file |
 | 14.2 | **One rubric per failure mode** (`evals/rubrics/<mode>.md`): definition, Pass/Fail examples, decision rules, changelog. The failure tags appear in the review page | rubrics + tags |
 | 14.3 | **Your Darija examples (note #3):** how Moroccan customers and agents really talk. Used as rubric examples now, and later as train-only few-shot | examples file |
-| 14.4 | **Darija agreement:** (1) you and the friend label the same 20–50 items (borderline ones included) separately, without an LLM; (2) Claude computes κ per criterion, prepares the disagreement sheet and moderates; (3) you revise the rubric; (4) repeat until κ ≥ 0.6 (≥ 0.7 for labels that will feed GEPA). If it stays stuck, split the criterion | κ report |
+| 14.4 | **Darija agreement (decision 0013):** (1) you label the same 20–50 items (borderline ones included) twice, ≥ 7 days apart, without seeing the first pass and without an LLM; (2) Claude computes κ per criterion, prepares the disagreement sheet and moderates; (3) you revise the rubric; (4) repeat until κ ≥ 0.6 (≥ 0.7 for labels that will feed GEPA). If it stays stuck, split the criterion | κ report |
 | 14.5 | **Ground truth = your labels.** Claude's 80 v1 labels are marked as drafts | labels marked |
 | 14.6 | **Anchor set:** 10–15 calls for a monthly relabel | anchor list |
 | 14.7 | PR "Phase 14" | merged |
 
+**Started 2026-12-10 (your go).** Branch `phase-14-rubrics`. Claude's part is done; the rest is yours:
+- **14.1:** `evals/rubrics/session_success.md` (draft v0). Four rules: every request got an outcome, no wrong fact,
+  no action without a yes, the caller did not give up. Under it your 8 calls keep your verdicts, except G4 and
+  Karim (questions 1–2 in the file: does your Pass/Fail button mean "goal reached"?).
+- **14.2:** one rubric per mode in `evals/rubrics/` (draft v0, real quotes as examples, a "decide these" list each),
+  plus `wrong_language` and `darija_unnatural`, added to the taxonomy from note #3 and your relabel reasons
+  (not counted yet). In `/manager` the failure modes are tags, on Pass too (style modes do not fail the session).
+- **14.3:** `evals/darija_examples.md`: empty agent table for you, plus your own caller lines.
+- **14.4:** `uv run python -m shopeasy.evals.agreement` (decision 0013). Round 1 = `evals/agreement/round-1/items.yaml`:
+  36 Sara lines, over-sampling mixed script, waiting lines and v1 replies. Pass 2 opens 7 days after pass 1.
+- **14.5:** Claude's 80 v1 labels, and the 5 relabels Claude wrote, now carry `"status": "draft"`.
+- **14.6:** `evals/anchor_set.yaml`: your 8 reviewed calls (the book asks 10–15; Phase 17's calls complete it).
+  First relabel on or after 2027-01-09; `agreement anchor` compares it with your first sitting.
 **Exit:** rubrics, κ ≥ 0.6 on the Darija criteria, and gold labels. **Evals book:** P1, C1, C2, C3, C4, C5, C6, C8, C9, C10, C11, D17, E1, E2.
 
 ---
