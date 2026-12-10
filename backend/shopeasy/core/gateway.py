@@ -101,9 +101,8 @@ class ShopGateway:
                     policy = await self._on(client, "get_return_policy", {"order_id": order["order_id"]})
                     order["return_options"] = policy["items"]
                 if order["status"] in ("shipped", "out_for_delivery"):
-                    events = (await self._on(client, "track_delivery", {"order_id": order["order_id"]}))[
-                        "events"
-                    ]
+                    tracking = await self._on(client, "track_delivery", {"order_id": order["order_id"]})
+                    events = tracking.get("events", [])
                     order["last_scan"] = events[-1] if events else None
                 orders.append(order)
         return {"orders": orders}

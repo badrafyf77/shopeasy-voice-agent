@@ -4,11 +4,13 @@ A golden case's caller lines must not appear in Sara's instruction and tool desc
 instructions and demos, or a judge's rubric rules and few-shot examples. Free, no model calls: runs in GitHub
 CI on every commit.
 
-    uv run python -m shopeasy.evals.leakage        # exit 1 and the leaks when a golden line is found
+    uv run python -m shopeasy.evals.leakage        # check the checkout and private few-shot examples
+    uv run python -m shopeasy.evals.leakage --ci   # check prompts available in a clean checkout
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 
@@ -38,26 +40,33 @@ def golden_lines() -> dict[str, list[str]]:
     return out
 
 
-def prompts() -> dict[str, str]:
-    """Every prompt text that answers a call or judges one."""
+def prompts(*, include_private_examples: bool) -> dict[str, str]:
+    """Prompt sources in the checkout and, locally, the actual few-shot examples."""
     from shopeasy.evals import measure
     from shopeasy.evals.modes import judge as J
 
     out = {
         "Sara (instruction and tools)": (REPO_ROOT / "backend/shopeasy/live/agent.py").read_text(),
         "brain (instructions)": (REPO_ROOT / "backend/shopeasy/brain/signatures.py").read_text(),
+        "brain (supervisor tools)": (REPO_ROOT / "backend/shopeasy/brain/tools.py").read_text(),
+        "brain (read-only tools)": (
+            REPO_ROOT / "backend/shopeasy/mcp_servers/readonly/server.py"
+        ).read_text(),
+        "brain (write tools)": (REPO_ROOT / "backend/shopeasy/mcp_servers/readwrite/server.py").read_text(),
     }
     program = REPO_ROOT / "programs" / "shop_brain.json"  # an optimized brain's demos, when one exists
     if program.exists():
         out["brain (demos)"] = program.read_text()
     for name in measure.JUDGED:
-        train = measure.split_items(name).get("train", [])
-        out[f"judge {name}"] = J.rules(name) + "\n" + J.shots(train, measure.mode(name).K)
+        out[f"judge {name} (rules)"] = J.rules(name)
+        if include_private_examples:
+            train = measure.split_items(name).get("train", [])
+            out[f"judge {name} (examples)"] = J.shots(train, measure.mode(name).K)
     return out
 
 
-def leaks() -> list[str]:
-    texts = {k: norm(v) for k, v in prompts().items()}
+def leaks(*, include_private_examples: bool = True) -> list[str]:
+    texts = {k: norm(v) for k, v in prompts(include_private_examples=include_private_examples).items()}
     return [
         f"{case}: «{line[:80]}» is in {where}"
         for case, lines in golden_lines().items()
@@ -68,8 +77,15 @@ def leaks() -> list[str]:
 
 
 def main() -> None:
-    found = leaks()
-    print("\n".join(found) or f"no leak: {sum(map(len, golden_lines().values()))} golden lines checked")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ci", action="store_true", help="check prompts available in a clean checkout")
+    args = parser.parse_args()
+    found = leaks(include_private_examples=not args.ci)
+    scope = "checkout prompts" if args.ci else "checkout prompts and judge examples"
+    print(
+        "\n".join(found)
+        or f"no leak: {sum(map(len, golden_lines().values()))} golden lines checked against {scope}"
+    )
     sys.exit(1 if found else 0)
 
 

@@ -175,7 +175,9 @@ uv run python -m shopeasy.evals.deploy_gate    # paid: ~$0.30 (brain, simulator,
 uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>    # decide again on saved runs (free)
 ```
 
-The v1 release gate (Phase 8, `gate-*` reports) is retired; its runners (`run`, `live_run`, `simulator`) stay. GitHub CI also runs the leakage check on every commit (`shopeasy.evals.leakage`).
+The v1 release gate (Phase 8, `gate-*` reports) is retired. Its runners (`run`, `live_run`, `simulator`) stay.
+GitHub CI checks the prompts available in a clean checkout (`shopeasy.evals.leakage --ci`). The full deploy gate
+checks the judges' local few-shot examples as well.
 
 ## Weekly call review (L4)
 

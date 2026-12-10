@@ -84,7 +84,36 @@ def test_order_details_and_tracking(shop):
         "order_id": pending,
         "order_status": "pending",
         "shipped": False,
+        "delivered": False,
     }
+
+
+@pytest.mark.parametrize(
+    ("customer_id", "status", "shipped", "delivered"),
+    [
+        ("C002", "confirmed", False, False),
+        ("C001", "shipped", True, False),
+        ("C004", "delivered", True, True),
+    ],
+)
+def test_order_progress_is_available_without_a_carrier_record(shop, customer_id, status, shipped, delivered):
+    customer = caller(customer_id)
+    order_id = first_order(shop, customer_id, status)
+    shop.conn.execute(
+        "DELETE FROM tracking_events WHERE delivery_id IN (SELECT id FROM deliveries WHERE order_id = ?)",
+        (order_id,),
+    )
+    shop.conn.execute("DELETE FROM deliveries WHERE order_id = ?", (order_id,))
+
+    order = shop.get_order(customer, order_id)
+    tracking = shop.track_delivery(customer, order_id)
+    policy = shop.get_return_policy(customer, order_id)
+
+    assert order["delivery"] is None
+    for source in (order, tracking, policy):
+        assert source["shipped"] is shipped
+        assert source["delivered"] is delivered
+    assert (policy["items"][0]["if_defective"]["code"] == "not_delivered") is not delivered
 
 
 def test_a_passed_eta_is_late_and_shifting_the_date_keeps_it_late(shop):

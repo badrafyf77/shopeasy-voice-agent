@@ -31,9 +31,10 @@ trades a higher kind for a lower one does not ship.
 
 ## Around the gate
 
-- **Leakage check** (`shopeasy.evals.leakage`, GitHub CI on every commit): no golden caller line (20+ characters)
-  in Sara's instruction and tool descriptions, the brain's instructions or demos, or a judge's rubric rules and
-  few-shot examples. A leak makes a case measure memory, not behavior.
+- **Leakage check** (`shopeasy.evals.leakage --ci`): GitHub CI checks golden caller lines of at least 20 characters
+  against the checkout's instructions, tool descriptions, demos and judge rubric rules. The full deploy gate
+  also checks the judges' rendered few-shot examples before spending credits. Run `shopeasy.evals.leakage`
+  without `--ci` on a checkout with the local judge data to check both.
 - **Batch API** (plan 16.7): the gate's OpenAI judges go through OpenAI's Batch API at half price
   (`modes/judge.py: batch`); the Kimi judge (Modal) answers directly. `--no-batch` skips the wait.
 - **Models**: pinned ids, maximum age and the upgrade routine are in `docs/runbook.md` §5.

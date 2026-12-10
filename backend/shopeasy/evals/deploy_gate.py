@@ -33,6 +33,7 @@ from pathlib import Path
 import yaml
 
 from shopeasy.config.settings import REPO_ROOT
+from shopeasy.evals import leakage
 from shopeasy.evals.rates import corrected, fmt
 
 GOLDEN = REPO_ROOT / "evals" / "golden"
@@ -281,6 +282,10 @@ def main() -> None:
         "--rejudge", action="store_true", help="with --decide: judge the saved eval-set calls again"
     )
     a = p.parse_args()
+    if not a.decide or a.rejudge:
+        found = leakage.leaks(include_private_examples=not a.golden_only or a.rejudge)
+        if found:
+            sys.exit("Deploy gate stopped by the leakage check:\n" + "\n".join(found))
     if a.decide and a.rejudge:
         _, config = load_config()
         runs = json.loads((a.decide / "judged.json").read_text())["runs"]

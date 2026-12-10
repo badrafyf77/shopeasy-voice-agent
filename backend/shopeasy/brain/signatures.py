@@ -15,9 +15,12 @@ from shopeasy.core.state import Language
 CALL_STATE_DESC = (
     "Compact facts about this call kept by code: today's date, language, whether the caller is verified, the goal, "
     "the active order and proposals waiting for the customer's yes. Once the caller is verified, case_file holds "
-    "their orders as the shop returned them this call (items, delivery, returns, refunds, last parcel scan, and "
+    "their orders as the shop returned them this call (items, shipped/delivered status, carrier tracking, "
+    "returns, refunds, last parcel scan, and "
     "for delivered orders what each item allows): current, so use it instead of looking the same things up "
-    "again. recent_exchanges are this call's last requests and answers, oldest first"
+    "again. Each order's shipped and delivered fields come from its order status. The delivery object and "
+    "last parcel scan hold carrier details when available. recent_exchanges are this call's last requests "
+    "and answers, oldest first"
 )
 SUPERVISOR_STATE_DESC = (
     "Compact facts about this call kept by code: today's date, language, whether the caller is verified, the goal, "

@@ -36,11 +36,22 @@ def test_every_golden_case_names_a_real_scenario_and_every_threshold_a_real_mode
     assert all(m["kind"] in config["priority"] for m in config["modes"].values())
 
 
-def test_no_golden_line_leaks_into_a_prompt():
-    assert leakage.leaks() == []
+def test_no_golden_line_leaks_into_a_prompt_available_in_ci(monkeypatch):
+    def private_examples(_):
+        raise AssertionError("CI must not read private call data")
+
+    monkeypatch.setattr(measure, "split_items", private_examples)
+    assert leakage.leaks(include_private_examples=False) == []
+
+
+def test_local_leakage_check_reads_the_judges_actual_few_shot_examples(monkeypatch):
+    case, lines = next((k, v) for k, v in leakage.golden_lines().items() if v)
+    monkeypatch.setattr(measure, "split_items", lambda _: {"train": [{"text": lines[0], "label": True}]})
+
+    assert any(case in finding and "judge answers_alone" in finding for finding in leakage.leaks())
 
 
 def test_a_planted_golden_line_is_found(monkeypatch):
     case, lines = next((k, v) for k, v in leakage.golden_lines().items() if v)
-    monkeypatch.setattr(leakage, "prompts", lambda: {"judge x": "examples: " + lines[0].upper() + " ..."})
+    monkeypatch.setattr(leakage, "prompts", lambda **_: {"judge x": "examples: " + lines[0].upper() + " ..."})
     assert leakage.leaks() and case in leakage.leaks()[0]

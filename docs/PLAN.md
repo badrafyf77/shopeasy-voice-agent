@@ -517,7 +517,7 @@ Debug calls: `evals/judges/debug-20261210.md`; its Sara and brain bugs are Phase
 
 ---
 
-## Phase 16 — CI: golden set and deploy gate ☑
+## Phase 16 — CI: golden set and deploy gate ◐
 **Step:** Measure: before every ship (known failures).
 **Goal:** the book's deploy gate (Fig 9-1) replaces the v1 release gate. A change ships only when every golden case passes **and** the low end of every judged mode's range clears its threshold (design §7).
 **Branch:** `phase-16-deploy-gate`.
