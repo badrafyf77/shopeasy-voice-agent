@@ -19,7 +19,7 @@ from shopeasy.config import settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.core.gateway import ShopToolError
 from shopeasy.core.refunds import RefundNotWaiting
-from shopeasy.evals import agreement
+from shopeasy.evals import agreement, monitoring, review_queue
 from shopeasy.observability.trace import STATES, load_trace
 
 
@@ -35,6 +35,25 @@ RefundId = Annotated[str, Path(pattern=r"^RF-[0-9A-Za-z-]{1,24}$")]  # RF-1A2B3C
 
 class Decision(BaseModel):
     approve: bool
+
+
+@router.get("/monitoring")
+def call_monitoring(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
+    return monitoring.snapshot(settings.log_dir, limit)
+
+
+@router.get("/review-queue")
+def daily_review_queue() -> dict:
+    now = datetime.now(review_queue.TZ)
+    labels = _labels()
+    traces = monitoring.completed_calls(settings.log_dir)
+    notice = review_queue.latest(settings.log_dir)
+    items = (
+        review_queue.select_calls(traces, labels, now)
+        if notice is None or sum(t["call_id"] not in labels for t in traces) <= 20
+        else [item for item in notice["items"] if item["call_id"] not in labels]
+    )
+    return {"at": notice["at"] if notice else None, "items": items}
 
 
 @router.get("/security-events")
@@ -124,12 +143,7 @@ class Label(BaseModel):
 def _labels() -> dict[str, list[dict]]:
     """Every label, oldest first per call. The file is append-only: an edit is a new line, so the history
     stays (your idea of "correct" changes as you see more calls)."""
-    path, out = settings.reviews_path, {}
-    for line in path.read_text().splitlines() if path.exists() else []:
-        if line.strip():
-            label = json.loads(line)
-            out.setdefault(label["call_id"], []).append(label)
-    return out
+    return review_queue.load_labels(settings.reviews_path)
 
 
 def _trace_path(call_id: str):

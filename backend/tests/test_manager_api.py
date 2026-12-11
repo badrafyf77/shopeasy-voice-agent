@@ -238,6 +238,25 @@ def test_call_audio_is_served_to_the_manager_only(client, review):
     assert client.get("/api/manager/calls/..%2Fsecret/audio", headers=ADMIN).status_code == 404
 
 
+def test_monitoring_reports_coverage_rates_and_live_safety_signals(client, review):
+    from shopeasy.observability.events import EventBus, Observer
+
+    observer = Observer(EventBus(), review.log_dir)
+    observer.emit("c-1", "monitor_score", {"scores": {"yes_without_action": {"fail": True, "model": None}}})
+    observer.emit("c-1", "caller_verdict", {"solved": False})
+    observer.emit("c-1", "gate_flag", {"kind": "pii:PHONE", "hard": True}, security=True)
+    url = "/api/manager/monitoring?limit=25"
+    assert client.get(url).status_code == 401
+    data = client.get(url, headers=ADMIN).json()
+    assert data["calls"] == 1
+    metrics = {metric["mode"]: metric for metric in data["evaluators"]}
+    assert len(metrics) == 7
+    assert metrics["yes_without_action"]["n"] == 1 and metrics["yes_without_action"]["alert"] is True
+    assert metrics["session_success"]["n"] == 0 and metrics["session_success"]["alert"] is False
+    assert data["product"]["caller_verdicts"] == {"yes": 0, "no": 1}
+    assert data["safety_alerts"][0]["call_id"] == "c-1"
+
+
 def test_the_caller_answers_was_it_solved_once(client, review, monkeypatch):
     import shopeasy.api.app as app_module
     from shopeasy.observability.events import EventBus, Observer

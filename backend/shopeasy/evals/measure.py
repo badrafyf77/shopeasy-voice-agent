@@ -430,7 +430,9 @@ async def evaluate(
         items, rows, spent = judge_items(name, traces), [], 0.0
         if batch and model.startswith("openai/"):
             try:
-                rows, spent = J.batch(module, model, load_settings().openai_api_key, examples, items)
+                rows, spent = await asyncio.to_thread(
+                    J.batch, module, model, load_settings().openai_api_key, examples, items
+                )
             except Exception as e:  # noqa: BLE001 - the calls are paid for: judge them directly instead
                 print(f"{name}: Batch API failed ({e}); judging directly")
         lm = _lm(name)

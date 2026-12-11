@@ -33,6 +33,8 @@ from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.refunds import open_refund_workflow
 from shopeasy.core.state import CallStore
+from shopeasy.evals import review_queue
+from shopeasy.evals.monitoring import JUDGES, Worker
 from shopeasy.live.agent import create_live_agent, live_run_config, sara_version
 from shopeasy.live.call import LiveCall
 from shopeasy.live.recording import CallRecorder
@@ -55,6 +57,7 @@ class Runtime:
     gate: OutputGate
     observer: Observer
     limits: Limits
+    monitoring: Worker | None = None
 
 
 runtime: Runtime | None = None
@@ -89,17 +92,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     rt.gate = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES)
     rt.observer = Observer(EventBus(), settings.log_dir, mask=lambda s: rt.gate.mask(s)[0])
     rt.limits = Limits.from_config(settings.limits)
+    rt.monitoring = Worker(settings.log_dir, rt.observer, judges=JUDGES if settings.monitoring_judges else ())
     logger.info("Agent backend initialized with live model %s", settings.live_model)
     retention = asyncio.create_task(
         _purge_daily(settings.log_dir, settings.limits["privacy"]["retention_days"])
     )
-    async with open_refund_workflow(gateway, settings.workflow_db_path) as refunds:
-        app.state.refunds = refunds
-        runtime = rt
-        app.state.observer = rt.observer  # the caller's verdict is written to the call's trace
-        yield
-    runtime = None
-    retention.cancel()
+    scoring = asyncio.create_task(rt.monitoring.run())
+    reviews = asyncio.create_task(review_queue.run_daily(settings.log_dir, settings.reviews_path))
+    try:
+        async with open_refund_workflow(gateway, settings.workflow_db_path) as refunds:
+            app.state.refunds = refunds
+            runtime = rt
+            app.state.observer = rt.observer  # the caller's verdict is written to the call's trace
+            yield
+    finally:
+        runtime = None
+        for task in (scoring, retention, reviews):
+            task.cancel()
+        await asyncio.gather(scoring, retention, reviews, return_exceptions=True)
 
 
 def _labelled_calls() -> frozenset[str]:
@@ -235,6 +245,8 @@ async def live(websocket: WebSocket) -> None:
         if recorder and (audio := await asyncio.to_thread(recorder.save)):
             tools._emit("audio_saved", audio)
         call_ended(tools)
+        if rt.monitoring is not None:
+            rt.monitoring.wake.set()
         await rt.session_service.delete_session(app_name=APP_NAME, user_id=user_id, session_id=state.call_id)
         with contextlib.suppress(Exception):
             await websocket.close()

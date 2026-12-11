@@ -25,7 +25,7 @@ CALLER_TYPES = ("person", "script", "simulator")
 SEARCH_TOOLS = {"search_faq": "faq_id", "search_products": "product_id", "search_docs": "source"}
 # kinds the browser's brain panel does not need (the trace only)
 TRACE_ONLY = {"transcript", "live_transcript", "live_served", "sara_turn", "brain_turn", "call_started",
-              "call_ended", "audio_saved", "caller_verdict"}  # fmt: skip
+              "call_ended", "audio_saved", "caller_verdict", "monitor_score"}  # fmt: skip
 
 
 def digest(*parts: str) -> str:
@@ -120,9 +120,13 @@ def load_trace(path: Path) -> dict:
     events = [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
     first = {e["kind"]: e for e in reversed(events)}  # the first event of each kind
     started, ended = first.get("call_started"), first.get("call_ended")
-    turn, turns, steps, brain_turns = 0, [], [], []
+    turn, turns, steps, brain_turns, monitoring = 0, [], [], [], {}
     for e in events:
         kind, data = e["kind"], e.get("data", {})
+        if kind == "monitor_score":
+            for name, result in data["scores"].items():
+                monitoring[name] = {**result, "at": e["at"]}
+            continue
         if kind == "transcript":
             if data.get("role") == "customer":
                 turn += 1
@@ -140,10 +144,12 @@ def load_trace(path: Path) -> dict:
     return {
         "call_id": events[0]["call_id"] if events else Path(path).stem,
         "started_at": events[0]["at"] if events else None,
-        "duration_s": _seconds(events[0]["at"], events[-1]["at"]) if events else 0.0,
+        "duration_s": _seconds(events[0]["at"], (ended or events[-1])["at"]) if events else 0.0,
+        "ended_at": ended["at"] if ended else None,
         **{k: (started or {}).get("data", {}).get(k) for k in ("runner", "caller_type", "versions")},
         "customer": (started or {}).get("data", {}).get("customer"),
         "ended": (ended or {}).get("data"),
+        "monitoring": monitoring,
         "turns": turns,
         "steps": steps,
         "brain_turns": brain_turns,
