@@ -58,7 +58,7 @@ def authorized_tools(trace: dict) -> list[str]:
         specialists = set(b.get("specialists") or [])
         specialists.update(SPECIALIST_TOOLS.get(r.get("name")) for r in b.get("route") or [])
         if b.get("unfinished"):  # a timeout loses the graph result, but the started nodes were recorded
-            specialists.update(step for step in b.get("steps") or [] if step in LOADOUTS)
+            specialists.update(step for step in b.get("graph_steps") or [] if step in LOADOUTS)
         allowed = {tool for name in specialists for tool in LOADOUTS.get(name, ())}
         for call in b.get("shop_calls") or []:
             name = call.get("specialist")

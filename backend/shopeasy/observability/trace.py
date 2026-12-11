@@ -131,7 +131,9 @@ def load_trace(path: Path) -> dict:
         if kind in ("live_transcript", "call_started", "call_ended", "caller_verdict"):
             continue  # raw chunks stay in `raw`; the header and verdict are fields of their own
         if kind == "brain_turn":
-            brain_turns.append({"turn": turn, **data, "steps": _brain_steps(data)})
+            brain_turns.append(
+                {"turn": turn, **data, "graph_steps": data.get("steps") or [], "steps": _brain_steps(data)}
+            )
         steps.append({"turn": turn, "state": state_of(e), "kind": kind, "at": e["at"], "data": data})
     lm = [c for b in brain_turns for c in b.get("lm", [])]
     verdicts = [e for e in events if e["kind"] == "caller_verdict"]

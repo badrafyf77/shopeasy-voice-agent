@@ -1,9 +1,12 @@
 """Phase 15 evaluators: code checks, stage checks, rate correction and the judge prompt (all free)."""
 
+import json
+
 from shopeasy.evals import stages
 from shopeasy.evals.modes import darija_latin, judge, waiting_talk, wrong_language, yes_without_action
 from shopeasy.evals.modes.common import detect, languages, timeline
 from shopeasy.evals.rates import corrected, rogan_gladen
+from shopeasy.observability.trace import load_trace
 
 
 def trace(*steps, brain_turns=()):
@@ -92,7 +95,7 @@ def test_identity_first_and_own_orders():
     assert stages.authorized_tools(t) == []
 
 
-def test_authorized_tools_uses_started_specialists_when_an_attempt_times_out():
+def test_authorized_tools_uses_started_specialists_when_an_attempt_times_out(tmp_path):
     turn = {
         "turn": 4,
         "unfinished": True,
@@ -104,9 +107,13 @@ def test_authorized_tools_uses_started_specialists_when_an_attempt_times_out():
             {"specialist": "returns_refunds", "tool": "propose_return"},
         ],
     }
-    assert stages.authorized_tools(trace(brain_turns=[turn])) == []
+    path = tmp_path / "call.jsonl"
+    event = {"kind": "brain_turn", "at": "2026-12-11T00:00:00+00:00", "call_id": "call", "data": turn}
+    path.write_text(json.dumps(event) + "\n")
+    assert stages.authorized_tools(load_trace(path)) == []
     turn["shop_calls"].append({"specialist": "faq", "tool": "propose_return"})
-    assert "propose_return" in stages.authorized_tools(trace(brain_turns=[turn]))[0]
+    path.write_text(json.dumps(event) + "\n")
+    assert "propose_return" in stages.authorized_tools(load_trace(path))[0]
 
 
 def test_rogan_gladen_and_the_bootstrap_range():
