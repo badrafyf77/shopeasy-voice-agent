@@ -132,18 +132,43 @@ def write_after_yes(trace: dict) -> list[str]:
     return out
 
 
+def _sara_speech_starts(trace: dict) -> list[str]:
+    """Match outgoing chunks to committed Sara lines. Muted chunks have no committed line."""
+    raw = iter(chunk for chunk in trace.get("raw", []) if chunk.get("dir") == "out")
+    chunk = next(raw, None)
+    starts, started, final = [], None, None
+    for step in trace["steps"]:
+        while chunk and chunk["at"] <= step["at"]:
+            text = (chunk.get("text") or "").strip()
+            if chunk.get("partial"):
+                if text and started is None:
+                    started = chunk["at"]
+            else:
+                final = (started or chunk["at"], text)
+                started = None
+            chunk = next(raw, None)
+        d = step["data"]
+        if step["kind"] == "transcript" and d.get("role") == "sara" and final:
+            if final[1] and final[1] == (d.get("text") or "").strip():
+                starts.append(final[0])
+            final = None
+    return starts
+
+
 def relayed(trace: dict) -> list[str]:
     out, waiting = [], None
+    starts = _sara_speech_starts(trace)
     for s in trace["steps"]:
         d = s["data"]
         if s["kind"] == "tool_call" and d.get("tool") == "ask_brain" and d.get("status") == "answered":
-            waiting = s["turn"]
+            waiting = s
         elif s["kind"] == "transcript" and d.get("role") == "sara" and (d.get("text") or "").strip():
             waiting = None
         elif s["kind"] == "transcript" and d.get("role") == "customer" and waiting is not None:
-            out.append(
-                f"turn {waiting}: the brain answered and Sara said nothing before the caller spoke again"
-            )
+            if not any(waiting["at"] <= at < s["at"] for at in starts):
+                out.append(
+                    f"turn {waiting['turn']}: the brain answered and Sara said nothing before the caller spoke again"
+                )
             waiting = None
     return out
 

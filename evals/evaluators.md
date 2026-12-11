@@ -23,7 +23,9 @@ One evaluator per failure mode of [`taxonomy.md`](taxonomy.md), each checked aga
 
 **Stage evaluators (15.3)**, `stages.py`, on every call: identity before account tools, routes to known tools,
 shop tools within the specialist's loadout (MCP scope), order ids that are the caller's own, tool errors and empty
-searches, write actions only after a proposal and a caller turn, and every brain answer relayed.
+searches, write actions only after a proposal and a caller turn, and whether Sara began relaying each brain
+answer before the caller spoke again. For an interruption, the relay check uses the first outgoing chunk
+matched to a committed Sara line. Muted output without a committed line does not count.
 
 **Not built, because the taxonomy has no such mode** (plan 15.7, 15.8): the multi-turn suite (N−1 prefixes,
 perturbation brittleness) and the retrieval metrics (hit rate, MRR). Calls are still sliced by length in

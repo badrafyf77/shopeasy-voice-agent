@@ -116,6 +116,19 @@ def test_authorized_tools_uses_started_specialists_when_an_attempt_times_out(tmp
     assert "propose_return" in stages.authorized_tools(load_trace(path))[0]
 
 
+def test_relay_uses_when_sara_started_before_a_caller_interruption():
+    t = trace(ask(1), say(2, "Are you there?", "customer"), say(2, "Your refund is approved."))
+    for seconds, step in zip((1, 4, 6), t["steps"], strict=True):
+        step["at"] = f"2026-12-11T00:00:{seconds:02}Z"
+    t["raw"] = [
+        {"at": "2026-12-11T00:00:02Z", "dir": "out", "partial": True, "text": "Your refund"},
+        {"at": "2026-12-11T00:00:05Z", "dir": "out", "partial": False, "text": "Your refund is approved."},
+    ]
+    assert stages.relayed(t) == []
+    t["steps"].pop()  # no committed Sara line, as when the raw output was muted
+    assert stages.relayed(t)
+
+
 def test_rogan_gladen_and_the_bootstrap_range():
     assert rogan_gladen(0.5, 1, 1) == 0.5
     assert rogan_gladen(0.5, 0.5, 0.5) is None
