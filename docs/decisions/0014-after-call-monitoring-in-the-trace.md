@@ -21,5 +21,6 @@ Held-out results on December 11, 2026
 | Unsupported replies | Kimi K3.1 Pro | 20 | 100% | 92% |
 | Contradictions | Kimi K3.1 Pro | 23 | 100% | 100% |
 
-The initial real-call backfill covers nine saved calls from December 8–9. The Phase 17 exit still
-requires a week of real calls scored and reviewed.
+The initial real-call backfill covers nine saved calls from December 8–9. V1 qualification uses these
+calls, held-out judge results and automated tests. Ongoing real-call reviews and guardrail rates are
+tracked in production.

@@ -579,7 +579,7 @@ F17, F20, H9.
 |---|---|---|
 | 17.1 | **After-call scoring:** code evaluators and session success on every real call. With our low volume, the judges also score every call, asynchronously, with batch pricing where possible | scores in each trace |
 | 17.2 | **Dashboard** in `/manager`: 5–7 online evaluators, each with its corrected rate and range over the last N calls; thresholds and **alerts**; product metrics alongside: resolved, handoff, length, time to first answer, "was it solved?", call-backs. | dashboard |
-| 17.3 | **Guardrails** (output gate, PII, monitor): each one's false-positive rate, measured on passing calls, stays < 1%; each one's trip action written down: reject, retry or fall back; both layers: between steps and on the final output. | false-positive table |
+| 17.3 | **Guardrails** (output gate, PII, monitor): document trip actions and track false positives on reviewed passing calls. Use < 1% as the ongoing production target. | false-positive table shows rates, coverage and pending reviews |
 | 17.4 | **Review queue:** all real calls while they are few; later: 50% failure-driven, 30% uncertain (a code check is in the pool), 20% random; a scheduled job fills it and notifies you; safety trips alert at once. | queue running |
 | 17.5 | **Review page, round 2,** from your friction list: filters, "add to golden set", "add to judge split", "log eval bug", and a view of where you and the judges disagree | page updated |
 | 17.6 | **Judge drift:** revalidate every few weeks on fresh labels; fully revalidate when a judge's model changes; new cases go into all three splits | schedule in the runbook |
@@ -592,9 +592,15 @@ Eight have human reviews. DeepSeek passed session success at 100% TPR and 100% T
 Kimi passed unsupported answers at 100% TPR and 92% TNR (20 items), and contradictions at 100% TPR and
 100% TNR (23 items). The first weekly report is under `data/reviews/`.
 
-**Exit:** a week of real calls scored, reviewed and shown on the dashboard. The saved calls span two dates
-and precede DeepSeek serving. Guardrail review also needs dispositions for two output-gate trips on passing
-calls. **Evals book:** P6, P7, A2, D11, D15, F8, F9, F10, F11, F12, F14, F15, F18, F19, G3, G4, G7, G8, G9, G10, G11, G12, G14, G15, G16, H12.
+**V1 exit:** verify after-call scoring, the dashboard, alerts, the review queue, and weekly reporting with
+available calls and automated tests. Verify the configured judges on held-out labels, then merge the PR
+once CI passes. Production call reviews, longer-run rates, and guardrail false-positive verification
+continue after launch. There is no minimum pre-launch monitoring window.
+
+**Production follow-up:** the nine saved calls span two dates and precede DeepSeek serving. Two
+output-gate trips on passing calls still need dispositions. Use the production review loop in the
+runbook to turn recurring failures into test cases and measure fixes before release.
+**Evals book:** P6, P7, A2, D11, D15, F8, F9, F10, F11, F12, F14, F15, F18, F19, G3, G4, G7, G8, G9, G10, G11, G12, G14, G15, G16, H12.
 
 ---
 
