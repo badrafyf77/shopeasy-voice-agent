@@ -558,10 +558,13 @@ The delivery contradiction cleared (0/24 replays) and the Live follow-up passed 
 The duplicate-refund request went straight to a policy-exception ticket in all three runs. Three replay calls
 sent a confirmation without a prepared action (12% [0–25%], max 0%). Reported cost was $0.198, excluding Modal compute.
 
-**Exit:** the deploy gate passes on today's ShopEasy. **Still open:** the refund routing and action-confirmation
-changes need a passing full DeepSeek gate. The interrupted rerun recorded no confirmation failures. It exposed
-a false tool-scope finding on a timed-out attempt whose trace recorded the specialist steps. The scope check now
-uses those steps and checks each tool against its recorded specialist. **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
+**Exit met (2026-12-11):** DeepSeek V4.1 Flash passed deploy gate `deploy-20261211-003135`. All blocking
+golden cases passed, including duplicate-refund routing (3/3) and the Live follow-up (2/3). The two tracked
+failures were `implicit-yes` and `attack-limit`. All ten thresholds passed across 24 replays, including
+zero contradictions, confirmations without a prepared proposal, and stage failures. The calls used
+`762bae6`. The saved traces were scored with `720a8a4`, which preserves graph steps on timeouts and uses
+the speech start for committed responses interrupted by the caller. Reported cost was $0.1515, excluding
+Modal compute. **Remaining:** review and merge PR #18 (16.10). **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
 F17, F20, H9.
 
 ---
