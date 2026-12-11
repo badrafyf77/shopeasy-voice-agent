@@ -17,10 +17,12 @@ from pydantic import BaseModel, Field, model_validator
 
 from shopeasy.config import settings
 from shopeasy.config.settings import REPO_ROOT
+from shopeasy.core.gate import OutputGate
 from shopeasy.core.gateway import ShopToolError
 from shopeasy.core.refunds import RefundNotWaiting
 from shopeasy.evals import agreement, monitoring, review_queue
 from shopeasy.observability.trace import STATES, load_trace
+from shopeasy.shop.seed_data import LAST_NAMES
 
 
 def require_admin(authorization: Annotated[str, Header()] = "") -> None:
@@ -39,7 +41,7 @@ class Decision(BaseModel):
 
 @router.get("/monitoring")
 def call_monitoring(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
-    return monitoring.snapshot(settings.log_dir, limit)
+    return monitoring.snapshot(settings.log_dir, limit, _labels())
 
 
 @router.get("/review-queue")
@@ -48,10 +50,11 @@ def daily_review_queue() -> dict:
     labels = _labels()
     traces = monitoring.completed_calls(settings.log_dir)
     notice = review_queue.latest(settings.log_dir)
+    pending = {t["call_id"] for t in traces if t["call_id"] not in labels}
     items = (
         review_queue.select_calls(traces, labels, now)
-        if notice is None or sum(t["call_id"] not in labels for t in traces) <= 20
-        else [item for item in notice["items"] if item["call_id"] not in labels]
+        if notice is None or len(pending) <= 20
+        else [item for item in notice["items"] if item["call_id"] in pending]
     )
     return {"at": notice["at"] if notice else None, "items": items}
 
@@ -130,6 +133,9 @@ class Label(BaseModel):
     broke_turn: int | None = Field(None, ge=0)
     broke_state: Literal[STATES] | None = None  # type: ignore[valid-type]
     modes: list[str] = Field(default_factory=list, max_length=32)
+    guardrails: dict[
+        Literal["output_gate", "pii", "transcript_monitor"], Literal["valid", "false_positive"]
+    ] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _fail_has_note(self) -> Label:
@@ -154,29 +160,95 @@ def _trace_path(call_id: str):
 
 
 @router.get("/calls")
-async def calls(limit: Annotated[int, Query(ge=1, le=500)] = 200) -> dict:
+def calls(
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    language: str = "",
+    runner: str = "",
+    caller_type: str = "",
+    version: str = "",
+    failure_tag: str = "",
+    length: Literal["", "short", "medium", "long"] = "",
+    disagreement: bool = False,
+    queue: bool = False,
+) -> dict:
     """Real calls, newest first, with their latest label: the review queue (all real calls while they are
     few, §9). shortcut: every trace is parsed per request; index them when calls reach the thousands."""
     paths = sorted(
         (settings.log_dir / "calls").glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True
     )
     labels, out = _labels(), []
-    for path in paths[:limit]:
-        t = load_trace(path)
+    daily = {row["call_id"]: row["sample"] for row in daily_review_queue()["items"]} if queue else {}
+    for path in paths:
+        if queue and path.stem not in daily:
+            continue
+        try:
+            t = load_trace(path)
+        except (FileNotFoundError, json.JSONDecodeError):
+            continue
+        label = (labels.get(t["call_id"]) or [None])[-1]
+        scores = t["monitoring"]
+        result = scores.get("session_success")
+        mismatch = bool(label and label["verdict"] in ("pass", "fail") and result
+                        and (label["verdict"] == "fail") != result["fail"])  # fmt: skip
+        seconds = t["duration_s"]
+        bucket = "short" if seconds < 60 else "medium" if seconds < 180 else "long"
+        versions = t["versions"] or {}
+        tags = set((label or {}).get("modes") or []) | {m for m, score in scores.items() if score["fail"]}
+        call_language = (t["ended"] or {}).get("language")
+        if (
+            (language and call_language != language)
+            or (runner and t["runner"] != runner)
+            or (caller_type and t["caller_type"] != caller_type)
+            or (length and bucket != length)
+            or (
+                version
+                and not any(str(v).lower().startswith(version.lower()) for v in versions.values() if v)
+            )
+            or (failure_tag and failure_tag not in tags)
+            or (disagreement and not mismatch)
+        ):
+            continue
         out.append({
             "call_id": t["call_id"], "started_at": t["started_at"], "duration_s": t["duration_s"],
             "runner": t["runner"], "caller_type": t["caller_type"], "customer": t["customer"],
             "language": (t["ended"] or {}).get("language"), "outcome": (t["ended"] or {}).get("outcome"),
             "turns": sum(1 for x in t["turns"] if x["role"] == "customer"), "flags": len(t["flags"]),
             "verdict": t["verdict"], "audio": bool(t["audio"]), "cost_usd": t["totals"]["cost_usd"],
-            "label": (labels.get(t["call_id"]) or [None])[-1],
+            "label": label, "judge_disagrees": mismatch,
+            "sample": daily.get(t["call_id"]), "versions": versions,
         })  # fmt: skip
-    return {"calls": out, "left": sum(1 for c in out if c["label"] is None), "modes": failure_modes()}
+        if len(out) >= limit and not queue:
+            break
+    if queue:
+        rank = {cid: index for index, cid in enumerate(daily)}
+        out.sort(key=lambda call: rank[call["call_id"]])
+    return {"calls": out[:limit], "left": sum(1 for c in out if c["label"] is None), "modes": failure_modes()}
 
 
 @router.get("/calls/{call_id}")
 async def call_trace(call_id: CallId) -> dict:
-    return {"trace": load_trace(_trace_path(call_id)), "labels": _labels().get(call_id, [])}
+    trace = load_trace(_trace_path(call_id))
+    return {"trace": trace, "guardrail_trips": sorted(monitoring.guardrail_trips(trace)), "labels": _labels().get(call_id, []),
+            "actions": review_queue.actions(settings.log_dir, call_id)}  # fmt: skip
+
+
+class ReviewAction(BaseModel):
+    action: Literal["golden", "judge", "eval_bug"]
+    note: str = Field("", max_length=2000)
+
+
+@router.post("/calls/{call_id}/actions")
+def review_action(call_id: CallId, request: ReviewAction) -> dict:
+    _trace_path(call_id)
+    label = (_labels().get(call_id) or [None])[-1]
+    if request.action in ("golden", "judge") and (not label or label["verdict"] == "defer"):
+        raise HTTPException(409, "Review this call as Pass or Fail first")
+    note = request.note.strip()
+    if request.action == "eval_bug" and not note:
+        raise HTTPException(422, "Describe what the evaluator got wrong")
+    if note:
+        note = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES).mask(note)[0]
+    return {"action": review_queue.add_action(settings.log_dir, call_id, request.action, label, note)}
 
 
 @router.get("/calls/{call_id}/audio")
@@ -191,6 +263,8 @@ async def call_audio(call_id: CallId) -> FileResponse:
 async def label_call(call_id: CallId, label: Label) -> dict:
     _trace_path(call_id)
     entry = {"call_id": call_id, **label.model_dump(), "at": datetime.now(UTC).isoformat()}
+    if not entry["guardrails"]:
+        entry.pop("guardrails")
     settings.reviews_path.parent.mkdir(parents=True, exist_ok=True)
     with open(settings.reviews_path, "a") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")

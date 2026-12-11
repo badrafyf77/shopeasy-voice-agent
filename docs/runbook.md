@@ -28,15 +28,36 @@ ch11 (failures become examples).
 
 ## 2. Weekly review of real calls (L4)
 
+Open **Manager → Call monitoring** for coverage, threshold alerts and product outcomes. The background
+worker scores completed real calls and saves results in their traces. On deployments with the Modal
+endpoints configured, set `SHOPEASY_MONITORING_JUDGES=true` to enable after-call judging. DeepSeek
+V4.1 Flash scores session success. Kimi K3.1 Pro scores unsupported replies and contradictions. The
+worker groups outstanding calls and sends requests asynchronously through the configured Modal chat
+endpoints. With the backend stopped, backfill once with:
+
 ```bash
-uv run python -m shopeasy.evals.review --days 7
+uv run python -m shopeasy.evals.monitoring --judges
+uv run python -m shopeasy.evals.weekly_monitoring --days 7
 ```
 
-It writes `data/reviews/review-<date>.md` (gitignored: it holds masked transcripts) with only the calls that
-show a signal: guardrail flags, a confirm tried before the customer answered (`wait_for_answer`), technical
-problems, timeouts, an offer of a person, handoffs, injections, provider fallbacks. For each call: its
-transcript, a failure-log row to fill, and a scenario stub with the customer's turns. Keep the real failures
-(step 5 above), note the others in one line, then run the evals again. About 15 minutes a week.
+The daily queue refreshes at 09:00 Casablanca time while the backend runs. The Review calls tab shows the
+queue notice. Safety alerts use the security log as calls happen. Review all calls at low volume. At higher
+volume the queue targets 50% failures, 30% uncertain cases and 20% random cases, with safety calls included
+separately. Reviewers can label guardrail trips on passing calls so the dashboard can measure false
+positives against the 1% target. The report displays the sample size and pending reviews.
+
+Once a week, read the local report at `data/reviews/monitoring-<date>.html` alongside the queue. Compare
+language and length slices before interpreting a pattern. Review at least 20 calls for a candidate pattern
+and confirm a testable rule covering 70–80% of them. Record a confirmed failure in the failure log, then
+define or update its rubric, add 5–10 reviewed golden cases, and add or update its evaluator. Measure
+one fix at a time and run the deploy gate before shipping. Watch the corresponding rate afterward.
+
+Every three weeks, review fresh examples and use **Add to judge split** to assign reviewed calls to train,
+dev or test. The weekly report compares the current model with human labels on the fresh test assignments.
+Keep train examples for prompt work and dev examples for tuning. After a judge model or prompt change,
+run `uv run python -m shopeasy.evals.monitoring --calibrate` against the frozen held-out split. A corrected
+rate and threshold alerts require a matching model and prompt with both TPR and TNR above 90%. Relabel the
+anchor set and audit the golden set monthly.
 
 ## 3. Known symptoms
 

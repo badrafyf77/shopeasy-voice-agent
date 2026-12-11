@@ -24,6 +24,7 @@ type Monitoring = {
   calls: number;
   evaluators: Evaluator[];
   safety_alerts: { call_id: string; kind: string; at: string; reason: string | null }[];
+  guardrails?: { name: string; action: string; passing: number; trips: number; pending: number; false_positives: number; rate: number | null; threshold: number }[];
   product: {
     resolved: number;
     handoffs: number;
@@ -112,8 +113,8 @@ export function MonitoringPanel() {
                   <TableRow key={row.mode}>
                     <TableCell>{row.mode.replaceAll("_", " ")}</TableCell>
                     <TableCell>{row.n} / {data.calls}</TableCell>
-                    <TableCell>{percent(row.corrected ?? row.observed)}</TableCell>
-                    <TableCell>{row.low == null || row.high == null ? "—" : `${percent(row.low)}–${percent(row.high)}`}</TableCell>
+                    <TableCell>{percent(row.corrected ?? row.observed)}{row.calibrated === false && " observed"}</TableCell>
+                    <TableCell>{row.calibrated === false || row.low == null || row.high == null ? "—" : `${percent(row.low)}–${percent(row.high)}`}</TableCell>
                     <TableCell>{percent(row.threshold)}</TableCell>
                     <TableCell>
                       {row.alert ? <Badge variant="destructive">Over threshold</Badge>
@@ -122,6 +123,25 @@ export function MonitoringPanel() {
                     </TableCell>
                   </TableRow>
                 ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Guardrail false positives</CardTitle></CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader><TableRow>
+                <TableHead>Guardrail</TableHead><TableHead>Passing calls</TableHead><TableHead>Trips awaiting review</TableHead>
+                <TableHead>False-positive rate</TableHead><TableHead>Trip action</TableHead>
+              </TableRow></TableHeader>
+              <TableBody>
+                {(data.guardrails ?? []).map((row) => <TableRow key={row.name}>
+                  <TableCell>{row.name.replaceAll("_", " ")}</TableCell><TableCell>{row.passing}</TableCell>
+                  <TableCell>{row.pending} / {row.trips}</TableCell>
+                  <TableCell>{percent(row.rate)} {row.rate != null && row.rate >= row.threshold && <Badge variant="destructive">Over target</Badge>}</TableCell>
+                  <TableCell>{row.action}</TableCell>
+                </TableRow>)}
               </TableBody>
             </Table>
           </CardContent>

@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const port = process.env.SHOPEASY_E2E_PORT ?? "8080";
+const baseURL = `http://127.0.0.1:${port}`;
+
 // Smoke tests against a mocked backend (REST via page.route, /live via page.routeWebSocket): free, no keys.
 // Run `npm run build` first; the tests start the standalone production server (as in Docker).
 export default defineConfig({
@@ -7,7 +10,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://127.0.0.1:8080", trace: "retain-on-failure" },
+  use: { baseURL, trace: "retain-on-failure" },
   projects: [
     {
       name: "chromium",
@@ -20,5 +23,5 @@ export default defineConfig({
       },
     },
   ],
-  webServer: { command: "HOSTNAME=127.0.0.1 npm run start", url: "http://127.0.0.1:8080/call", reuseExistingServer: !process.env.CI },
+  webServer: { command: "npm run start", env: { HOSTNAME: "127.0.0.1", PORT: port }, url: `${baseURL}/call`, reuseExistingServer: !process.env.CI },
 });

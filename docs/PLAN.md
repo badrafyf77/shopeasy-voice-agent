@@ -570,10 +570,10 @@ F17, F20, H9.
 
 ---
 
-## Phase 17 — Monitoring real calls ☐
+## Phase 17 — Monitoring real calls ◐
 **Step:** Measure: on every real call (unknown failures). Its weekly loop sends you back to Analyze.
 **Goal:** every real call is scored after it ends, `/manager` shows each rate with its range, and a review queue brings you the calls worth reading (design §8, §9, §10, §12).
-**Branch:** `phase-17-monitoring`.
+**Branch:** `codex/phase-17-monitoring`.
 
 | ID | Task | Done when |
 |---|---|---|
@@ -587,7 +587,14 @@ F17, F20, H9.
 | 17.8 | **The weekly loop** in the runbook (replaces runbook §2): review → new mode? → rubric + 5–10 golden cases + evaluator → fix → deploy gate → watch | runbook |
 | 17.9 | PR "Phase 17" | merged |
 
-**Exit:** a week of real calls scored, reviewed and shown on the dashboard. **Evals book:** P6, P7, A2, D11, D15, F8, F9, F10, F11, F12, F14, F15, F18, F19, G3, G4, G7, G8, G9, G10, G11, G12, G14, G15, G16, H12.
+**Qualification so far (2026-12-11):** Nine saved real calls from December 8–9 have code and Modal judge scores.
+Eight have human reviews. DeepSeek passed session success at 100% TPR and 100% TNR (8 held-out items).
+Kimi passed unsupported answers at 100% TPR and 92% TNR (20 items), and contradictions at 100% TPR and
+100% TNR (23 items). The first weekly report is under `data/reviews/`.
+
+**Exit:** a week of real calls scored, reviewed and shown on the dashboard. The saved calls span two dates
+and precede DeepSeek serving. Guardrail review also needs dispositions for two output-gate trips on passing
+calls. **Evals book:** P6, P7, A2, D11, D15, F8, F9, F10, F11, F12, F14, F15, F18, F19, G3, G4, G7, G8, G9, G10, G11, G12, G14, G15, G16, H12.
 
 ---
 
@@ -604,6 +611,23 @@ F17, F20, H9.
 | 18.4 | **Few-shot** from the train split only. **Pairwise:** 2–3 hand-written variants compared side by side, e.g., two Darija styles, judged by you | winner chosen |
 | 18.5 | **Reasoning setup:** Predict vs ChainOfThought for the refund reviewer and the judges, and the effort levels | decision record |
 | 18.6 | PR "Phase 18" | merged |
+
+### Sara’s response to obvious attacks
+
+Use the known `attack-limit` failure as an early Phase 18 case. Today a refusal that Sara gives on her own
+skips the backend’s attempt counter, while sending the turn through `ask_brain` starts ordinary lookup audio.
+
+- Give Sara a fast security-report tool for clear attempts to bypass verification, extract another customer’s
+  information, or override her rules. Wait for the tool’s decision before speaking, then give a brief refusal
+  and redirect to shop support. The security path skips lookup audio. A background review can run separately.
+- Keep logging, one strike per caller turn, and ending the call on the third confirmed attempt in backend code.
+  For an ambiguous request or a genuine privacy question, explain the boundary, ask one clarifying question,
+  or route for quiet review. Count a strike only when an attempt is confirmed.
+- For ordinary lookups, give the brain a short head start. If the answer takes longer, play one neutral waiting
+  message that makes no promise about the outcome.
+
+Verify that a clear attack gets a prompt refusal without lookup audio, the third confirmed attempt ends the
+call, an ordinary privacy question earns no strike, and duplicate reports on the same turn count once.
 
 PAID (ask, ~$0.50–1 per measured change).
 **Exit:** the top modes are improved. A mode the cheap fixes cannot move is written down for the optimization phase, if it ever comes back. **Evals book:** A12, H2, H3, H4, H5, H13, H15.

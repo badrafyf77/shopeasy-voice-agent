@@ -1,7 +1,8 @@
 import json
 from datetime import UTC, datetime, timedelta
 
-from shopeasy.evals import measure, monitoring
+import pytest
+from shopeasy.evals import measure, monitoring, monitoring_judges
 from shopeasy.observability.events import Event, EventBus, Observer
 from shopeasy.observability.trace import load_trace
 
@@ -44,21 +45,50 @@ async def test_judges_batch_completed_calls_and_retry_only_missing_modes(tmp_pat
     worker = monitoring.Worker(tmp_path, Observer(EventBus(), tmp_path), judges=("session_success",))
     paths = [write_call(tmp_path, cid) for cid in ("call-a", "call-b")]
     attempts = []
-    original = measure.evaluate
+    model = "modal/test"
 
-    async def evaluate(traces, judged=(), batch=False):
-        if not judged:
-            return await original(traces)
-        attempts.append((tuple(t["call_id"] for t in traces), judged, batch))
+    async def evaluate(name, traces):
+        attempts.append((name, tuple(t["call_id"] for t in traces)))
         if len(attempts) == 1:
             raise RuntimeError("temporary error")
-        return {"session_success": {"call-a": False, "call-b": True}}, [], {"session_success": 0.02}
+        return {"call-a": {"fail": False, "model": model}, "call-b": {"fail": True, "model": model}}, []
 
-    monkeypatch.setattr(measure, "evaluate", evaluate)
-    monkeypatch.setattr(measure, "model_of", lambda _: "openai/test")
+    monkeypatch.setattr(monitoring_judges, "score", evaluate)
+    monkeypatch.setattr(monitoring_judges, "models", lambda: {"session_success": model})
     await worker.score()
     assert all("session_success" not in load_trace(path)["monitoring"] for path in paths)
     await worker.score()
     await worker.score()
-    assert attempts == [(("call-a", "call-b"), ("session_success",), True)] * 2
+    assert attempts == [("session_success", ("call-a", "call-b"))] * 2
     assert load_trace(paths[1])["monitoring"]["session_success"]["fail"] is True
+
+
+def test_monitoring_rejects_non_modal_judges(monkeypatch):
+    monkeypatch.setenv("SHOPEASY_MONITORING_SESSION_SUCCESS_MODEL", "openai/test")
+    with pytest.raises(ValueError, match="Modal"):
+        monitoring_judges.models()
+
+
+def test_fresh_reviews_leave_the_calibration_split_frozen(tmp_path, monkeypatch):
+    path = tmp_path / "splits.json"
+    path.write_text(json.dumps({"session_success": {"groups": {"original": "test"}}}))
+    monkeypatch.setattr(measure, "SPLITS", path)
+    original = {"group": "original", "label": True}
+
+    class Mode:
+        @staticmethod
+        def items():
+            return [original, {"group": "new", "label": False}]
+
+    monkeypatch.setattr(measure, "mode", lambda _: Mode())
+    assert monitoring_judges.frozen_items("session_success") == {"test": [original]}
+
+
+def test_model_scores_only_alert_with_matching_held_out_calibration(monkeypatch):
+    model = "modal/test"
+    monkeypatch.setattr(monitoring_judges, "models", lambda: {"session_success": model})
+    traces = [{"monitoring": {"session_success": {"fail": True, "model": model, "prompt": "v1"}}}]
+    assert monitoring._metric("session_success", traces, 0.5, {})["alert"] is False
+    info = {"model": model, "prompt": "v1", "passes": 5, "fails": 5, "tpr": 1, "tnr": 1,
+            "pairs": [(False, False)] * 5 + [(True, True)] * 5}  # fmt: skip
+    assert monitoring._metric("session_success", traces, 0.5, {"session_success": {model: info}})["alert"]

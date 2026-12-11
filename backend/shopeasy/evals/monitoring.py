@@ -14,7 +14,7 @@ from statistics import median
 
 from shopeasy.config import load_settings
 from shopeasy.core.gate import OutputGate
-from shopeasy.evals import measure
+from shopeasy.evals import measure, monitoring_judges
 from shopeasy.evals.deploy_gate import load_config
 from shopeasy.evals.rates import corrected
 from shopeasy.observability.events import EventBus, Observer
@@ -23,7 +23,7 @@ from shopeasy.shop.seed_data import LAST_NAMES
 
 log = logging.getLogger(__name__)
 CODE = (*measure.CODE, "stage checks")
-JUDGES = ("session_success", "answers_alone", "contradicts_itself")
+JUDGES = monitoring_judges.MODES
 BATCH_SIZE = 50
 ONLINE = ("stage checks", "session_success", "answers_alone", "contradicts_itself",
           "yes_without_action", "wrong_language", "waiting_talk")  # fmt: skip
@@ -67,26 +67,63 @@ def _product(traces: list[dict]) -> dict:
     }
 
 
-def _metric(name: str, traces: list[dict], threshold: float) -> dict:
+def _metric(name: str, traces: list[dict], threshold: float, calibration: dict) -> dict:
     scores = [t["monitoring"][name] for t in traces if name in t["monitoring"]]
-    model = measure.model_of(name) if name in JUDGES and scores else None
+    model = monitoring_judges.models()[name] if name in JUDGES and scores else None
     scores = [score for score in scores if score["model"] == model]
     pairs = []
-    if model and scores:
-        try:
-            pairs = measure.test_pairs(name)
-        except (OSError, ValueError):
-            log.warning("Missing calibration data for %s", name)
+    calibrated = None
+    if model:
+        entry = calibration.get(name, {}).get(model, {})
+        calibrated = monitoring_judges.qualified(entry) and all(
+            score.get("prompt") == entry["prompt"] for score in scores
+        )
+        if calibrated:
+            pairs = entry["pairs"]
     rate = corrected(pairs, [score["fail"] for score in scores])
     high = rate.get("high")
     return {"mode": name, **rate, "model": model, "threshold": threshold,
-            "calibrated": bool(pairs) if model else None,
-            "alert": high is not None and high > threshold + 1e-9}  # fmt: skip
+            "calibrated": calibrated,
+            "alert": calibrated is not False and high is not None and high > threshold + 1e-9}  # fmt: skip
 
 
-def snapshot(log_dir: Path, limit: int) -> dict:
+GUARDRAILS = {
+    "output_gate": "Repair the answer before relaying it",
+    "pii": "Mask the sensitive value before relaying or logging it",
+    "transcript_monitor": "Log and alert on hard flags. Send a correction when enabled",
+}
+
+
+def guardrail_trips(trace: dict) -> set[str]:
+    trips = set()
+    for step in trace["steps"]:
+        if step["kind"] == "gate_flag":
+            trips.add("output_gate")
+            if str(step["data"].get("kind", "")).startswith("pii:"):
+                trips.add("pii")
+        elif step["kind"] == "transcript_flag":
+            trips.add("transcript_monitor")
+    return trips
+
+
+def guardrails(traces: list[dict], labels: dict[str, list[dict]]) -> list[dict]:
+    passing = [(guardrail_trips(trace), labels[trace["call_id"]][-1]) for trace in traces
+               if labels.get(trace["call_id"]) and labels[trace["call_id"]][-1]["verdict"] == "pass"]  # fmt: skip
+    rows = []
+    for name, action in GUARDRAILS.items():
+        tripped = [label.get("guardrails", {}).get(name) for trips, label in passing if name in trips]
+        false = tripped.count("false_positive")
+        pending = tripped.count(None)
+        rate = false / len(passing) if passing and not pending else None
+        rows.append({"name": name, "action": action, "passing": len(passing), "trips": len(tripped),
+                     "pending": pending, "false_positives": false, "rate": rate, "threshold": 0.01})  # fmt: skip
+    return rows
+
+
+def snapshot(log_dir: Path, limit: int, labels: dict[str, list[dict]] | None = None) -> dict:
     traces = completed_calls(log_dir)[-limit:]
     thresholds = load_config()[1]["modes"]
+    calibration = monitoring_judges.read(log_dir)
     alerts = deque(maxlen=20)
     try:
         with (log_dir / "security.jsonl").open() as security:
@@ -105,8 +142,9 @@ def snapshot(log_dir: Path, limit: int) -> dict:
         pass
     return {
         "calls": len(traces),
-        "evaluators": [_metric(name, traces, thresholds[name]["max"]) for name in ONLINE],
+        "evaluators": [_metric(name, traces, thresholds[name]["max"], calibration) for name in ONLINE],
         "product": _product(traces),
+        "guardrails": guardrails(traces, labels or {}),
         "safety_alerts": list(reversed(alerts)),
     }
 
@@ -137,43 +175,54 @@ class Worker:
             except BlockingIOError:
                 return
             calls = await asyncio.to_thread(completed_calls, self.log_dir)
-            await self._score_missing(calls, CODE)
+            await self._code(calls)
             for name in self.judges:
                 try:
-                    await self._score_missing(calls, (name,), judge=name)
+                    await self._judge(calls, name)
                 except (Exception, SystemExit):
                     log.exception("Monitoring judge %s failed. Missing results will be retried.", name)
 
-    async def _score_missing(self, calls: list[dict], modes: tuple[str, ...], *, judge: str | None = None):
-        missing = [trace for trace in calls if set(modes) - trace["monitoring"].keys()]
-        if not missing:
-            return
-        model = measure.model_of(judge) if judge else None
+    async def _code(self, calls: list[dict]) -> None:
+        missing = [trace for trace in calls if set(CODE) - trace["monitoring"].keys()]
         for first in range(0, len(missing), BATCH_SIZE):
             batch = missing[first : first + BATCH_SIZE]
-            verdicts, notes, _ = await measure.evaluate(
-                batch, judged=(judge,) if judge else (), batch=bool(judge)
-            )
+            verdicts, notes, _ = await measure.evaluate(batch)
             for trace in batch:
                 cid = trace["call_id"]
                 scores = {
-                    name: {"fail": verdicts[name][cid], "model": model}
-                    for name in modes
+                    name: {"fail": verdicts[name][cid], "model": None}
+                    for name in CODE
                     if name not in trace["monitoring"] and cid in verdicts.get(name, {})
                 }
-                if scores and (self.log_dir / "calls" / f"{cid}.jsonl").is_file():
-                    evidence = [note.removeprefix(f"- {cid} ") for note in notes
-                                if note.startswith(f"- {cid} {judge + ':' if judge else ''}")]  # fmt: skip
-                    self.observer.emit(cid, "monitor_score", {"scores": scores, "evidence": evidence})
+                self._save(cid, scores, notes)
+
+    async def _judge(self, calls: list[dict], name: str) -> None:
+        model = monitoring_judges.models()[name]
+        missing = [trace for trace in calls if trace["monitoring"].get(name, {}).get("model") != model]
+        for first in range(0, len(missing), BATCH_SIZE):
+            scores, notes = await monitoring_judges.score(name, missing[first : first + BATCH_SIZE])
+            for cid, score in scores.items():
+                self._save(cid, {name: score}, notes)
+
+    def _save(self, cid: str, scores: dict, notes: list[str]) -> None:
+        if scores and (self.log_dir / "calls" / f"{cid}.jsonl").is_file():
+            evidence = [note.removeprefix(f"- {cid} ") for note in notes if note.startswith(f"- {cid} ")]
+            self.observer.emit(cid, "monitor_score", {"scores": scores, "evidence": evidence})
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--judges", action="store_true", help="include paid judge scoring")
+    parser.add_argument(
+        "--calibrate", action="store_true", help="validate Modal judges on the held-out set (paid)"
+    )
     args = parser.parse_args()
     settings = load_settings()
     gate = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES)
     observer = Observer(EventBus(), settings.log_dir, mask=lambda text: gate.mask(text)[0])
+    if args.calibrate:
+        asyncio.run(monitoring_judges.calibrate(settings.log_dir))
+        return
     worker = Worker(settings.log_dir, observer, judges=JUDGES if args.judges else ())
     asyncio.run(worker.score())
 

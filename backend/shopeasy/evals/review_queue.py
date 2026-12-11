@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import json
 import logging
 import random
@@ -16,6 +17,7 @@ from shopeasy.evals.monitoring import CODE, JUDGES, completed_calls
 log = logging.getLogger(__name__)
 TZ = ZoneInfo("Africa/Casablanca")
 NOTICE = "review-queue.json"
+ACTIONS = "review-actions.jsonl"
 
 
 def load_labels(path: Path) -> dict[str, list[dict]]:
@@ -85,6 +87,36 @@ def latest(log_dir: Path) -> dict | None:
         return json.loads((log_dir / NOTICE).read_text())
     except FileNotFoundError:
         return None
+
+
+def actions(log_dir: Path, call_id: str) -> list[dict]:
+    try:
+        with (log_dir / ACTIONS).open() as file:
+            fcntl.flock(file, fcntl.LOCK_SH)
+            return [row for line in file if (row := json.loads(line))["call_id"] == call_id]
+    except FileNotFoundError:
+        return []
+
+
+def add_action(log_dir: Path, call_id: str, action: str, label: dict | None, note: str) -> dict:
+    """Keep raw calls in the trace store. Candidates carry only the call id and review context."""
+    with (log_dir / ACTIONS).open("a+") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        file.seek(0)
+        rows = [json.loads(line) for line in file]
+        if prior := next((r for r in rows if r["call_id"] == call_id and r["action"] == action), None):
+            return prior
+        row = {"call_id": call_id, "action": action, "note": note, "at": datetime.now(TZ).isoformat(),
+               "review_at": label["at"] if label else None}  # fmt: skip
+        if action == "judge":
+            by_split = dict.fromkeys(("train", "dev", "test"), 0)
+            row["verdict"] = label["verdict"]
+            for prior in rows:
+                if prior.get("split") in by_split and prior.get("verdict") == row["verdict"]:
+                    by_split[prior["split"]] += 1
+            row["split"] = min(by_split, key=by_split.__getitem__)
+        file.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return row
 
 
 async def run_daily(log_dir: Path, reviews_path: Path) -> None:
