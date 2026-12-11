@@ -55,12 +55,22 @@ def route_known(trace: dict) -> list[str]:
 def authorized_tools(trace: dict) -> list[str]:
     out = []
     for b in trace["brain_turns"]:
-        allowed = {t for sp in b.get("specialists") or [] for t in LOADOUTS.get(sp, ())}
-        allowed |= {
-            t for r in b.get("route") or [] for t in LOADOUTS.get(SPECIALIST_TOOLS.get(r.get("name"), ""), ())
-        }
-        out += [f"turn {b['turn']}: {c['tool']} not in the loadout of {b.get('specialists') or 'any routed specialist (no route logged)'}"
-                for c in b.get("shop_calls") or [] if c["tool"] not in allowed]  # fmt: skip
+        specialists = set(b.get("specialists") or [])
+        specialists.update(SPECIALIST_TOOLS.get(r.get("name")) for r in b.get("route") or [])
+        if b.get("unfinished"):  # a timeout loses the graph result, but the started nodes were recorded
+            specialists.update(step for step in b.get("steps") or [] if step in LOADOUTS)
+        allowed = {tool for name in specialists for tool in LOADOUTS.get(name, ())}
+        for call in b.get("shop_calls") or []:
+            name = call.get("specialist")
+            if name:
+                if name in specialists and call["tool"] in LOADOUTS.get(name, ()):
+                    continue
+                owner = f"routed specialist {name}"
+            else:  # older traces have only the tool name
+                if call["tool"] in allowed:
+                    continue
+                owner = "any routed specialist"
+            out.append(f"turn {b['turn']}: {call['tool']} not in the loadout of {owner}")
     return out
 
 

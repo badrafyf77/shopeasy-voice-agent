@@ -92,6 +92,23 @@ def test_identity_first_and_own_orders():
     assert stages.authorized_tools(t) == []
 
 
+def test_authorized_tools_uses_started_specialists_when_an_attempt_times_out():
+    turn = {
+        "turn": 4,
+        "unfinished": True,
+        "route": [],
+        "specialists": [],
+        "steps": ["supervisor", "faq", "returns_refunds", "refund_reviewer"],
+        "shop_calls": [
+            {"specialist": "faq", "tool": "search_docs"},
+            {"specialist": "returns_refunds", "tool": "propose_return"},
+        ],
+    }
+    assert stages.authorized_tools(trace(brain_turns=[turn])) == []
+    turn["shop_calls"].append({"specialist": "faq", "tool": "propose_return"})
+    assert "propose_return" in stages.authorized_tools(trace(brain_turns=[turn]))[0]
+
+
 def test_rogan_gladen_and_the_bootstrap_range():
     assert rogan_gladen(0.5, 1, 1) == 0.5
     assert rogan_gladen(0.5, 0.5, 0.5) is None

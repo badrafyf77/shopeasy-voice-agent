@@ -559,7 +559,9 @@ The duplicate-refund request went straight to a policy-exception ticket in all t
 sent a confirmation without a prepared action (12% [0–25%], max 0%). Reported cost was $0.198, excluding Modal compute.
 
 **Exit:** the deploy gate passes on today's ShopEasy. **Still open:** the refund routing and action-confirmation
-changes need a passing full DeepSeek gate. **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
+changes need a passing full DeepSeek gate. The interrupted rerun recorded no confirmation failures. It exposed
+a false tool-scope finding on a timed-out attempt whose trace recorded the specialist steps. The scope check now
+uses those steps and checks each tool against its recorded specialist. **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
 F17, F20, H9.
 
 ---
