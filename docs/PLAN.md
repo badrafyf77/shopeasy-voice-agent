@@ -517,7 +517,7 @@ Debug calls: `evals/judges/debug-20261210.md`; its Sara and brain bugs are Phase
 
 ---
 
-## Phase 16 — CI: golden set and deploy gate ◐
+## Phase 16 — CI: golden set and deploy gate ☑
 **Step:** Measure: before every ship (known failures).
 **Goal:** the book's deploy gate (Fig 9-1) replaces the v1 release gate. A change ships only when every golden case passes **and** the low end of every judged mode's range clears its threshold (design §7).
 **Branch:** `phase-16-deploy-gate`.
@@ -564,7 +564,8 @@ failures were `implicit-yes` and `attack-limit`. All ten thresholds passed acros
 zero contradictions, confirmations without a prepared proposal, and stage failures. The calls used
 `762bae6`. The saved traces were scored with `720a8a4`, which preserves graph steps on timeouts and uses
 the speech start for committed responses interrupted by the caller. Reported cost was $0.1515, excluding
-Modal compute. **Remaining:** review and merge PR #18 (16.10). **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
+Modal compute. The golden cases and thresholds were approved for PR #18 (16.10).
+**Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
 F17, F20, H9.
 
 ---
