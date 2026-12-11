@@ -26,22 +26,27 @@ def make_lm(
     if timeout_s:
         extra["timeout"] = timeout_s
     if model.startswith("modal/"):  # served on Modal, OpenAI-compatible; auth is Bearer <key>.<secret>
+        url_var = "MODAL_BRAIN_BASE_URL" if model == os.getenv("MODAL_BRAIN_MODEL") else "MODAL_BASE_URL"
+        api_base = os.environ[url_var]
         _register_modal()
         api_key = f"{os.environ['MODAL_KEY']}.{os.environ['MODAL_SECRET']}"
-        extra["api_base"] = os.environ["MODAL_BASE_URL"]
+        extra["api_base"] = api_base
     return dspy.LM(model, api_key=api_key, temperature=1.0, max_tokens=16000, cache=not serving,
                    num_retries=num_retries, **extra)  # fmt: skip
 
 
 def _register_modal() -> None:
-    """Declare Modal to DSPy: its model table does not know Kimi, so native tool calls would be refused."""
+    """Declare native tool support for models served on Modal."""
     from dspy._vendor.lm15.compat import OpenAIChatCompat
     from dspy._vendor.lm15.features import AccessPolicy
     from dspy._vendor.lm15.registry import ProviderDefinition
     from dspy.lm15 import ModelSupport, register_provider
 
+    # The registration stays the same for all LMs. Each LM uses its explicit api_base.
     access = AccessPolicy(
-        provider="modal", env_keys=("MODAL_API_KEY",), base_url=os.environ["MODAL_BASE_URL"]
+        provider="modal",
+        env_keys=("MODAL_API_KEY",),
+        base_url=os.getenv("MODAL_BASE_URL") or os.environ["MODAL_BRAIN_BASE_URL"],
     )
     definition = ProviderDefinition.chat(
         access, compat=OpenAIChatCompat.preset("vllm")

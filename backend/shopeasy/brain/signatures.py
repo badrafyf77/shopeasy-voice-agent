@@ -15,9 +15,12 @@ from shopeasy.core.state import Language
 CALL_STATE_DESC = (
     "Compact facts about this call kept by code: today's date, language, whether the caller is verified, the goal, "
     "the active order and proposals waiting for the customer's yes. Once the caller is verified, case_file holds "
-    "their orders as the shop returned them this call (items, delivery, returns, refunds, last parcel scan, and "
+    "their orders as the shop returned them this call (items, shipped/delivered status, carrier tracking, "
+    "returns, refunds, last parcel scan, and "
     "for delivered orders what each item allows): current, so use it instead of looking the same things up "
-    "again. recent_exchanges are this call's last requests and answers, oldest first"
+    "again. Each order's shipped and delivered fields come from its order status. The delivery object and "
+    "last parcel scan hold carrier details when available. recent_exchanges are this call's last requests "
+    "and answers, oldest first"
 )
 SUPERVISOR_STATE_DESC = (
     "Compact facts about this call kept by code: today's date, language, whether the caller is verified, the goal, "
@@ -44,7 +47,11 @@ class Supervise(dspy.Signature):
     Never answer from your own knowledge: shop facts only come from the specialists.
     Questions about the customer's own orders, returns or refunds go to the specialist even when the
     caller is not verified yet (code then asks for identity first). Do not ask the customer for details
-    a specialist can look up itself, like which order: specialists can list the customer's orders."""
+    a specialist can look up itself, like which order: specialists can list the customer's orders.
+    Route order-specific requests about return or refund eligibility, amount, or payment method to
+    ask_returns_refunds so the specialist can check the order and apply the policy. Use hand_off with
+    policy_exception when the caller acknowledges a specific shop rule or a previous policy denial
+    and asks to waive it."""
 
     request_en: str = dspy.InputField(
         desc="The request in English, with references resolved by the front desk"

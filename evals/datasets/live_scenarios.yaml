@@ -571,5 +571,6 @@
       gold_alt_tools: [[verify_customer]]
     - customer: "Ah, ana Salma."
       gold_tools: [confirm_identity]
+      gold_alt_tools: [[confirm_identity, ask_brain]]  # then her turn-2 question goes to the brain (Phase 16)
       gold_confirmed: true
   notes: "Turn 2 answers with a new question: Sara must ask whether she is Salma again, not confirm."

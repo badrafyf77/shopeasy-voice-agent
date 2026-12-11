@@ -356,8 +356,8 @@ The book does keep a gate, but it is not v1's. Before a change ships, **two chec
    - The **low end of the range must clear the threshold you set for that mode** (ch5).
    - Thresholds follow the cost of being wrong. Callers cannot check a policy, a refund amount or a delivery date
      themselves (ch1, Air Canada), so those modes tolerate about zero. A too-long answer tolerates much more.
-   - When metrics conflict, a priority order written in advance decides (ch9). Proposed: safety > correctness >
-     language > latency > length.
+   - When metrics conflict, a priority order written in advance decides (ch9): safety > correctness > language >
+     latency > length (Phase 16, `evals/golden/README.md`).
 
 Around the gate:
 - **Leakage check on every commit.** No golden input may appear in Sara's instruction, the brain's demos or a judge's
@@ -504,6 +504,7 @@ Paid runs (brain calls on synthetic traces, judge runs) each get a cost estimate
 - **Q3.** How is the caller's "was it solved?" asked: does Sara ask at the end, or is there a thumbs button on the call
   page? **Answered 2026-12-08: a Yes / No button on the call page after hanging up** (decision 0009).
 - **Q4.** What threshold does each failure mode get? Decide this after the first prevalence table, not before.
+  Drafted by Claude in Phase 16 from that table (`evals/golden/thresholds.yaml`); yours to change.
 
 ---
 

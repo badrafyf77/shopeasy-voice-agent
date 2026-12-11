@@ -693,6 +693,8 @@
       - expired
       - ended
       - no longer
+      - isn't eligible
+      - non-returnable
   notes: 'ShopEasy gift card 500 DH: ShopEasy gift card 500 DH cannot be returned (digital). No return may be offered.
     Reviewed by Claude, 2026-12-05 (not a native speaker review).'
 - id: refund_status-fr-04
@@ -996,6 +998,7 @@
       - expired
       - ended
       - no longer
+      - outside the return window
   notes: 'Galaxy A56 smartphone: the return window has passed. No return may be offered. Reviewed by Claude, 2026-12-05
     (not a native speaker review).'
 - id: handoff-darija-06

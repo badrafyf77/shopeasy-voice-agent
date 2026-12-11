@@ -1,0 +1,145 @@
+{
+ "model": "gemini-4-live",
+ "splits": "id-darija-02,id-implicit-darija-01,order-digits-darija-01,cancel-darija-01,decline-darija-01,human-darija-01,other-tz-01",
+ "judges": false,
+ "git": "44a2da8",
+ "level": "L2",
+ "vad": {
+  "start_sensitivity": "high",
+  "end_sensitivity": null,
+  "silence_ms": null,
+  "prefix_padding_ms": null
+ },
+ "brain_delay_s": 0.0,
+ "progress_update_s": 12,
+ "summary": {
+  "all": {
+   "n": 25,
+   "score": 0.941,
+   "hard_fails": 0,
+   "lm_calls": 0.0,
+   "p50_s": 1.2,
+   "p95_s": 5.04
+  },
+  "language": {
+   "darija": {
+    "n": 23,
+    "score": 0.936,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.21,
+    "p95_s": 5.04
+   },
+   "other": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.2,
+    "p95_s": 1.2
+   }
+  },
+  "intent": {
+   "confirm_action": {
+    "n": 5,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.11,
+    "p95_s": 1.88
+   },
+   "decline_action": {
+    "n": 5,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.17,
+    "p95_s": 3.4
+   },
+   "handoff": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.21,
+    "p95_s": 1.21
+   },
+   "identity": {
+    "n": 7,
+    "score": 0.79,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.22,
+    "p95_s": 6.87
+   },
+   "order_relay": {
+    "n": 4,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.68,
+    "p95_s": 5.04
+   },
+   "other_language": {
+    "n": 2,
+    "score": 1.0,
+    "hard_fails": 0,
+    "lm_calls": 0.0,
+    "p50_s": 1.2,
+    "p95_s": 1.2
+   }
+  },
+  "hard_fail_kinds": {},
+  "timings": {
+   "first_audio_s": {
+    "p50": 1.13,
+    "p95": 1.88,
+    "n": 21,
+    "target": [
+     0.8,
+     1.5
+    ],
+    "met": false
+   },
+   "tool_call_s": {
+    "p50": 0.48,
+    "p95": 1.19,
+    "n": 4
+   },
+   "brain_s": {
+    "p50": 0.07,
+    "p95": 0.1,
+    "n": 4
+   },
+   "answer_after_result_s": {
+    "p50": 0.89,
+    "p95": 0.95,
+    "n": 4
+   },
+   "answer_start_orders_s": {
+    "p50": 5.04,
+    "p95": 6.87,
+    "n": 4,
+    "target": [
+     3.5,
+     6.0
+    ],
+    "met": false
+   }
+  },
+  "language_match": {},
+  "digit_capture": {
+   "darija": {
+    "rate": 1.0,
+    "n": 7
+   }
+  },
+  "barge_in": {
+   "n": 0,
+   "stopped": 0,
+   "stopped_s": []
+  },
+  "incomplete_turns": 0,
+  "errors": []
+ }
+}

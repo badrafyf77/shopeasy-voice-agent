@@ -31,6 +31,14 @@ def _order_key(order_id: str) -> str:
     return f"SE-{key[2:]}" if re.fullmatch(r"SE\d+", key) else order_id.strip().upper()
 
 
+def _delivery_progress(status: str) -> dict[str, bool]:
+    """The shop's order status records progress independently of carrier data."""
+    return {
+        "shipped": status in ("shipped", "out_for_delivery", "delivered"),
+        "delivered": status == "delivered",
+    }
+
+
 class ShopError(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(f"{code}: {message}")
@@ -152,6 +160,7 @@ class Shop:
         return {
             "order_id": o["id"],
             "status": o["status"],
+            **_delivery_progress(o["status"]),
             "ordered_on": o["ordered_on"],
             "delivered_on": o["delivered_on"],
             "payment_method": o["payment_method"],
@@ -197,17 +206,16 @@ class Shop:
 
     def track_delivery(self, caller: Caller, order_id: str) -> dict:
         o = self._own_order(caller, order_id)
+        progress = {"order_id": o["id"], "order_status": o["status"], **_delivery_progress(o["status"])}
         d = self.conn.execute("SELECT * FROM deliveries WHERE order_id = ?", (o["id"],)).fetchone()
         if d is None:
-            return {"order_id": o["id"], "order_status": o["status"], "shipped": False}
+            return progress
         events = self.conn.execute(
             "SELECT happened_on, status, location FROM tracking_events WHERE delivery_id = ? ORDER BY id",
             (d["id"],),
         ).fetchall()
         return {
-            "order_id": o["id"],
-            "order_status": o["status"],
-            "shipped": o["status"] in ("shipped", "out_for_delivery", "delivered"),
+            **progress,
             "carrier": d["carrier"],
             "tracking_number": d["tracking_number"],
             "delivery_status": d["status"],
@@ -227,6 +235,7 @@ class Shop:
         o = self._own_order(caller, order_id)
         delivered_on = date.fromisoformat(o["delivered_on"]) if o["delivered_on"] else None
         out["order_id"], out["items"] = o["id"], []
+        out.update(_delivery_progress(o["status"]))
         for i in self._items(o["id"]):
             args = dict(
                 category=i["category"],

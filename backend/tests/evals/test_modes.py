@@ -1,9 +1,12 @@
 """Phase 15 evaluators: code checks, stage checks, rate correction and the judge prompt (all free)."""
 
+import json
+
 from shopeasy.evals import stages
 from shopeasy.evals.modes import darija_latin, judge, waiting_talk, wrong_language, yes_without_action
 from shopeasy.evals.modes.common import detect, languages, timeline
 from shopeasy.evals.rates import corrected, rogan_gladen
+from shopeasy.observability.trace import load_trace
 
 
 def trace(*steps, brain_turns=()):
@@ -90,6 +93,40 @@ def test_identity_first_and_own_orders():
     assert "before identity" in stages.identity_first(t)[0]
     assert "not one of the caller's orders" in stages.own_orders(t)[0]
     assert stages.authorized_tools(t) == []
+
+
+def test_authorized_tools_uses_started_specialists_when_an_attempt_times_out(tmp_path):
+    turn = {
+        "turn": 4,
+        "unfinished": True,
+        "route": [],
+        "specialists": [],
+        "steps": ["supervisor", "faq", "returns_refunds", "refund_reviewer"],
+        "shop_calls": [
+            {"specialist": "faq", "tool": "search_docs"},
+            {"specialist": "returns_refunds", "tool": "propose_return"},
+        ],
+    }
+    path = tmp_path / "call.jsonl"
+    event = {"kind": "brain_turn", "at": "2026-12-11T00:00:00+00:00", "call_id": "call", "data": turn}
+    path.write_text(json.dumps(event) + "\n")
+    assert stages.authorized_tools(load_trace(path)) == []
+    turn["shop_calls"].append({"specialist": "faq", "tool": "propose_return"})
+    path.write_text(json.dumps(event) + "\n")
+    assert "propose_return" in stages.authorized_tools(load_trace(path))[0]
+
+
+def test_relay_uses_when_sara_started_before_a_caller_interruption():
+    t = trace(ask(1), say(2, "Are you there?", "customer"), say(2, "Your refund is approved."))
+    for seconds, step in zip((1, 4, 6), t["steps"], strict=True):
+        step["at"] = f"2026-12-11T00:00:{seconds:02}Z"
+    t["raw"] = [
+        {"at": "2026-12-11T00:00:02Z", "dir": "out", "partial": True, "text": "Your refund"},
+        {"at": "2026-12-11T00:00:05Z", "dir": "out", "partial": False, "text": "Your refund is approved."},
+    ]
+    assert stages.relayed(t) == []
+    t["steps"].pop()  # no committed Sara line, as when the raw output was muted
+    assert stages.relayed(t)
 
 
 def test_rogan_gladen_and_the_bootstrap_range():

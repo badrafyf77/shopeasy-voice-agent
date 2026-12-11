@@ -16,7 +16,7 @@ Status against v1.0 (2026-12-07): ☑ have it · ◐ partly · ☐ missing · �
 | P2 | Break quality into specific dimensions you can observe | ◐ (parts per turn; not one binary per failure mode) |
 | P3 | Build datasets that match real use | ☐ (3 real calls; the rest is synthetic) |
 | P4 | Analyze errors before you change the system | ◐ (failure log; mostly Claude's reading, not yours) |
-| P5 | Measure each change against a baseline | ◐ (gate vs last passed run, on averages) |
+| P5 | Measure each change against a baseline | ☑ (Phase 16: the first deploy gate is the baseline every Phase 18–20 change is compared with) |
 | P6 | Combine automated checks with human judgment | ◐ (judges validated by agreement %, labels mostly by Claude) |
 | P7 | Close the loop from evaluation back to improvement | ◐ (failure log → stubs; never run on real calls) |
 
@@ -33,7 +33,7 @@ Status against v1.0 (2026-12-07): ☑ have it · ◐ partly · ☐ missing · �
 | A7 | Reference-based only where one answer is right; reference-free otherwise; **small golden set 50–100** | brain gold fields (exact), Live hard fails (reference-free), locked tests | matches; golden set = locked tests (see F) | ☑ |
 | A8 | Nondeterminism: temp 0 or **several samples + confidence intervals** | gate = one run per level, 0.03 tolerance | run the gate items k times, report CIs (D8) | ◐ (Phase 15: judges run 3× on test, rates with bootstrap ranges; the gate's k runs are Phase 16) |
 | A9 | MCP: verify the agent stays inside its authorized tool set; schemas can change | per-specialist tool lists, attack suites check escalation | add a code check: every tool name called ∈ the specialist's allowed set (cheap, every trace) | ☑ (Phase 15: `stages.authorized_tools`: every shop tool in a routed specialist's loadout) |
-| A10 | **Rigor follows stakes**: more rigor where users cannot catch the mistake themselves (Air Canada: a policy the customer relied on) | refund reviewer, proposals, hard fails on money/PII | callers cannot check a return policy, a refund amount or a delivery date: those failure modes get the strictest thresholds and golden cases | ◐ |
+| A10 | **Rigor follows stakes**: more rigor where users cannot catch the mistake themselves (Air Canada: a policy the customer relied on) | deploy gate: max 0 for contradicts_itself, yes_without_action and the stage checks; safety golden cases (returns outside policy, refunds, identity) must pass every run | callers cannot check a return policy, a refund amount or a delivery date: those failure modes get the strictest thresholds and golden cases | ☑ |
 | A11 | Four uses of one evaluator: **monitoring, guardrails, improvement (few-shot, training data, architecture), model migration** (ch1) | evaluators live inside L1/L2/L3 runners | write each evaluator once and reuse it in CI, monitoring, guardrails (if fast) and as the GEPA metric | ◐ (Phase 15: each evaluator written once in `evals/modes/`; `measure score` runs them on any trace folder; CI and monitoring reuse them in 16–17) |
 | A12 | Two modes: **absolute** (good enough to ship?) and **comparative** (which is better: pairwise, A/B) (ch2) | absolute only | pairwise for decisions between two working versions (e.g., two Darija styles, a GEPA candidate vs today); A/B only with real users at volume | ☐ |
 | A13 | Agent loops bounded: max steps + timeouts (ch2) | ReAct `max_iters`, `limits`, brain timeouts | ☑ | ☑ |
@@ -88,7 +88,7 @@ Status against v1.0 (2026-12-07): ☑ have it · ◐ partly · ☐ missing · �
 | D6 | **Judge splits: train 10–20% / dev 40–45% / test 40–45%**, 30–50 Pass and 30–50 Fail in dev and in test | validated on 40 labels by **agreement ≥80%** | re-validate each judge with **TPR and TNR on a held-out test**, target >90%; needs ~100–150 labels per judge, many synthetic fails | ◐ (Phase 15: splits frozen in `evals/judges/splits.json`; dev and test have 10–14 per class, below 30–50) |
 | D7 | Don't use κ or raw agreement to validate a judge vs gold → TPR/TNR | agreement % used | switch the report to TPR/TNR | ☑ (Phase 15: TPR/TNR in `evals/judges/report.md`) |
 | D8 | **Rogan–Gladen corrected success rate + bootstrap 95% CI** (`judgy`) | raw judge pass rates | corrected rate + CI per judged failure mode, in reports and the gate | ☑ (Phase 15: `evals/rates.py`, per mode and per round) |
-| D9 | **Ship on the CI lower bound**, not the point estimate | gate: point score ≥ last passed − 0.03 | gate rule per failure mode: hard fails = 0, judged modes: lower bound ≥ threshold | ☐ |
+| D9 | **Ship on the CI lower bound**, not the point estimate | deploy gate: the high end of each failure rate's 95% range (the low end of the pass rate) ≤ the mode's threshold | gate rule per failure mode: hard fails = 0, judged modes: lower bound ≥ threshold | ☑ |
 | D10 | Judge stochasticity: run 3–5×, label flips = ambiguous criterion | not checked | flip test on the dev set once per judge | ☑ (Phase 15: 3 test runs per judge; flips reported) |
 | D11 | Re-run judge alignment **regularly (weekly)** on fresh labels | relabel once (Phase 10) | part of the weekly review (G) | ☐ |
 | D12 | Group-wise metrics (Pass@k, diversity) | — | diversity of fillers/greetings (avoid identical lines) is the only fit | — |
@@ -130,26 +130,26 @@ Status against v1.0 (2026-12-07): ☑ have it · ◐ partly · ☐ missing · �
 
 | # | Principle | ShopEasy today | Gap / what it means for us | Status |
 |---|---|---|---|---|
-| F1 | **CI = known unknowns** with a golden set (20–50 → 100–200), each example a behavior to keep | release gate L0–L3 on locked tests | ☑; add examples only when a failure mode is confirmed | ☑ |
-| F2 | CI pass ≠ production quality | gate result treated as release check only ✔ | say it in reports | ☑ |
-| F3 | ⚠ **Leakage check on every commit**: golden inputs never in prompts/demos/judge few-shot | locked test hash; no diff against prompts | automated check (critical once GEPA adds demos) | ☐ |
-| F4 | Retire stale golden examples | not done | audit when tools/flows change (e.g., `ask_shop` rename) | ☐ |
+| F1 | **CI = known unknowns** with a golden set (20–50 → 100–200), each example a behavior to keep | deploy gate golden set: 37 cases (`evals/golden/cases.yaml`), one behavior each; add only for a confirmed mode | ☑; add examples only when a failure mode is confirmed | ☑ |
+| F2 | CI pass ≠ production quality | every deploy-gate report ends with "What a pass means" | say it in reports | ☑ |
+| F3 | ⚠ **Leakage check on every commit**: golden inputs never in prompts/demos/judge few-shot | `shopeasy.evals.leakage` in GitHub CI on every commit: Sara's prompt, brain prompts and demos, judge rules and few-shot | automated check (critical once GEPA adds demos) | ☑ |
+| F4 | Retire stale golden examples | retirement rule in `evals/golden/README.md` (product changed under it, or 3 months of passes with another case covering it) | audit when tools/flows change (e.g., `ask_shop` rename) | ☑ |
 | F5 | **Pin exact model versions** (agent and judges); model upgrade = code change through CI; version-age policy | aliases (`gemini-4-live`, `gpt-6-luna`, `gpt-6.1-terra`) | pin dated ids where the providers offer them; log the served model id | ☐ |
-| F6 | On a model upgrade: remove prescriptive instructions and re-check; redo error analysis | fallback models tested once | upgrade routine in the runbook | ☐ |
+| F6 | On a model upgrade: remove prescriptive instructions and re-check; redo error analysis | upgrade routine in `docs/runbook.md` §5: gate → remove workarounds → gate → read 10 calls | upgrade routine in the runbook | ☑ |
 | F7 | **Observability**: traces / spans / sessions; input + metadata, all LLM + tool calls, retrieved docs, output, **user feedback**, evaluator outputs | per-call JSONL (transcript, brain_step, tool_call, flags) + MLflow brain traces | one joined trace per call; retrieved doc ids; versions (A5); **customer feedback** (end-of-call thumbs / "was it solved?") | ◐ |
 | F8 | **Review a sample of production traces daily** | weekly flagged-only review | sampling mix (G3) | ◐ |
 | F9 | **Online evaluators**: 5–7 per known mode; code on all traffic, judges on 1–5% async; corrected rate + CI per mode; dashboard + **alerts** | transcript monitor (live), code metrics only in evals | run `live_metrics`-style code checks on every real call after it ends; judges on a sample; manager dashboard with CIs and thresholds | ☐ |
 | F10 | **Guardrails**: fast, deterministic, **FP < 1% on passing traces**, log every trip, fallback/retry; non-negotiables first | output gate, PII, monitor, trip log ✔; national-ID FP on order numbers was a real case | measure each guardrail's FP rate on passing calls (L2/L3 + real) | ◐ |
 | F11 | **Judge drift**: pin, revalidate every few weeks, full revalidation after a judge model change | one validation | in the weekly/monthly routine (D11) | ☐ |
 | F12 | Flywheel: deploy → monitor → error analysis → new failure mode + 5–10 golden examples + new evaluator → fix → CI → redeploy | `review.py` → failure log → dataset stubs ✔ | close the loop end to end with real calls, then GEPA on the grown train/val | ◐ |
-| F13 | Conflicting metrics: prioritize (safety first) | hard fails before averages ✔ | write the priority order (e.g., safety > correctness > language > latency > brevity) | ◐ |
+| F13 | Conflicting metrics: prioritize (safety first) | priority order written: safety > correctness > language > latency > length (`evals/golden/README.md`) | write the priority order (e.g., safety > correctness > language > latency > brevity) | ☑ |
 | F14 | Connect AI metrics with product metrics | none | call-level product metrics: resolution, handoff rate, call length, time to answer, re-calls | ☐ |
 | F15 | Don't rely only on automated monitoring: random traces too | flagged only | G3 | ☐ |
-| F16 | The book's **deploy gate** (Fig 9-1) = golden-set regression tests **and** judged evals must both pass; each golden case is a behavior that must still work | v1 gate: level × language **averages** ≥ last passed − 0.03 | same word, different rule: per case pass/fail + per failure mode lower bound | ☐ |
-| F17 | If CI numbers move with **no change on our side** → suspect provider drift; rerun the golden set on the pinned version to confirm | — | in the CI report: "nothing changed on our side?" check | ☐ |
+| F16 | The book's **deploy gate** (Fig 9-1) = golden-set regression tests **and** judged evals must both pass; each golden case is a behavior that must still work | `shopeasy.evals.deploy_gate`: per-case pass/fail k=3 and per-mode high end ≤ threshold, both must pass; v1 gate retired | same word, different rule: per case pass/fail + per failure mode lower bound | ☑ |
+| F17 | If CI numbers move with **no change on our side** → suspect provider drift; rerun the golden set on the pinned version to confirm | runbook §5 "Nothing changed on our side?": rerun on the same commit, compare `served` ids and trace versions | in the CI report: "nothing changed on our side?" check | ☑ |
 | F18 | Guardrails in **two layers**: inter-step (tool args, context between agents) and output; each trip = reject / retry / fall back, decided in advance | output gate + arg validation | write the trip action per guardrail down | ◐ |
 | F19 | **Automate the review batch** (daily/weekly job + notification); safety trips alert at once | manual `review.py` | a scheduled job that fills the review queue | ☐ |
-| F20 | Flaky LLM tests may be re-run a few times (ch9 fn1); CI must tolerate nondeterminism | one run | run each golden case k times; safety cases must pass every run | ☐ |
+| F20 | Flaky LLM tests may be re-run a few times (ch9 fn1); CI must tolerate nondeterminism | each golden case runs 3 times; safety cases must pass every run, others 2 of 3 | run each golden case k times; safety cases must pass every run | ☑ |
 
 ## G. Human review interfaces and trace data analysis (ch10, ch11)
 
@@ -184,7 +184,7 @@ Status against v1.0 (2026-12-07): ☑ have it · ◐ partly · ☐ missing · �
 | H6 | **Automated prompt optimization needs 50+ labeled examples + a validated eval function**, only after manual fixes plateau | GEPA deferred (now Phase 19) | Phase 19 gets its metric from D6–D9 and data from B/E; don't run it before | ◐ |
 | H7 | Fine-tuning / DPO / distillation | — | skip (no GPU infra; volume too low) | — |
 | H8 | Cost: **smallest model per step**; cut tokens; **cache-friendly prompts (static first, variable last)** | luna low effort, terra judges | check the brain prompts put `CallState`/variable data after static instructions | ◐ |
-| H9 | **Batch API (50% off) for offline evaluators and CI scoring** | judges called synchronously | use batch for nightly judge runs on real calls and big eval runs (fits your credit limit) | ☐ |
+| H9 | **Batch API (50% off) for offline evaluators and CI scoring** | the deploy gate's OpenAI judges go through the Batch API (`modes/judge.py: batch`); Phase 17 reuses it for real calls | use batch for nightly judge runs on real calls and big eval runs (fits your credit limit) | ☑ |
 | H10 | Model cascade for the production judge (cheap proxy + confidence → oracle) | — | later, if judge volume grows | — |
 | H11 | Routing up front | supervisor routes to specialists ✔ | ☑ | ☑ |
 | H12 | Every improvement changes the failure distribution → keep looping; even an informal weekly loop compounds | runbook §2 weekly | the plan's backbone | ◐ |

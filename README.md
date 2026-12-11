@@ -128,6 +128,20 @@ uv run python -m shopeasy.evals.run --split val,test --judges    # paid (~$0.11)
 uv run python -m shopeasy.evals.run --rescore evals/reports/<run>    # free: rescore a run with new metrics
 ```
 
+### Compare Luna with DeepSeek on Modal
+
+Set `MODAL_BRAIN_MODEL` and `MODAL_BRAIN_BASE_URL` in `.env.local` using the values in `.env.example`.
+The endpoint uses the `MODAL_KEY` and `MODAL_SECRET` proxy token. Run both models against the same locked test split with one scenario at a time.
+
+```bash
+SHOPEASY_BRAIN_MODEL=openai/gpt-6-luna SHOPEASY_BRAIN_REASONING=low \
+  uv run python -m shopeasy.evals.run --split test --concurrency 1
+SHOPEASY_BRAIN_MODEL=modal/deepseek-ai/DeepSeek-V4.1-Flash-1017 SHOPEASY_BRAIN_REASONING=low \
+  uv run python -m shopeasy.evals.run --split test --concurrency 1
+```
+
+Compare the score, hard fails, and p50/p95 turn latency in the two reports. To use DeepSeek for local calls, set `SHOPEASY_BRAIN_MODEL` to the Modal model in `.env.local` and restart the backend.
+
 ## Live evals (L2)
 
 Sara in typed turns on real Gemini Live. 34 scripted scenarios (`evals/datasets/live_scenarios.yaml`, locked
@@ -163,17 +177,21 @@ uv run python -m shopeasy.evals.live_run --audio --judges    # Live free tier + 
 
 Live's voice detection is set in `config/limits.yaml` (`live.vad`); the brain's reasoning effort with `SHOPEASY_BRAIN_REASONING` (decision 0007).
 
-## Release gate (Phase 8)
+## Deploy gate (Phase 16)
 
-Runs pytest, the brain's locked test, Sara's locked test and the spoken clips, then compares each level and language with the last passed gate and lists every item that scored lower (`evals/reports/gate-*/report.md`). Exit code 1 = do not ship.
+A change ships only when both checks pass (evals book ch9): the golden set (`evals/golden/cases.yaml`, each case run 3 times, safety cases must pass every run) and the failure-mode thresholds on your 8 replayed calls (`evals/golden/thresholds.yaml`, the high end of each rate's 95% range). Method: `evals/golden/README.md`. Exit code 1 = do not ship.
 
 ```bash
-uv run python -m shopeasy.evals.gate    # paid: ~$0.10 OpenAI (brain + judges), Live on the free tier
+uv run python -m shopeasy.evals.deploy_gate    # paid: ~$0.30 (brain, simulator, judges in the Batch API); Live on the free tier
 ```
 
 ```bash
-uv run python -m shopeasy.evals.gate --l1 evals/reports/<run> --l2 evals/reports/live-<run> --l3 evals/reports/l3-<run>    # judge finished runs
+uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>    # decide again on saved runs (free)
 ```
+
+The v1 release gate (Phase 8, `gate-*` reports) is retired. Its runners (`run`, `live_run`, `simulator`) stay.
+GitHub CI checks the prompts available in a clean checkout (`shopeasy.evals.leakage --ci`). The full deploy gate
+checks the judges' local few-shot examples as well.
 
 ## Weekly call review (L4)
 

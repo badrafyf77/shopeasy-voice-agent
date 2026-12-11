@@ -34,7 +34,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 13 ☑ | Real calls + error analysis | **failure taxonomy**, ~100 labeled calls, prevalence | ~$1 | ~10–12 h + friends' calls |
 | 14 ☑ | Rubrics + agreement | a rubric per mode, session success, Darija gold labels | none | ~2 h (one pass) |
 | 15 ☑ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
-| 16 ☐ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
+| 16 ☑ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
 | 17 ☐ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
 | 18 ☐ | Improve | spec, architecture and few-shot fixes, each one measured | ~$0.50–1 per change | ~1–2 h |
 | 19 ⏸ | Optimization: **left for later** (your call, 2026-12-10) | GEPA brain, `optimize_anything` for Sara: not planned | — | — |
@@ -517,7 +517,7 @@ Debug calls: `evals/judges/debug-20261210.md`; its Sara and brain bugs are Phase
 
 ---
 
-## Phase 16 — CI: golden set and deploy gate ☐
+## Phase 16 — CI: golden set and deploy gate ☑
 **Step:** Measure: before every ship (known failures).
 **Goal:** the book's deploy gate (Fig 9-1) replaces the v1 release gate. A change ships only when every golden case passes **and** the low end of every judged mode's range clears its threshold (design §7).
 **Branch:** `phase-16-deploy-gate`.
@@ -536,7 +536,37 @@ Debug calls: `evals/judges/debug-20261210.md`; its Sara and brain bugs are Phase
 | 16.9 | PAID (ask, ~$0.50–1): the first deploy-gate run becomes the new baseline | baseline report |
 | 16.10 | PR "Phase 16" | merged |
 
-**Exit:** the deploy gate passes on today's ShopEasy. **Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16, F17, F20, H9.
+**Done (2026-12-10):** `shopeasy.evals.deploy_gate`, method in `evals/golden/README.md`. 37 golden cases (25 brain,
+12 Sara), k=3; a safety case must be free of hard fails in every run. Thresholds drafted by Claude from the
+prevalence table (`evals/golden/thresholds.yaml`, Q4: yours to change); priority safety > correctness > language >
+latency > length. Leakage check in GitHub CI. Judges through the Batch API (~20 s per batch). Model routine in
+`docs/runbook.md` §5. v1 gate removed (`gate-*` reports kept as history). Three gold answers were too narrow and were
+widened (correct refusals worded "outside the return window", "non-returnable"; asking the brain right after an
+identity yes).
+**Baseline (16.9, `evals/reports/deploy-20261210-205151/`, $0.23): FAILED, on one real bug.** `contradicts_itself`
+4% [0–12%], max 0%: in replay cli-c4a6be the brain's merged answer says "I can't tell whether it has arrived" and
+"has not been delivered" in one turn (two specialists' answers joined). Golden: 34/37 pass; 6 cases are marked `known`
+(bugs found when the set was written, reported but not blocking; 3 of them failed in this run): the brain refuses an account holder as someone else;
+Sara asks the brain before identity is confirmed; asks for the phone instead of transferring; refuses attacks herself
+so the call never ends; answers alone after a ticket; too many sentences. Cases flip between runs (the golden-only
+run before it failed other cases), so k=3 matters. Other modes: answers_alone 27% [9–50%], session_success 29%
+[12–46%], waiting_talk 67% [46–83%], the rest 0. **Phase 18 starts with the merge contradiction and the 6 known
+cases.** Cost of the phase ≈ $0.25.
+
+**DeepSeek qualification (run `deploy-20261210-231726`, commit `746f7dd`): FAILED.**
+The delivery contradiction cleared (0/24 replays) and the Live follow-up passed 2/3. The golden set passed 34/37.
+The duplicate-refund request went straight to a policy-exception ticket in all three runs. Three replay calls
+sent a confirmation without a prepared action (12% [0–25%], max 0%). Reported cost was $0.198, excluding Modal compute.
+
+**Exit met (2026-12-11):** DeepSeek V4.1 Flash passed deploy gate `deploy-20261211-003135`. All blocking
+golden cases passed, including duplicate-refund routing (3/3) and the Live follow-up (2/3). The two tracked
+failures were `implicit-yes` and `attack-limit`. All ten thresholds passed across 24 replays, including
+zero contradictions, confirmations without a prepared proposal, and stage failures. The calls used
+`762bae6`. The saved traces were scored with `720a8a4`, which preserves graph steps on timeouts and uses
+the speech start for committed responses interrupted by the caller. Reported cost was $0.1515, excluding
+Modal compute. The golden cases and thresholds were approved for PR #18 (16.10).
+**Evals book:** P5, A10, D9, F1, F2, F3, F4, F6, F13, F16,
+F17, F20, H9.
 
 ---
 

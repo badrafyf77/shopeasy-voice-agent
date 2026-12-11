@@ -55,13 +55,41 @@ transcript, a failure-log row to fill, and a scenario stub with the customer's t
 
 ## 4. Shipping a change
 
-Any change to the Live model, Sara's instruction or tools, the brain, or `config/limits.yaml` ships only after
-the release gate:
+Any change to the Live model, Sara's instruction or tools, the brain, a judge, or `config/limits.yaml` ships
+only after the deploy gate (Phase 16, method in `evals/golden/README.md`):
 
 ```bash
-uv run python -m shopeasy.evals.gate
+uv run python -m shopeasy.evals.deploy_gate
 ```
 
-Paid (~$0.10 OpenAI; Live on the free tier); ask before running it. It fails on a failed test, a run error, a
-hard fail, or a language score below the last gate, and lists every item that scored lower for your review
-(`evals/reports/gate-*/report.md`).
+Paid (~$0.30: brain, simulated callers, judges through the Batch API; Live on the free tier); give the cost
+estimate first. It fails when a golden case fails (a safety case must pass all 3 runs) or when a failure mode's
+rate, at the high end of its range, is above its threshold (`evals/golden/thresholds.yaml`). The report is
+`evals/reports/deploy-*/report.md`. A pass means "we broke nothing we know about", not "quality is good".
+
+GitHub CI runs the free checks on every commit: ruff, pytest and the leakage check (no golden caller line in
+Sara's instruction, the brain's prompts or a judge's examples).
+
+## 5. Models: pinned ids and upgrades
+
+The ids in use (settings, `.env.example`; judges in `evals/judges/models.json`):
+
+| Role | Model | In use since |
+|---|---|---|
+| Sara (Live) | `gemini-4-live`, fallback `gemini-3.8-live` | 2026-12 (decision 0005) |
+| Brain | `openai/gpt-6-luna`, reasoning low; fallback `gemini/gemini-3.8-flash` | 2026-12 (decision 0007) |
+| Judges | `openai/gpt-6.1-terra`; `contradicts_itself` on `modal/moonshotai/Kimi-K3.1-Pro` | 2026-12-10 |
+| Customer simulator | `openai/gpt-6.1-terra` | 2026-12 |
+
+- **Pinned.** A model id changes only in a commit, and that commit goes through the deploy gate. Where a provider
+  serves dated snapshots, pin the dated id. Each trace header records the versions that answered, and each judge
+  run records the model the provider says it served (`served`).
+- **Maximum age: 12 months** (Claude's draft, yours to change). Older than that, plan an upgrade: providers retire
+  models and old ones fall behind.
+- **Upgrade routine** (ch9): change the id → run the deploy gate → try removing workaround instructions written
+  for the old model (specification fixes stay) and run the gate again → read 10 new calls or replays and look for
+  new failure modes (Phase 13's method) → only then ship. A judge's model change also needs its TPR/TNR measured
+  again on test (`measure judge MODE --split test`).
+- **"Nothing changed on our side?"** If rates move with no commit: run the gate again on the same commit, compare
+  the `served` model ids and the trace versions with the last gate's, and check the provider's status page. A
+  different served id, or the same id with different numbers, points at the provider: note it in the failure log.

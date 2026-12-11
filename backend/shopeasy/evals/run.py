@@ -166,7 +166,9 @@ async def run(args) -> Path:
     scenarios = load(args.dataset)
     splits = json.loads(args.dataset.with_name(args.dataset.stem + "_splits.json").read_text())
     check_locked(scenarios, splits)  # never evaluate on a silently edited test set
-    wanted = {i for name in args.split.split(",") for i in splits[name]}
+    wanted = (
+        set(args.ids.split(",")) if args.ids else {i for name in args.split.split(",") for i in splits[name]}
+    )
     chosen = [s for s in scenarios if s.id in wanted][: args.limit or None]
     real = not args.fake
     lm = (
@@ -225,7 +227,7 @@ async def run(args) -> Path:
     git = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=REPO_ROOT
     ).stdout.strip()
-    meta = {"model": settings.brain_model if real else "fake", "splits": args.split, "cost": cost, "git": git,
+    meta = {"model": settings.brain_model if real else "fake", "splits": args.ids or args.split, "cost": cost, "git": git,
             "reasoning_effort": settings.brain_reasoning_effort}  # fmt: skip
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.jsonl").write_text(
@@ -295,6 +297,7 @@ def main() -> None:
     parser.add_argument("--split", default="val", help="comma-separated: train, val, test")
     parser.add_argument("--fake", action="store_true", help="free scripted brain (plumbing only)")
     parser.add_argument("--judges", action="store_true", help="PAID: also run the LLM judges")
+    parser.add_argument("--ids", help="comma-separated scenario ids (instead of --split)")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--reports", type=Path, default=REPORTS)

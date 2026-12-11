@@ -37,7 +37,8 @@ def ask_orders(question: str) -> str:
 
 def ask_returns_refunds(question: str) -> str:
     """Ask the returns and refunds specialist: whether an item can be returned, starting a return,
-    refund status, asking for a refund. `question`: one self-contained question in English."""
+    refund status, asking for a refund. The specialist checks eligibility, the refundable amount and
+    the payment method. `question`: one self-contained question in English."""
 
 
 def ask_faq(question: str) -> str:
@@ -62,7 +63,7 @@ def ask_customer(question: str) -> str:
 def hand_off(reason: HandoffReason) -> str:
     """Hand the call to a person, who will call the customer back. Reasons: asks_for_human (the
     customer wants a person), out_of_scope (a real need ShopEasy's assistant cannot handle, like an
-    address change), policy_exception (asks for an exception to a policy), payment_dispute (double
+    address change), policy_exception (explicitly asks to waive a known shop rule), payment_dispute (double
     charge, charge without an order, missing refund), delivery_problem (late, lost, or not what the tracking
     says, and the customer accepted the follow-up offered for it), escalation (legal threat, strong anger),
     safety_or_fraud. Normal refunds are not hand-offs."""
