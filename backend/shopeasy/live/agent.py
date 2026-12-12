@@ -1,4 +1,4 @@
-"""Sara, the Gemini Live front desk (ARCHITECTURE §2): a short instruction, 5 tools bound to one call's
+"""Sara, the Gemini Live front desk (ARCHITECTURE §2): a short instruction, tools bound to one call's
 code layer (`CallTools`), and the Live run config.
 
 The instruction holds persona and policy only; what each tool result means lives in the tool docstrings
@@ -8,6 +8,8 @@ rules here (book C2).
 """
 
 from __future__ import annotations
+
+from contextlib import aclosing
 
 from google.adk.agents import Agent
 from google.adk.agents.run_config import RunConfig, StreamingMode
@@ -49,6 +51,10 @@ also for the identity question, confirmations and refusals; if the caller switch
 with them and pass the new language to your next tool. Reply to Modern Standard Arabic in Modern Standard Arabic. For any other \
 language, politely offer Darija, French or English.
 
+Darija phrasing examples: when asking a caller to check their number, "ما لقيتش الحساب ديالك بهاد النمرة. \
+واش ممكن تعاود تأكد ليا النمرة ديالك عافاك؟" When asking for a number to look up an order, \
+"باش نشوف الكوموند ديالك، ممكن تعطيني النمرة ديال التيليفون ديالك عافاك؟"
+
 Greeting: when the call starts, say one short sentence in Darija that opens with "السلام، بونجور": \
 you are Sara from ShopEasy, and the call is recorded and transcribed.
 
@@ -58,7 +64,7 @@ only if the customer said it first, and then exactly as the shop wrote it.
 
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
 policies or products. For all of these, call ask_brain at once, before you speak, then say nothing at all \
-until it returns: the caller hears a short waiting message meanwhile. Say what it returns; never guess \
+until it returns: the caller may hear a recorded message if the lookup takes longer. Say what it returns; never guess \
 and never promise an outcome; never say who you are asking (no shop, no brain, no colleague).
 Follow-ups ("why?", "when?", "how long?", "what now?"): before a new lookup, check the latest brief for \
 the same order or topic. If the brief explicitly answers the question, reply with its exact values. Call \
@@ -130,15 +136,15 @@ def _for_sara(call: CallTools, out: dict) -> dict:
         out["say_first"], call.greeting_cut = RECORDING_NOTE, False
     if note := NEXT.get(out.get("status")) or NEXT.get(out.get("next_action")):
         out["next"] = note
+        if out.get("next_action") == "offer_callback" and call.state.language == "darija":
+            out["next"] += " In Darija: إلى بغيتي، نقدر نطلب من شي واحد من الفريق يشوف الموضوع مع شركة التوصيل ويعيط ليك."
     if name := LANGUAGE_NAMES.get(call.state.language or ""):
         out["caller_language"] = name + " (so far: if the caller switches, switch with them)"
     return out
 
 
 def live_tools(call: CallTools) -> list:
-    """Sara's tools, bound to one call. ask_brain is an ADK streaming tool (async generator): ADK
-    answers "pending" at once, so Sara still hears the caller while the brain works; she stays silent and
-    code plays her recorded waiting line (decision 0004, change D)."""
+    """Sara's tools, bound to one call. Return only final results to Live; the backend handles waiting audio."""
 
     async def verify_customer(phone: str, language: Language | None = None) -> dict:
         """Find the caller from the phone number they said; needed before anything about their orders.
@@ -175,7 +181,7 @@ def live_tools(call: CallTools) -> list:
         that a person calls them back; if they accept, call transfer_to_human with technical_failure."""
         return _for_sara(call, await call.confirm_action(proposal_id, confirmed))
 
-    async def ask_brain(request_en: str, customer_words: str, language: Language):
+    async def ask_brain(request_en: str, customer_words: str, language: Language) -> dict:
         """Ask the brain, ShopEasy's back office, about orders, deliveries, cancellations, returns, refunds,
         policies or products. It is internal: never mention it to the customer.
         request_en: the request in English, with every reference resolved (what "it" means). Pass the
@@ -191,8 +197,8 @@ def live_tools(call: CallTools) -> list:
         already_asked (you already asked about this turn: do not ask again, use the answer you got or
         are getting). With offer_human: true, the problem keeps coming back: offer that a person calls them
         back; if they accept, call transfer_to_human with technical_failure."""
-        async for update in call.ask_brain(request_en, customer_words, language):
-            yield _for_sara(call, update)
+        async with aclosing(call.ask_brain(request_en, customer_words, language)) as results:
+            return _for_sara(call, await anext(results))
 
     async def transfer_to_human(reason: HandoffReason) -> dict:
         """Create a ticket so a person calls the customer back. Use it when the customer asks for a

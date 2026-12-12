@@ -47,8 +47,6 @@ def sara_script(sent):
             return say("Thank you, how can I help?")
         if r.get("status") == "answered":
             return say("Goodbye." if r.get("end_call") else r["say"])
-        if r.get("status", "").startswith("The function is running"):
-            return say("One moment, I'm checking.")
     return []
 
 
@@ -453,12 +451,15 @@ async def test_while_the_brain_works_the_caller_hears_saras_recorded_line_not_he
 
     slow = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.15)
     brain = FakeBrain(BrainAnswer(say="Delivery is free."), delay=0.4)
-    async with Call(tmp_path, brain=brain, limits=slow) as c:  # sara_script says "One moment, I'm checking."
+    async with Call(tmp_path, brain=brain, limits=slow) as c:
         await c.until(lambda: c.said())
         await c.customer("where is it", "Delivery is free.")
-    assert "One moment, I'm checking." not in c.said()  # muted: the caller never heard it
-    muted = [m for m in c.messages if m["type"] == "muted"]
-    assert muted and all("data" not in m for m in muted)
+    responses = [
+        m["function_response"]["response"]
+        for m in c.messages
+        if m["type"] == "function_response" and m["function_response"]["name"] == "ask_brain"
+    ]
+    assert [r["status"] for r in responses] == ["answered"]
     lines = [m["data"] for m in c.messages if m["type"] == "audio"]
     assert lines == [waiting_line("en", 1)]
     assert base64.b64decode(lines[0])  # a real recording
