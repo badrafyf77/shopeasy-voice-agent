@@ -162,10 +162,9 @@ def load_personas(path: Path = PERSONAS) -> list[Persona]:
 async def main_async(args) -> None:
     settings = load_settings()
     personas = [p for p in load_personas(args.personas) if not args.ids or p.id in args.ids.split(",")]
-    sim_lm = dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
-    judge_lm = dspy.LM(
-        settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000
-    )
+    caller_model = args.caller_model or settings.judge_model
+    sim_lm = make_lm(caller_model, settings.openai_api_key, serving=True)
+    judge_lm = make_lm(caller_model, settings.openai_api_key, serving=True)
     brain_lm = make_lm(
         settings.brain_model,
         settings.openai_api_key,
@@ -194,15 +193,14 @@ async def main_async(args) -> None:
             for name, lm in (("simulator", sim_lm), ("brain", brain_lm), ("judges", judge_lm))}  # fmt: skip
     meta = {
         "model": args.model,
+        "caller_model": caller_model,
         "git": git,
         "judges": args.judges,
         "cost": cost,
         "personas": str(args.personas.resolve().relative_to(REPO_ROOT)),
     }
     (out / "summary.json").write_text(json.dumps(meta | {"calls": scores}, indent=1, ensure_ascii=False))
-    print(
-        f"{out} · goal {sum(s['goal'] for s in scores)}/{len(scores)} · OpenAI {cost} (embeddings not counted)"
-    )
+    print(f"{out} · goal {sum(s['goal'] for s in scores)}/{len(scores)} · reported model cost {cost}")
 
 
 def rescore(out: Path) -> list[dict]:
@@ -218,6 +216,7 @@ def rescore(out: Path) -> list[dict]:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", default=load_settings().live_model)
+    p.add_argument("--caller-model", help="model for the simulated caller and optional transcript judge")
     p.add_argument("--ids", default="")
     p.add_argument("--personas", type=Path, default=PERSONAS)
     p.add_argument("--judges", action="store_true")

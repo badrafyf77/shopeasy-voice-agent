@@ -1,0 +1,12 @@
+{
+ "train": [
+  "phase18-callback"
+ ],
+ "val": [
+  "phase18-security"
+ ],
+ "test": [
+  "phase18-brief"
+ ],
+ "test_sha256": "0fbbc1636432ce057d20886d4773f4407cc9aa8d10fd48315179a85b2db0114e"
+}

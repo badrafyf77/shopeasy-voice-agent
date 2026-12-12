@@ -36,7 +36,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 15 ☑ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
 | 16 ☑ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
 | 17 ☑ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
-| 18 ☐ | Improve | spec, architecture and few-shot fixes, each one measured | ~$0.50–1 per change | ~1–2 h |
+| 18 ◐ | Improve | spec, architecture and few-shot fixes, each one measured | ~$0.50–1 per change | ~1–2 h |
 | 19 ⏸ | Optimization: **left for later** (your call, 2026-12-10) | GEPA brain, `optimize_anything` for Sara: not planned | — | — |
 | 20 ☐ | Cost | caching, smaller models, batch | ~$1 | review PR |
 
@@ -604,10 +604,10 @@ runbook to turn recurring failures into test cases and measure fixes before rele
 
 ---
 
-## Phase 18 — Improve before optimizing ☐
+## Phase 18 — Improve before optimizing ◐
 **Step:** Improve: cheap fixes first, each one measured.
 **Goal:** fix the most frequent failure modes with the cheap methods first, measuring each change (design §11, steps 1–4).
-**Branch:** `phase-18-improve`.
+**Branch:** `codex/phase-18-improve`.
 
 | ID | Task | Done when |
 |---|---|---|
