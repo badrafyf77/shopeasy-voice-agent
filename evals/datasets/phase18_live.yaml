@@ -24,11 +24,13 @@
   intent: handoff
   caller: {phone: "0612345678", first_name: Yasmine, customer_id: C001}
   turns:
-    - customer: "Please check my late phone delivery. My number is 0612345678."
+    - customer: "My account phone number is 0612345678."
       gold_tools: [verify_customer]
     - customer: "Yes, I'm Yasmine."
-      gold_tools: [confirm_identity, ask_brain]
+      gold_tools: [confirm_identity]
       gold_confirmed: true
+    - customer: "Can you check my phone order? The delivery is late."
+      gold_tools: [ask_brain]
       gold_no_ticket: true
       gold_facts: [[call you back, callback, call back, call you, call me back]]
       brain:
