@@ -18,6 +18,7 @@ import operator
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Any, TypedDict
 
@@ -105,6 +106,24 @@ def plan_calls(calls: list[dict], verified: bool, max_parallel: int) -> Plan:
     return Plan([], BrainAnswer(say=SAY["repeat"], next_action="ask_customer"))
 
 
+def _delivery_brief(order_id: str, call_state: dict) -> list[str]:
+    if not order_id or not call_state.get("verified"):
+        return []
+    case_file = call_state.get("case_file") or {}
+    order = next((o for o in case_file.get("orders", []) if o["order_id"] == order_id), None)
+    if not order or order["status"] not in ("packed", "shipped", "out_for_delivery"):
+        return []
+    delivery = order.get("delivery") or {}
+    if delivery.get("late") or not delivery.get("eta") or not order.get("items"):
+        return []
+    try:
+        eta = date.fromisoformat(delivery["eta"])
+    except ValueError:
+        return []
+    subject = ", ".join(item["name"] for item in order["items"])
+    return [f"The estimated delivery date for your {subject} order is {eta.day} {eta:%B %Y}."]
+
+
 def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
     """Combine the specialists' answers in the supervisor's order (code, no LLM; book F8)."""
     ok = [a for a in sorted(answers, key=lambda a: a["job"]) if not a.get("failed")]
@@ -124,12 +143,14 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
     asks = any(a["say"].rstrip().endswith("?") for a in ok)
     if next_action == "none" and (plan.verify_first or plan.ask or asks):
         next_action = "ask_customer"
+    callback = next_action == "none" and any(a.get("offer_delivery_callback") for a in ok)
     return (
         BrainAnswer(
             say=" ".join(parts) or SAY["technical"],
             facts=list(dict.fromkeys(f for a in ok for f in a["facts"])),
             brief=list(dict.fromkeys(f for a in ok for f in a.get("brief", []))),
-            next_action=next_action,
+            next_action="offer_callback" if callback else next_action,
+            handoff_reason="delivery_problem" if callback else None,
             proposal_id=proposal["proposal_id"] if proposal else None,
         ),
         proposal,
@@ -296,6 +317,11 @@ class ShopBrain(dspy.Module):
                     )
                     answer = {**base, "say": pred.say or "", "facts": [str(f) for f in pred.facts or []],
                               "brief": [str(f) for f in getattr(pred, "brief", None) or []][:5]}  # fmt: skip
+                    if name == "orders" and getattr(pred, "offer_delivery_callback", False) is True:
+                        answer["offer_delivery_callback"] = True
+                    if name == "orders" and not answer.get("offer_delivery_callback"):
+                        facts = _delivery_brief(getattr(pred, "brief_order_id", ""), job["call_state"])
+                        answer["brief"] = list(dict.fromkeys(facts + answer["brief"]))[:5]
                     proposals = session.proposals_of(job["job"]) if session else []
                     if proposals:
                         answer["proposal"] = proposals[-1]

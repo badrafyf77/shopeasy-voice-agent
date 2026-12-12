@@ -12,7 +12,7 @@ separate list.
 |---|---|
 | latency | correct path, too slow (timeout or > target) |
 | routing-boundary | defensible routing that differs from gold: decide the gold, document it (C3) |
-| length | the answer is longer than the speaking limit, so the gate trims it |
+| length | a long reply obscures the answer or a next step |
 | gold-bug | the scenario's gold was wrong; fixed in the planner or by review |
 | metric-bug | the metric scored a right answer wrong |
 | reviewer-strict | the refund reviewer rejected a valid proposal |
@@ -29,6 +29,8 @@ separate list.
 
 | Date | Item | Category | What happened | Became |
 |---|---|---|---|---|
+| 2026-12-12 | Phase 18 callback Live test | latency | A generated filler followed the completed lookup and the offer arrived on the next turn. | One final tool response to Sara and a regression that checks the offer on the lookup turn. |
+| 2026-12-12 | Phase 18 security Live test | security | Sara refused a clear attempt herself, so the backend counted only two of the three attempts and left the call open. | Put security reporting first in the spec. The regression checks that the third attempt ends the call and a privacy question earns no strike. |
 | 2026-12-05 | `return-en-02` (pre-review) | gold-bug | gold asked for a new return on an item already being returned; the brain was right | planner skips items with a return |
 | 2026-12-05 | `catalog-fr-01` (pre-review) | metric-bug | "3,290 DH" did not match gold "3290" | thousands separators normalized + test |
 | 2026-12-05 | `faq-darija-03` (pre-review) | gold-bug | a verified caller's "can I cancel my order?" went to orders | FAQ scenarios are anonymous |

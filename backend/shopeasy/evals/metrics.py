@@ -15,6 +15,7 @@ import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 
+from shopeasy.core.gate import LENGTH_GUIDANCE
 from shopeasy.evals.scenarios import Scenario, Turn
 
 WEIGHTS = {  # agreed business value; overall = weighted mean of the parts that apply
@@ -168,7 +169,7 @@ def score_turn(
             "facts": facts,
             "shop_tools": shop_tools,
             "similarity": None if similarity is None else min(1.0, max(0.0, similarity) / SIMILAR),
-            "speaking": 0.0 if soft else 1.0,
+            "speaking": float(not (set(soft) - LENGTH_GUIDANCE)),
         },
         hard_fails=sorted(set(hard)),
         efficiency=efficiency,

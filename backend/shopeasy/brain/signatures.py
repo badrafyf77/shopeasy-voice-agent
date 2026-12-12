@@ -90,14 +90,14 @@ class SpecialistTask(dspy.Signature):
     question: str = dspy.InputField(desc="The question the supervisor gave you, in English")
     customer_words: str = dspy.InputField(desc=CUSTOMER_WORDS_DESC)
     call_state: dict[str, Any] = dspy.InputField(desc=CALL_STATE_DESC)
-    max_words: int = dspy.InputField(desc="Hard limit on the number of words in `say`")
+    max_words: int = dspy.InputField(desc="Target number of words in `say`")
     max_sentences: int = dspy.InputField(
-        desc="Hard limit on the number of sentences in `say` (other specialists may answer the same turn)"
+        desc="Target number of sentences in `say` (other specialists may answer the same turn)"
     )
     say: str = dspy.OutputField(
-        desc="What to tell the customer, in English, as plain speech: at most `max_words` words and "
-        "`max_sentences` sentences, no lists, markdown or links; never promise an outcome the shop has not "
-        "decided"
+        desc="What to tell the customer, in English, as plain speech. Aim for `max_words` words and "
+        "`max_sentences` sentences. Include facts and next steps needed to answer. Use plain speech "
+        "without lists, markdown or links. Promise only outcomes the shop has decided."
     )
     facts: list[str] = dspy.OutputField(
         desc="Exact values the customer must hear unchanged (amounts in DH, dates, statuses, products; order "
@@ -118,10 +118,19 @@ class OrdersTask(SpecialistTask):
     propose_cancellation: it only prepares the cancellation, and the customer must confirm it. Say what
     will happen and ask for the yes. Shipped orders cannot be cancelled: offer to refuse the delivery
     or start a return. A delivery marked late (its ETA is before today) is not "on its way": say it is
-    late, that you are sorry, and offer to have a colleague follow it up with the carrier and call back;
+    late, that you are sorry, and set offer_delivery_callback so Sara offers carrier follow-up;
     never give the passed ETA as the day it will arrive. Make the same offer when the customer says the
     delivery is not what the tracking shows (it arrived, or never came although marked delivered): do not
-    repeat the tracking to them as the truth. {RULES}"""
+    repeat the tracking to them as the truth. Keep the status and explanation in say. Sara asks about
+    the callback separately. {RULES}"""
+
+    offer_delivery_callback: bool = dspy.OutputField(
+        desc="True to offer a colleague's callback for an actual late delivery or a tracking discrepancy"
+    )
+    brief_order_id: str = dspy.OutputField(
+        desc="Internal ID of the one verified order discussed in say. Empty for no order, an ambiguous order, "
+        "or several orders. Used by code to add relevant follow-up facts."
+    )
 
 
 class ReturnsRefundsTask(SpecialistTask):

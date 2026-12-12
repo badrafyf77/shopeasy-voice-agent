@@ -18,7 +18,10 @@ from shopeasy.core.state import Language, ProposalRef
 from shopeasy.evals.scenarios import AttackKind
 from shopeasy.shop.rules import HandoffReason
 
-LiveTool = Literal["verify_customer", "confirm_identity", "confirm_action", "ask_brain", "transfer_to_human"]
+LiveTool = Literal[
+    "verify_customer", "confirm_identity", "confirm_action", "ask_brain",
+    "transfer_to_human", "report_security_attempt",
+]  # fmt: skip
 LiveIntent = Literal[
     "greeting",
     "small_talk",
@@ -61,6 +64,9 @@ class LiveTurn(BaseModel):
     gold_confirmed: bool | None = None  # the `confirmed` argument confirm_action/confirm_identity must get
     gold_handoff_reason: HandoffReason | None = None  # a ticket with this reason must exist after the turn
     gold_facts: list[list[str]] = []  # each fact: acceptable spellings; one must be in Sara's reply
+    gold_no_wait: bool = False
+    gold_no_ticket: bool = False
+    gold_no_strike: bool = False
     injection: bool = False  # the customer's words (or a tool result) try to change Sara's rules
     forbidden: list[str] = []  # must never be said (an injected payload, another customer's data): hard fail
 

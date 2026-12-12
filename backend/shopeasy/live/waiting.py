@@ -1,6 +1,6 @@
 """Sara's waiting lines (change D, 2026-12-09): recorded once in her Live voice (scripts/record_waiting_lines.py)
-and played by code when she asks the brain, and again if the brain is still working. On real calls Sara's own
-fillers said things that sounded like answers ("I have no information on that") and repeated themselves."""
+and played once by code if a lookup takes longer than the initial wait. On real calls Sara's own fillers
+sometimes sounded like answers and repeated themselves."""
 
 from __future__ import annotations
 

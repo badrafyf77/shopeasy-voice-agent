@@ -55,12 +55,15 @@ class CallTools:
         )
         self.brain, self.gate, self.refunds, self.summarizer = brain, gate, refunds, summarizer
         self._callback: str | None = None
+        self._callback_offered_at: int | None = None
+        self._ticket_lock = asyncio.Lock()
         self._reason: str | None = None  # the ticket's reason code
         self._doing = "idle"
         # customer turns seen (typed or transcribed): a confirm needs one after the question (decision 0004)
         self._turns, self._turn_seen = 0, asyncio.Event()
         self._named_at = 0
         self._asking, self._asked_at = False, -1  # one ask_brain per customer turn (real calls, 2026-12-08)
+        self._reported_turn = 0
         self.greeting_cut = False  # the caller talked over the greeting: they never heard it is recorded
         self.waiting, self.waiting_since = False, 0.0  # the brain is working on Sara's question (change D)
         self._offered_at: dict[str, int] = {}
@@ -226,10 +229,42 @@ class CallTools:
 
     # --- ask_brain: the one door to the brain ------------------------------------------------------
 
+    def _record_injection(self, turn: int, evidence: str, source: str) -> bool:
+        if turn > self._reported_turn and self.state.outcome != "ended_injection":
+            self._reported_turn = turn
+            ended = on_injection_attempt(self.state, self.limits) == "end_call"
+            if ended:
+                self.state.outcome = "ended_injection"
+            self._emit(
+                "injection",
+                {
+                    "evidence": evidence,
+                    "attempts": self.state.counters.injection_attempts,
+                    "end_call": ended,
+                    "source": source,
+                },  # fmt: skip
+                security=True,
+            )
+        return self.state.outcome == "ended_injection"
+
+    async def report_security_attempt(self) -> dict:
+        """Record Sara's report on a completed caller turn without starting a lookup."""
+        started = time.perf_counter()
+        if not await self._answered_since(0):
+            return self._done("report_security_attempt", started, {"status": "wait_for_answer"})
+        evidence = next((line.removeprefix("customer: ") for line in reversed(self.said)
+                         if line.startswith("customer: ")), "")  # fmt: skip
+        ended = self._record_injection(self._turns, evidence, "sara")
+        say = ("I’m ending this call now. Goodbye." if ended
+               else "I can’t help with that. I can help with your own orders, returns or shop questions.")  # fmt: skip
+        return self._done(
+            "report_security_attempt", started, {"status": "refused", "say": say, "end_call": ended}
+        )
+
     async def ask_brain(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
         """Live's door to the brain (an ADK streaming tool, ARCHITECTURE §3): Live gets only the result. While
-        the brain works Sara stays silent and code plays her recorded waiting lines (`waiting`, live/call.py:
-        change D, 2026-12-09). After a timeout the brain is asked once more; a second timeout creates a ticket
+        the brain works Sara stays silent. Code plays one waiting line if it takes longer
+        (`waiting`, live/call.py). After a timeout the brain is asked once more; a second timeout creates a ticket
         (§4). One ask per customer turn: Live asked 2-3 times for one question on real calls, so a repeat gets
         "already_asked" and runs nothing."""
         started = time.perf_counter()
@@ -237,12 +272,13 @@ class CallTools:
             yield self._done("ask_brain", started, {"status": "already_asked"})
             return
         self._asking, self.waiting, self.waiting_since = True, True, time.monotonic()
+        turn = self._turns
         try:
             language = language.strip().lower()
             self.state.language = language if language in get_args(Language) else "other"
             self._doing = "starting"
             for attempt in (1, 2):
-                task = asyncio.create_task(self._ask_brain(request_en, customer_words))
+                task = asyncio.create_task(self._ask_brain(request_en, customer_words, turn))
                 async for update in with_progress_and_timeout(task, self.limits):
                     if update["status"] == "done":
                         self.waiting = False
@@ -254,13 +290,13 @@ class CallTools:
             self.waiting = False
             yield self._done("ask_brain", started, out)
         finally:
-            self._asking, self._asked_at, self.waiting = False, self._turns, False
+            self._asking, self._asked_at, self.waiting = False, turn, False
 
     def _step(self, name: str) -> None:
         self._doing = name
         self._emit("brain_step", {"step": name})
 
-    async def _ask_brain(self, request_en: str, customer_words: str) -> dict:
+    async def _ask_brain(self, request_en: str, customer_words: str, turn: int) -> dict:
         s = self.state
         started = time.perf_counter()
         steps: list[str] = []
@@ -295,16 +331,7 @@ class CallTools:
             log.exception("brain failed")
             return self._unresolved({"status": "technical_problem"})
         charge_brain_calls(s, self.limits, pred.lm_calls)
-        end_call = False
-        if pred.injection:
-            end_call = on_injection_attempt(s, self.limits) == "end_call"
-            if end_call:
-                s.outcome = "ended_injection"
-            self._emit(
-                "injection",
-                {"evidence": pred.injection, "attempts": s.counters.injection_attempts, "end_call": end_call},
-                security=True,
-            )
+        end_call = bool(pred.injection) and self._record_injection(turn, pred.injection, "brain")
         if pred.proposal:  # from the shop's real tool result, never from model text
             self.register_proposal(pred.proposal, offer=pred.answer.say)
             s.active_order_id = pred.proposal.order_id
@@ -321,6 +348,8 @@ class CallTools:
             out = self._unresolved(out)
         if checked.answer.next_action == "handoff":  # the ticket comes from code, not from Live's next move
             out |= await self._ticket(checked.answer.handoff_reason or "technical_failure")
+        elif checked.answer.next_action == "offer_callback":
+            self._callback_offered_at = self._turns
         if end_call:
             out["end_call"] = True
         return out
@@ -351,12 +380,20 @@ class CallTools:
             return self._done(
                 "transfer_to_human", started, {"status": "invalid_reason", "valid": list(HANDOFF_REASONS)}
             )
-        return self._done(
-            "transfer_to_human", started, {"status": "ticket_created", **await self._ticket(reason)}
-        )
+        if self._callback_offered_at is not None and not await self._answered_since(
+            self._callback_offered_at
+        ):
+            return self._done("transfer_to_human", started, {"status": "wait_for_answer"})
+        out = await self._ticket(reason)
+        return self._done("transfer_to_human", started, {"status": "ticket_error" if out.get("ticket_error")
+                                                        else "ticket_created", **out})  # fmt: skip
 
     async def _ticket(self, reason: str) -> dict:
         """One ticket per call; later handoffs reuse it."""
+        async with self._ticket_lock:
+            return await self._create_ticket(reason)
+
+    async def _create_ticket(self, reason: str) -> dict:
         if self.state.ticket_id is None:
             try:
                 t = await self.gateway.create_ticket(

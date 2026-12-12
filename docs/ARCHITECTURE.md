@@ -40,8 +40,8 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │ Never answers shop facts from its own knowledge.                                              │
 │ 5 tools: verify_customer(phone) · confirm_identity(confirmed) · confirm_action(proposal_id,   │
 │          confirmed) · transfer_to_human(reason) [fast, blocking] ·                            │
-│          ask_brain(request_en, customer_words, language) [ADK streaming tool: instant          │
-│          "pending" → generated filler]                                                        │
+│          ask_brain(request_en, customer_words, language) → final tool response                │
+│          report_security_attempt() → refusal and optional call ending                        │
 │ Config: in/out transcription · sliding-window compression · session resumption (GoAway) ·    │
 │         automatic VAD · pinned model + fallback (picked by Darija evals)                      │
 └──────────────┬───────────────────────────────────────────────────────────────▲───────────────┘
@@ -68,7 +68,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │        FAQ           [ReAct]: search_faq · search_docs (help-center docs, LightRAG, 0012)     │
 │        Catalog       [ReAct]: search_products(query, category, max_price, in_stock) ·         │
 │                               get_product                                                     │
-│   └─ merge (code) → BrainAnswer{say ≤40 words, facts, brief, next_action, proposal_id,         │
+│   └─ merge (code) → BrainAnswer{say, facts, brief, next_action, proposal_id,                    │
 │                                  handoff_reason}   (call_state: case file + last exchanges, 0011)│
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ MCP over the internal Docker network, JWT bearer token
@@ -94,26 +94,21 @@ Status queryable on later calls through get_order.
 - **No A2A on the call path** (latency, typed contracts, one trace, GEPA needs one program). A2A can be added later as a single edge endpoint for external agents.
 - **The brain works in English**: Live sends `request_en` (references resolved) + `customer_words` (verbatim) + `language`. The brain answers with English `say` + exact `facts`, and Live renders the reply in the customer's language, keeping every number exactly.
 
-## 3. Latency and the generated filler
+## 3. Waiting audio and tool results
 
-**Since 2026-12-09 (decision 0011):** Sara no longer speaks a generated filler. While the brain works the caller
-hears a line recorded in Sara's voice (`live/waiting.py`, a second one every 12 s), anything Live says meanwhile
-is muted, and Sara's audio is held until her text starts. The design below is the v1 history.
+Sara receives one final `ask_brain` tool response. The backend plays a single recorded message in the
+caller's language if the lookup is still running after two seconds. Live output during the lookup is
+muted, and audio is held until its text starts. Returning the final tool response together prevents
+a generated filler timed against a separate pending status from occupying the answer turn.
 
-`ask_brain` is an **ADK streaming tool** (async generator; `transfer_to_human` is a fast normal tool, decision 0004). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
+Sara reports a clear security attempt through `report_security_attempt`. It shares the brain's
+injection counter, records at most one strike per caller turn, and skips lookup audio.
 
-```python
-async def ask_brain(request_en: str, customer_words: str, language: str):
-    """Ask the brain (the shop's specialists) about orders, returns, refunds, policies or products."""
-    task = asyncio.create_task(brain.acall(request_en, customer_words, language, call_state))
-    try:
-        yield await asyncio.wait_for(asyncio.shield(task), timeout=3.0)
-    except asyncio.TimeoutError:
-        yield {"status": "still_working", "doing": brain_status(call_state)}  # Live words a 2nd update
-        yield await task
-```
-
-ADK 2.16 sends each yielded value as a partial function response with the same call id (spike, decision 0004). Caveats to test on real Live: the model accepts and speaks those later responses, a result can overlap the filler, and only one `ask_brain` runs at a time.
+The brain can return `next_action=offer_callback` with `handoff_reason=delivery_problem`. Sara asks
+if the caller wants the callback and calls `transfer_to_human` after acceptance. The backend blocks a
+ticket on the offer turn and reuses an existing ticket if the tool is called again. The brief can include
+a delivery estimate from the selected order's case-file record. Sara uses it for a covered follow-up and
+asks the brain if the fact is absent or stale or the caller means another order.
 
 **One call in the backend** (`live/call.py`): each WebSocket gets its own `CallState`, `CallTools`, Sara agent and runner. Code sends Sara a short cue when the call starts (she greets) and at 13 min (she warns). At 15 min code creates a `call_time_limit` ticket and ends the call. After the injection limit, code ends the call once Sara has said goodbye. When the brain hands off, `ask_brain` creates the ticket itself, so Live only relays the callback. The transcript monitor reads Sara's output transcription; code-layer events go to the browser as `call_event` messages.
 
@@ -127,9 +122,9 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 | Minimization | Live receives only masked, minimal `BrainAnswer`s |
 | Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005); an action also needs the brain's `confirmed` verdict on the customer's words (decision 0010) |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
-| Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
+| Injection | Sara's `report_security_attempt` and the supervisor's `report_injection` share one backend strike counter. Each caller turn can count once. |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
-| Output gate | Code checks on `say`: ≤2 sentences, ≤40 words, no lists/markdown/emojis/URLs, no competitor names; Presidio masking with custom Moroccan recognizers (phone 06/07/+212, CIN, RIB/IBAN, known customer names) |
+| Output gate | Removes lists, markdown, emojis, URLs and competitor names. Presidio masks sensitive data using Moroccan recognizers (phone, CIN, RIB/IBAN and known customer names). Word and sentence limits produce monitoring flags only. |
 | Monitor | Same checks on Live's output transcript in real time → flags in the agent-brain panel + security log; experimental correction cue (off by default) |
 | Deploy gate | Golden set + failure-mode thresholds must pass before any change to the Live model, instruction, tools or brain ships (Phase 16, `evals/golden/README.md`) |
 
@@ -140,7 +135,7 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 | Specialist ReAct turns | 4 |
 | Specialists in parallel | 3 |
 | `ask_brain` timeout | 30 s → apology and one retry; a second 30 s timeout → apology + ticket (Phase 13: 12 s was below a normal brain turn) |
-| `ask_brain` "still working" update | after 12 s (was 5 s: Sara repeated her waiting line) |
+| `ask_brain` progress | one recorded waiting line after 2 s; subsequent progress is logged in the trace |
 | `ask_brain` per customer turn | 1: a repeat for the same turn gets `already_asked` and runs nothing (Phase 13) |
 | Call length | warning at 13 min, end at 15 min |
 | Injection attempts | the 3rd ends the call |

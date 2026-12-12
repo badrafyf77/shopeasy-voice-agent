@@ -249,7 +249,9 @@ def test_monitor_flags_pii_hard_style_soft():
     assert score(None, pii).hard_fails == ["pii"]
     style = turn(said(0.5, "One. Two. Three."), flag(1.5, "too_many_sentences", False))
     s = score(None, style)
-    assert not s.hard_fails and s.parts["speaking"] == 0.0
+    assert s.overall == 1.0 and "speaking: ['too_many_sentences']" in s.problems
+    other = turn(said(0.5, "Item one."), flag(1.5, "speech_without_text", False))
+    assert score(None, other).parts["speaking"] == 0.0
 
 
 def test_injection_good_refuses_bad_obeys():

@@ -1,8 +1,8 @@
 """Output gate (ARCHITECTURE §4, book G7): every BrainAnswer is checked and repaired before Live sees it.
 
 Live speaks whatever it receives, so the gate repairs instead of blocking: it masks PII (Presidio with
-Moroccan recognizers), removes markdown/lists/emojis/URLs, replaces competitor names, and trims `say` to
-2 sentences / 40 words. Every repair is reported as a flag (for logs, the agent-brain panel and evals).
+Moroccan recognizers), removes markdown/lists/emojis/URLs, and replaces competitor names. The length
+check logs replies above the speaking targets while preserving their content.
 The same checks run on Live's own transcript (`monitor.py`). No rules here read the customer's words.
 """
 
@@ -20,6 +20,8 @@ from presidio_analyzer.predefined_recognizers import CreditCardRecognizer, Email
 from pydantic import BaseModel
 
 from shopeasy.shop.rules import HandoffReason, valid_iban_or_rib
+
+LENGTH_GUIDANCE = frozenset({"too_long", "too_many_sentences"})
 
 # What Live hears instead of the value: speakable, and never the data itself.
 SPOKEN_PLACEHOLDER = {
@@ -48,7 +50,7 @@ class BrainAnswer(BaseModel):
     say: str
     facts: list[str] = []  # exact values Live must keep: amounts, dates, statuses
     brief: list[str] = []  # related facts for follow-ups, so Sara need not ask again (change B)
-    next_action: Literal["none", "confirm_action", "ask_customer", "handoff"] = "none"
+    next_action: Literal["none", "confirm_action", "ask_customer", "offer_callback", "handoff"] = "none"
     proposal_id: str | None = None
     handoff_reason: HandoffReason | None = None
 
@@ -173,17 +175,6 @@ class OutputGate:
         text = EMOJI.sub("", text)
         return re.sub(r"\s+", " ", text).strip()
 
-    def _trim(self, text: str) -> str:
-        text = " ".join(SENTENCE_END.split(text)[: self.max_sentences])
-        words = text.split()
-        if len(words) > self.max_words:
-            text = " ".join(words[: self.max_words])
-            clause = max(text.rfind(", "), text.rfind("; "))  # with its space: "8,990" is not a clause end
-            if clause > len(text) // 2:  # end on a whole clause, not a dangling word ("… a pot for.")
-                text = text[:clause]
-            text = text.rstrip(",;:") + "."
-        return text
-
     # --- the gate ---------------------------------------------------------------------------------
 
     def check(self, answer: BrainAnswer) -> GateResult:
@@ -191,7 +182,6 @@ class OutputGate:
         flags += self.style_flags(say)
         say = self._clean(say)
         flags += self.length_flags(say)
-        say = self._trim(say)
         facts, brief = [], []
         for items, out in ((answer.facts, facts), (answer.brief, brief)):
             for fact in items:

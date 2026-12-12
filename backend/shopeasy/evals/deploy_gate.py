@@ -9,6 +9,7 @@
     uv run python -m shopeasy.evals.deploy_gate                       # PAID, ~$0.30: brain, simulator, judges
     uv run python -m shopeasy.evals.deploy_gate --golden-only         # ~$0.03 (brain); Live on the free tier
     uv run python -m shopeasy.evals.deploy_gate --no-batch            # judges answer at once, at full price
+    uv run python -m shopeasy.evals.deploy_gate --modal               # Modal brain, simulator and calibrated judges
     uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>   # decide again (free)
     uv run python -m shopeasy.evals.deploy_gate --decide <folder> --rejudge   # judge its saved calls again (PAID)
 
@@ -91,18 +92,17 @@ def run_golden(cases: list[dict], k: int, out: Path) -> list[str]:
         return [d for done in pool.map(lane, lanes.values()) for d in done]
 
 
-def run_eval_set(config: dict) -> list[str]:
+def run_eval_set(config: dict, caller_model: str | None = None) -> list[str]:
     """The fixed eval set: the replay personas, `runs` times (one after the other: run folders are per second)."""
     personas, runs = config["eval_set"]["personas"], config["eval_set"]["runs"]
-    return [
-        str(
-            _run("shopeasy.evals.simulator", ["--personas", personas], r"(\S+) · goal").relative_to(REPO_ROOT)
-        )
-        for _ in range(runs)
-    ]
+    args = ["--personas", personas]
+    if caller_model:
+        args += ["--caller-model", caller_model]
+    return [str(_run("shopeasy.evals.simulator", args, r"(\S+) · goal").relative_to(REPO_ROOT))
+            for _ in range(runs)]  # fmt: skip
 
 
-async def judge_eval_set(runs: list[str], config: dict, batch: bool) -> dict:
+async def judge_eval_set(runs: list[str], config: dict, batch: bool, *, modal: bool = False) -> dict:
     """Every gated mode's verdict per call (code checks free, judges PAID)."""
     from shopeasy.evals import measure
     from shopeasy.observability.trace import load_trace
@@ -111,6 +111,27 @@ async def judge_eval_set(runs: list[str], config: dict, batch: bool) -> dict:
         load_trace(p) for run in runs for p in sorted((REPO_ROOT / run / "traces" / "calls").glob("*.jsonl"))
     ]
     judged = tuple(m for m in measure.JUDGED if m in config["modes"])
+    if modal:
+        from shopeasy.evals import monitoring_judges
+
+        calibration = monitoring_judges.read(load_settings().log_dir)
+        models = monitoring_judges.models()
+        verdicts, notes, _ = await measure.evaluate(traces)
+        pairs = {}
+        for name in judged:
+            entry = calibration.get(name, {}).get(models[name], {})
+            if not monitoring_judges.qualified(entry):
+                raise RuntimeError(f"Run Modal calibration for {name} before using its judge in the gate.")
+            results, evidence = await monitoring_judges.score(name, traces)
+            if set(results) != {trace["call_id"] for trace in traces} or any(
+                row["model"] != models[name] or row["prompt"] != entry["prompt"] for row in results.values()
+            ):
+                raise RuntimeError(f"Missing verdicts or stale calibration for {name}.")
+            verdicts[name] = {cid: row["fail"] for cid, row in results.items()}
+            notes += evidence
+            pairs[name] = entry["pairs"]
+        return {"runs": runs, "verdicts": verdicts, "notes": notes, "judge_cost": {},
+                "judge_models": models, "test_pairs": pairs}  # fmt: skip
     verdicts, notes, cost = await measure.evaluate(traces, judged, batch=batch)
     return {"runs": runs, "verdicts": verdicts, "notes": notes, "judge_cost": cost}
 
@@ -165,7 +186,9 @@ def mode_results(judged: dict, config: dict) -> list[dict]:
     out = []
     for name, rule in config["modes"].items():
         verdicts = list(judged["verdicts"].get(name, {}).values())
-        pairs = measure.test_pairs(name) if name in measure.JUDGED else []
+        pairs = []
+        if name in measure.JUDGED:
+            pairs = judged["test_pairs"][name] if "test_pairs" in judged else measure.test_pairs(name)
         rate = corrected(pairs, verdicts)
         out.append({"mode": name, "kind": rule["kind"], "max": rule["max"], "rate": rate,
                     "passed": mode_passes(rate, rule["max"])})  # fmt: skip
@@ -278,6 +301,9 @@ def main() -> None:
         "--golden-only", action="store_true", help="skip the failure modes (cheaper; never a pass)"
     )
     p.add_argument("--no-batch", action="store_true", help="judges answer at once (full price)")
+    p.add_argument(
+        "--modal", action="store_true", help="use the verified Modal brain and judges and a Kimi caller"
+    )
     p.add_argument("--decide", type=Path, help="decide again on a saved deploy-<time> folder (free)")
     p.add_argument(
         "--rejudge", action="store_true", help="with --decide: judge the saved eval-set calls again"
@@ -289,30 +315,45 @@ def main() -> None:
             sys.exit("Deploy gate stopped by the leakage check:\n" + "\n".join(found))
     if a.decide and a.rejudge:
         _, config = load_config()
-        runs = json.loads((a.decide / "judged.json").read_text())["runs"]
-        judged = asyncio.run(judge_eval_set(runs, config, batch=not a.no_batch))
+        old = a.decide / "judged.json"
+        runs = (
+            json.loads(old.read_text())["runs"]
+            if old.exists()
+            else json.loads((a.decide / "gate.json").read_text()).get("sim_runs")
+        )
+        if not runs:
+            p.error("no saved simulator runs to judge")
+        judged = asyncio.run(judge_eval_set(runs, config, batch=not a.no_batch, modal=a.modal))
         (a.decide / "judged.json").write_text(json.dumps(judged, indent=1, ensure_ascii=False))
     if a.decide:
         gate = decide(a.decide)
     else:
         cases, config = load_config()
         settings = load_settings()
+        caller = None
+        if a.modal:
+            from shopeasy.evals import monitoring_judges
+
+            if not settings.brain_model.startswith("modal/"):
+                p.error("--modal requires a Modal brain model")
+            caller = monitoring_judges.models()["contradicts_itself"]
         git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                              cwd=REPO_ROOT).stdout.strip()  # fmt: skip
         gate_id = f"deploy-{datetime.now(UTC):%Y%m%d-%H%M%S}"
         out = REPORTS / gate_id
         out.mkdir(parents=True)
         runs = run_golden(cases["cases"], config["golden_runs"], out)
-        sim_runs = [] if a.golden_only else run_eval_set(config)  # after: both use Live sessions (free tier)
+        sim_runs = [] if a.golden_only else run_eval_set(config, caller)
         gate = {
             "id": gate_id,
             "git": git,
             "models": {"brain": settings.brain_model, "live": settings.live_model},
             "golden_runs": runs,
+            "sim_runs": sim_runs,
         }
         (out / "gate.json").write_text(json.dumps(gate, indent=1))
         if sim_runs:
-            judged = asyncio.run(judge_eval_set(sim_runs, config, batch=not a.no_batch))
+            judged = asyncio.run(judge_eval_set(sim_runs, config, batch=not a.no_batch, modal=a.modal))
             (out / "judged.json").write_text(json.dumps(judged, indent=1, ensure_ascii=False))
         gate = decide(out)
         a.decide = out

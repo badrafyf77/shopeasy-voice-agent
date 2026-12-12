@@ -68,12 +68,23 @@ class ScriptedTransport(FakeTransport):
         with self._lock:
             self.requests.append(request)
             self.bodies.append(body)
+        output = self.respond(body)
+        submit = next((tool for tool in body.get("tools", []) if tool["name"] == "submit"), {})
+        fields = (submit.get("parameters") or {}).get("properties", {})
+        if "offer_delivery_callback" in fields:
+            for row in output:
+                if row.get("name") == "submit":
+                    args = json.loads(row["arguments"])
+                    args.setdefault("offer_delivery_callback", False)
+                    if "brief_order_id" in fields:
+                        args.setdefault("brief_order_id", "")
+                    row["arguments"] = json.dumps(args)
         out = {
             "id": f"resp_{next(_ids)}",
             "object": "response",
             "model": body.get("model", "fake"),
             "status": "completed",
-            "output": self.respond(body),
+            "output": output,
             "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
         }
         return FakeResponse(200, json.dumps(out).encode())
