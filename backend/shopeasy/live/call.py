@@ -85,8 +85,7 @@ class LiveCall:
         self._last_sara = ""  # Sara's last finished line, and whether this turn answers an echo of it (G4)
         self._echo_turn = False
         self._wait_turn = False  # this Sara turn began while the brain worked: muted to its end
-        # change D: the customer turn whose question got a waiting line, and how many lines were played
-        self._waited_turn, self._wait_lines = -1, 0
+        self._played_wait_since = None
         # G4: Sara's audio is held until her text starts; a turn with no text at all is never played
         self._held: list[dict] = []
         self._turn_text, self._audio_at, self._held_s = False, 0.0, None
@@ -178,10 +177,6 @@ class LiveCall:
                                 await self.send(message)
                             if stop:
                                 return
-                            call = message.get("function_call") or {}
-                            if call.get("name") == "ask_brain" and self._waited_turn != self.tools._turns:
-                                self._waited_turn, self._wait_lines = self.tools._turns, 1
-                                await self._play_waiting((call.get("args") or {}).get("language"), 1)
                 return
             except Exception as exc:  # noqa: BLE001 - surface model/session failures to the browser
                 if not started and i + 1 < len(runners):
@@ -304,14 +299,14 @@ class LiveCall:
     async def _ticks(self, queue: LiveRequestQueue) -> None:
         while True:
             await asyncio.sleep(self.tick_s)
-            t = self.tools  # still working: one more recorded line every progress_update_s (change D)
+            t = self.tools
             if (
                 t.waiting
-                and time.monotonic() - t.waiting_since
-                >= self._wait_lines * t.limits.ask_brain_progress_update_s
+                and t.waiting_since != self._played_wait_since
+                and time.monotonic() - t.waiting_since >= min(2, t.limits.ask_brain_progress_update_s)
             ):
-                self._wait_lines += 1
-                await self._play_waiting(None, 2)
+                self._played_wait_since = t.waiting_since
+                await self._play_waiting(None, 1)
             if self._ending:
                 if time.monotonic() - self._ending_at > self.grace_s:
                     return

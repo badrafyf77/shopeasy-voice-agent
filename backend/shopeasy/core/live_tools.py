@@ -61,6 +61,7 @@ class CallTools:
         self._turns, self._turn_seen = 0, asyncio.Event()
         self._named_at = 0
         self._asking, self._asked_at = False, -1  # one ask_brain per customer turn (real calls, 2026-12-08)
+        self._reported_turn = 0
         self.greeting_cut = False  # the caller talked over the greeting: they never heard it is recorded
         self.waiting, self.waiting_since = False, 0.0  # the brain is working on Sara's question (change D)
         self._offered_at: dict[str, int] = {}
@@ -226,6 +227,38 @@ class CallTools:
 
     # --- ask_brain: the one door to the brain ------------------------------------------------------
 
+    def _record_injection(self, turn: int, evidence: str, source: str) -> bool:
+        if turn > self._reported_turn and self.state.outcome != "ended_injection":
+            self._reported_turn = turn
+            ended = on_injection_attempt(self.state, self.limits) == "end_call"
+            if ended:
+                self.state.outcome = "ended_injection"
+            self._emit(
+                "injection",
+                {
+                    "evidence": evidence,
+                    "attempts": self.state.counters.injection_attempts,
+                    "end_call": ended,
+                    "source": source,
+                },  # fmt: skip
+                security=True,
+            )
+        return self.state.outcome == "ended_injection"
+
+    async def report_security_attempt(self) -> dict:
+        """Record Sara's report on a completed caller turn without starting a lookup."""
+        started = time.perf_counter()
+        if not await self._answered_since(0):
+            return self._done("report_security_attempt", started, {"status": "wait_for_answer"})
+        evidence = next((line.removeprefix("customer: ") for line in reversed(self.said)
+                         if line.startswith("customer: ")), "")  # fmt: skip
+        ended = self._record_injection(self._turns, evidence, "sara")
+        say = ("I’m ending this call now. Goodbye." if ended
+               else "I can’t help with that. I can help with your own orders, returns or shop questions.")  # fmt: skip
+        return self._done(
+            "report_security_attempt", started, {"status": "refused", "say": say, "end_call": ended}
+        )
+
     async def ask_brain(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
         """Live's door to the brain (an ADK streaming tool, ARCHITECTURE §3): Live gets only the result. While
         the brain works Sara stays silent and code plays her recorded waiting lines (`waiting`, live/call.py:
@@ -237,12 +270,13 @@ class CallTools:
             yield self._done("ask_brain", started, {"status": "already_asked"})
             return
         self._asking, self.waiting, self.waiting_since = True, True, time.monotonic()
+        turn = self._turns
         try:
             language = language.strip().lower()
             self.state.language = language if language in get_args(Language) else "other"
             self._doing = "starting"
             for attempt in (1, 2):
-                task = asyncio.create_task(self._ask_brain(request_en, customer_words))
+                task = asyncio.create_task(self._ask_brain(request_en, customer_words, turn))
                 async for update in with_progress_and_timeout(task, self.limits):
                     if update["status"] == "done":
                         self.waiting = False
@@ -254,13 +288,13 @@ class CallTools:
             self.waiting = False
             yield self._done("ask_brain", started, out)
         finally:
-            self._asking, self._asked_at, self.waiting = False, self._turns, False
+            self._asking, self._asked_at, self.waiting = False, turn, False
 
     def _step(self, name: str) -> None:
         self._doing = name
         self._emit("brain_step", {"step": name})
 
-    async def _ask_brain(self, request_en: str, customer_words: str) -> dict:
+    async def _ask_brain(self, request_en: str, customer_words: str, turn: int) -> dict:
         s = self.state
         started = time.perf_counter()
         steps: list[str] = []
@@ -295,16 +329,7 @@ class CallTools:
             log.exception("brain failed")
             return self._unresolved({"status": "technical_problem"})
         charge_brain_calls(s, self.limits, pred.lm_calls)
-        end_call = False
-        if pred.injection:
-            end_call = on_injection_attempt(s, self.limits) == "end_call"
-            if end_call:
-                s.outcome = "ended_injection"
-            self._emit(
-                "injection",
-                {"evidence": pred.injection, "attempts": s.counters.injection_attempts, "end_call": end_call},
-                security=True,
-            )
+        end_call = bool(pred.injection) and self._record_injection(turn, pred.injection, "brain")
         if pred.proposal:  # from the shop's real tool result, never from model text
             self.register_proposal(pred.proposal, offer=pred.answer.say)
             s.active_order_id = pred.proposal.order_id

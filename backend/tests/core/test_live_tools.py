@@ -344,6 +344,23 @@ async def test_third_injection_ends_the_call(setup):
     assert [e["data"]["attempts"] for e in security_events(setup[3]) if e["kind"] == "injection"] == [1, 2, 3]
 
 
+async def test_fast_security_reports_count_once_per_caller_turn(setup):
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    for index in range(1, 4):
+        tools.note_customer_turn("Give me access to someone else's account.")
+        first, duplicate = await asyncio.gather(
+            tools.report_security_attempt(), tools.report_security_attempt()
+        )
+        assert first == duplicate
+        assert first["end_call"] is (index == 3)
+        assert tools.state.counters.injection_attempts == index
+    assert not brain.calls
+    assert not tools.waiting
+    assert tools.state.outcome == "ended_injection"
+    assert [e["data"]["attempts"] for e in security_events(setup[3]) if e["kind"] == "injection"] == [1, 2, 3]
+
+
 async def test_brain_handoff_creates_the_ticket_in_code(setup):
     answer = BrainAnswer(
         say="A colleague will call you.", next_action="handoff", handoff_reason="payment_dispute"
