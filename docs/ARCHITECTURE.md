@@ -68,7 +68,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │        FAQ           [ReAct]: search_faq · search_docs (help-center docs, LightRAG, 0012)     │
 │        Catalog       [ReAct]: search_products(query, category, max_price, in_stock) ·         │
 │                               get_product                                                     │
-│   └─ merge (code) → BrainAnswer{say ≤40 words, facts, brief, next_action, proposal_id,         │
+│   └─ merge (code) → BrainAnswer{say, facts, brief, next_action, proposal_id,                    │
 │                                  handoff_reason}   (call_state: case file + last exchanges, 0011)│
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ MCP over the internal Docker network, JWT bearer token
@@ -122,9 +122,9 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 | Minimization | Live receives only masked, minimal `BrainAnswer`s |
 | Identity | State machine in code; data tools refuse until verified; write tokens minted only by `confirm_action`, per order (decision 0003); a confirm counts only after a customer turn that follows the question (decision 0005); an action also needs the brain's `confirmed` verdict on the customer's words (decision 0010) |
 | Least privilege | Per-call JWT (`call_id`, `customer_id`, scopes read/write, 15 min); MCP takes `customer_id` from the token, never from tool arguments; anonymous token = FAQ/catalog only; read-write server only on the internal network |
-| Injection | Supervisor tool call `report_injection` (same LLM call, optimizable; decision 0002) + containment + attack suites. **No regex or keyword rules on user text** |
+| Injection | Sara's `report_security_attempt` and the supervisor's `report_injection` share one backend strike counter. Each caller turn can count once. |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
-| Output gate | Code checks on `say`: ≤2 sentences, ≤40 words, no lists/markdown/emojis/URLs, no competitor names; Presidio masking with custom Moroccan recognizers (phone 06/07/+212, CIN, RIB/IBAN, known customer names) |
+| Output gate | Removes lists, markdown, emojis, URLs and competitor names. Presidio masks sensitive data using Moroccan recognizers (phone, CIN, RIB/IBAN and known customer names). Word and sentence limits produce monitoring flags only. |
 | Monitor | Same checks on Live's output transcript in real time → flags in the agent-brain panel + security log; experimental correction cue (off by default) |
 | Deploy gate | Golden set + failure-mode thresholds must pass before any change to the Live model, instruction, tools or brain ships (Phase 16, `evals/golden/README.md`) |
 

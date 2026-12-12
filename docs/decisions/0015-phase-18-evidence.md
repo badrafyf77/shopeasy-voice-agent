@@ -12,7 +12,18 @@
 The first focused run passed the security and brief checks. Separate calls to DeepSeek V4.1 Flash on Modal
 returned a structured callback for a delayed order and included the verified ETA in a shipped-order brief.
 The full gate uses DeepSeek on Modal for the brain, Kimi on Modal for the simulated caller, and the
-calibrated DeepSeek and Kimi judges on Modal. Sara's Live tests use Gemini Live.
+calibrated DeepSeek and Kimi judges on Modal. Sara's Live tests use Gemini Live. Shop search and the
+brain runner's similarity scorer still use the existing OpenAI embeddings.
+
+The Phase 16 replay traces were rescored with the same calibrated Modal judges. The raw baseline was
+4/24 unsupported answers, 0/24 contradictions, and 3/24 unsuccessful calls. The deterministic waiting-talk
+check flagged 14/24 calls. The prior simulator used a different caller model. This comparison controls for
+the judge change and still includes both caller-model and call-to-call variation.
+
+The golden stage ran 75 DeepSeek trials and 45 Gemini Live trials and met the gate's criteria on 39 of
+40 cases. The known Darija implicit-identity case still missed its expected tool path. The previously known
+three-attempt security case passed 3/3. The new security and brief cases passed 3/3 each. The callback
+case passed 2/3 with zero hard failures. In one trial Gemini stopped speaking before the callback offer.
 
 ## Darija wording
 
@@ -24,6 +35,9 @@ wording. Sara uses this version only for the Darija delivery callback offer.
 The two other prompt examples are phone-number phrasing from `i04` and `i25` in
 [`evals/darija_examples.md`](../../evals/darija_examples.md). Both are in the `darija_unnatural` train
 split. The manager's callback wording is new and is separate from the evaluation items.
+
+In a focused Gemini Live call with a three-second fixture lookup, Sara played one recorded waiting line,
+said the manager's wording verbatim, and created no ticket when the caller declined.
 
 ## Reasoning settings
 
