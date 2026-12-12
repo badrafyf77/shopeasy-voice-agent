@@ -399,8 +399,8 @@ Around the gate:
 
 ## 9. The review page in `/manager` (ch10)
 
-**Start small.** Use what we already have, MLflow traces plus a minimal page, for a week, and write down every friction.
-Build only those (ch10).
+**Start small.** Launch with the tested review flow, then use MLflow traces and the review page to record
+friction during production reviews. Build on what those reviews show (ch10).
 
 **The minimal page,** like the book's "simple custom UI" (ch10):
 - one call at a time: audio player, transcript, collapsible brain steps and tool calls, gate flags, versions, latency

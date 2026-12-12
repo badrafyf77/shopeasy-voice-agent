@@ -202,6 +202,7 @@ def test_the_review_queue_lists_calls_and_keeps_every_label_edit(client, review)
         "call_id": "c-1", "started_at": None, "duration_s": listed["calls"][0]["duration_s"], "runner": "real",
         "caller_type": "person", "customer": None, "language": "darija", "outcome": "resolved", "turns": 1,
         "flags": 0, "verdict": None, "audio": False, "cost_usd": 0, "label": None,
+        "versions": {"sara": "abc"}, "judge_disagrees": False, "sample": None,
     }  # fmt: skip
     url = "/api/manager/calls/c-1/label"
     assert client.post(url, headers=ADMIN, json={"verdict": "fail"}).status_code == 422  # Fail needs a note
@@ -236,6 +237,52 @@ def test_call_audio_is_served_to_the_manager_only(client, review):
     got = client.get(url, headers=ADMIN)
     assert got.status_code == 200 and got.headers["content-type"] == "audio/wav"
     assert client.get("/api/manager/calls/..%2Fsecret/audio", headers=ADMIN).status_code == 404
+
+
+def test_monitoring_reports_coverage_rates_and_live_safety_signals(client, review):
+    from shopeasy.observability.events import EventBus, Observer
+
+    observer = Observer(EventBus(), review.log_dir)
+    observer.emit("c-1", "monitor_score", {"scores": {"yes_without_action": {"fail": True, "model": None}}})
+    observer.emit("c-1", "caller_verdict", {"solved": False})
+    observer.emit("c-1", "gate_flag", {"kind": "pii:PHONE", "hard": True}, security=True)
+    url = "/api/manager/monitoring?limit=25"
+    assert client.get(url).status_code == 401
+    data = client.get(url, headers=ADMIN).json()
+    assert data["calls"] == 1
+    metrics = {metric["mode"]: metric for metric in data["evaluators"]}
+    assert len(metrics) == 7
+    assert metrics["yes_without_action"]["n"] == 1 and metrics["yes_without_action"]["alert"] is True
+    assert metrics["session_success"]["n"] == 0 and metrics["session_success"]["alert"] is False
+    assert data["product"]["caller_verdicts"] == {"yes": 0, "no": 1}
+    assert data["safety_alerts"][0]["call_id"] == "c-1"
+
+
+def test_review_actions_and_disagreement_filter(client, review):
+    from shopeasy.observability.events import EventBus, Observer
+
+    observer = Observer(EventBus(), review.log_dir)
+    observer.emit(
+        "c-1", "monitor_score", {"scores": {"session_success": {"fail": True, "model": "modal/test"}}}
+    )
+    observer.emit("c-1", "gate_flag", {"kind": "length", "hard": False})
+    base = "/api/manager/calls/c-1"
+    action_url = base + "/actions"
+    assert client.post(action_url, headers=ADMIN, json={"action": "judge"}).status_code == 409
+    assert client.post(action_url, headers=ADMIN, json={"action": "eval_bug"}).status_code == 422
+    assert client.get("/api/manager/calls?queue=true", headers=ADMIN).json()["calls"][0]["call_id"] == "c-1"
+    label = {"verdict": "pass", "guardrails": {"output_gate": "false_positive"}}
+    assert client.post(base + "/label", headers=ADMIN, json=label).status_code == 200
+    assert client.get("/api/manager/calls?queue=true", headers=ADMIN).json()["calls"] == []
+    filtered = client.get("/api/manager/calls?disagreement=true&language=darija&version=abc", headers=ADMIN)
+    assert filtered.json()["calls"][0]["judge_disagrees"]
+    first = client.post(action_url, headers=ADMIN, json={"action": "judge"}).json()["action"]
+    again = client.post(action_url, headers=ADMIN, json={"action": "judge"}).json()["action"]
+    assert first == again and first["split"] == "train"
+    assert client.get(base, headers=ADMIN).json()["actions"] == [first]
+    data = client.get("/api/manager/monitoring", headers=ADMIN).json()
+    output_gate = next(row for row in data["guardrails"] if row["name"] == "output_gate")
+    assert output_gate["rate"] == 1 and output_gate["false_positives"] == 1
 
 
 def test_the_caller_answers_was_it_solved_once(client, review, monkeypatch):

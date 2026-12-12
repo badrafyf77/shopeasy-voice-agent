@@ -45,7 +45,7 @@ export type EvalRun = { run: string; model: string; splits: string; git: string;
 // The call review page (plan 12.6): one trace per call (backend observability/trace.py) and your labels.
 export const STATES = ["Hear", "Delegate", "Route", "Select", "Args", "Exec", "Retrieve", "Answer", "Gate", "Relay", "Speak", "Act"] as const;
 export type Verdict = "pass" | "fail" | "defer";
-export type ReviewLabel = { call_id: string; verdict: Verdict; note: string; broke_turn: number | null; broke_state: string | null; modes?: string[]; at: string };
+export type ReviewLabel = { call_id: string; verdict: Verdict; note: string; broke_turn: number | null; broke_state: string | null; modes?: string[]; guardrails?: Record<string, string>; at: string };
 export type CallSummary = {
   call_id: string;
   started_at: string | null;
@@ -61,6 +61,15 @@ export type CallSummary = {
   audio: boolean;
   cost_usd: number;
   label: ReviewLabel | null;
+  judge_disagrees?: boolean;
+  sample?: string | null;
+  versions?: Record<string, string | null>;
+};
+export type ReviewAction = {
+  action: "golden" | "judge" | "eval_bug";
+  at: string;
+  note: string;
+  split?: "train" | "dev" | "test";
 };
 export type ShopCall = { specialist: string; tool: string; args: Record<string, unknown>; ms: number | null; error: string | null; output: string; retrieved: { id: string | number; rank: number }[] };
 export type LmCall = { model: string; served: string | null; ms: number; tokens: number | null; cost: number | null; error: string | null };
@@ -92,6 +101,7 @@ export type Trace = {
   raw: { dir: "in" | "out"; text: string; partial: boolean; at: string }[];
   audio: { file: string; seconds: number } | null;
   verdict: { solved: boolean } | null;
+  monitoring?: Record<string, { fail: boolean; model: string | null; at: string }>;
   flags: Record<string, unknown>[];
   totals: { lm_calls: number; tokens: number; cost_usd: number; brain_ms: number[]; served_models: string[] };
 };

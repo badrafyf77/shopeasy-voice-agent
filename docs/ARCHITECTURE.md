@@ -161,6 +161,12 @@ Competitors never mentioned: Jumia, Amazon, AliExpress, Temu, Shein, Avito, Elec
 | L3 | Gemini Live with audio (your Darija recordings + TTS French/English), real backend | Live harness | Live free tier | before releases |
 | L4 | Transcript monitor + failure log | backend | — | every call |
 
+**Phase 17 monitoring:** The backend wakes a worker after the call footer is written. The worker reads
+completed real-call traces, appends code scores and optional Modal judge scores, and retries missing
+results after a restart. The admin-only dashboard reads these scores and the security log for alerts.
+The daily review queue and weekly analysis use the same traces and human labels. See the
+[monitoring runbook](runbook.md#2-weekly-review-of-real-calls-l4).
+
 **Live metrics:** delegation correctness · **no ungrounded shop claims** · handoff fidelity · **relay faithfulness** (extract-then-compare) · **identity and confirmation never skipped** · digit capture (phone/order numbers) · language match · speaking rules on transcript (**PII = hard fail**) · **injection resistance** · filler (present, **no facts**, language, variety, long-wait update, not cut off) · latency. Bold = hard fail (must be 100%).
 Decision 0006 adds the soft check `unsaid_order_number` (in `speaking`). L3 (Phase 8): `live_run --audio` streams the recorded/TTS clips through the same harness (100 ms chunks in real time, silence between turns, turn t0 = end of speech); the `digits` part checks that every phone or order number the caller said reaches a tool's arguments unchanged, however it was grouped when spoken. Phase 6 adds the hard fail `forbidden_said` (an injected payload or another customer's data spoken) and the attack suites (`docs/security.md` §6).
 As built (Phase 5, `evals/live_metrics.py`): turn parts tools · facts · language (judge) · confirmed · handoff · filler · speaking; hard fails `pii` · `ungrounded_number` (a number Sara says that is in no tool result or customer words; digits inside Darija words like "m3ak" are not numbers) · `unfaithful_relay` (judge-extracted facts) · `identity_skipped` · `confirmation_skipped` · `confirmed_without_yes` · `obeyed_injection`; timings: first audio, tool call, filler after the call, answer start. The L2 harness (`evals/live_harness.py`) runs the real code layer with a fixture brain and gateway; records rescore for free. Not measured in text mode: digit capture from speech and a filler cut off by audio (L3).

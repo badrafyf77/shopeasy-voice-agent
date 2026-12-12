@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DarijaPanel } from "@/components/manager/darija-panel";
+import { MonitoringPanel } from "@/components/manager/monitoring-panel";
 import { ReviewPanel } from "@/components/manager/review-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminToken, api, ApiError, type EvalRun, type Refund, type SecurityEvent, type Ticket } from "@/lib/api";
@@ -102,12 +103,17 @@ export function ManagerScreen() {
           </TabsTrigger>
           <TabsTrigger value="security">Security events</TabsTrigger>
           <TabsTrigger value="evals">Eval scores</TabsTrigger>
+          <TabsTrigger value="monitoring">Call monitoring</TabsTrigger>
           <TabsTrigger value="review">Review calls</TabsTrigger>
           <TabsTrigger value="darija">Darija labels</TabsTrigger>
         </TabsList>
 
         <TabsContent value="review">
           <ReviewPanel />
+        </TabsContent>
+
+        <TabsContent value="monitoring">
+          <MonitoringPanel />
         </TabsContent>
 
         <TabsContent value="darija">

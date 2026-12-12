@@ -54,6 +54,7 @@ class Settings:
     record_calls: bool  # on: real calls' audio is saved (EVALS-DESIGN §14 Q1 = yes)
     dev_recording: bool  # off by default: the eval-clip recording page (plan 6.6)
     monitor_correction: bool  # experimental, off: Sara is asked to take back a hard transcript flag
+    monitoring_judges: bool  # enable after authorizing paid scoring of recorded call transcripts
     mcp_readonly_url: str
     mcp_readwrite_url: str
     mcp_allowed_hosts: tuple[str, ...]
@@ -104,6 +105,7 @@ def load_settings() -> Settings:
         record_calls=_on(env("SHOPEASY_RECORD_CALLS", "true")),
         dev_recording=_on(env("SHOPEASY_DEV_RECORDING", "false")),
         monitor_correction=_on(env("SHOPEASY_MONITOR_CORRECTION", "false")),
+        monitoring_judges=_on(env("SHOPEASY_MONITORING_JUDGES", "false")),
         mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),
         mcp_readwrite_url=env("SHOPEASY_MCP_READWRITE_URL", "http://127.0.0.1:8002/mcp"),
         mcp_allowed_hosts=_csv(env("SHOPEASY_MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*")),

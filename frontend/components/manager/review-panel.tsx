@@ -8,7 +8,7 @@ import { BidiText, textDir } from "@/components/bidi-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { adminToken, api, STATES, type CallSummary, type ReviewLabel, type Trace, type Verdict } from "@/lib/api";
+import { adminToken, api, STATES, type CallSummary, type ReviewAction, type ReviewLabel, type Trace, type Verdict } from "@/lib/api";
 import { BACKEND_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -19,37 +19,88 @@ export function ReviewPanel() {
   const [left, setLeft] = useState(0);
   const [modes, setModes] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
-  const current = calls?.[index];
+  const [filters, setFilters] = useState({
+    language: "", runner: "", caller_type: "", version: "", failure_tag: "", length: "", disagreement: "", queue: "",
+  });
+  const [notice, setNotice] = useState<{ at: string | null; items: { call_id: string }[] } | null>(null);
+  const position = Math.min(index, Math.max((calls?.length ?? 1) - 1, 0));
+  const current = calls?.[position];
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
+  const change = (key: keyof typeof filters, value: string) => {
+    setFilters((previous) => ({ ...previous, [key]: value }));
+    setIndex(0);
+  };
 
   const loadList = useCallback(
-    () =>
-      api<{ calls: CallSummary[]; left: number; modes: string[] }>("/api/manager/calls", { admin: true }).then(
+    (signal?: AbortSignal) =>
+      api<{ calls: CallSummary[]; left: number; modes: string[] }>(`/api/manager/calls${query ? `?${query}` : ""}`, { admin: true, signal }).then(
         (d) => {
           setCalls(d.calls);
           setLeft(d.left);
           setModes(d.modes);
         },
-        (err: Error) => toast.error(`Could not load the calls: ${err.message}`),
+        (err: Error) => { if (!signal?.aborted) toast.error(`Could not load the calls: ${err.message}`); },
       ),
-    [],
+    [query],
   );
-  useEffect(() => void loadList(), [loadList]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadList(controller.signal);
+    return () => controller.abort();
+  }, [loadList]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = () => {
+      void api<NonNullable<typeof notice>>("/api/manager/review-queue", { admin: true, signal: controller.signal })
+        .then((result) => { if (result?.items) setNotice(result); }, () => undefined);
+    };
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, []);
 
   const move = useCallback((step: number) => setIndex((i) => Math.min(Math.max(i + step, 0), (calls?.length ?? 1) - 1)), [calls]);
 
   if (calls === null) return <p className="text-muted-foreground">Loading calls…</p>;
-  if (calls.length === 0) return <p className="text-muted-foreground">No calls yet. Make a call on /call, then come back.</p>;
 
   return (
     <div className="space-y-4">
+      {notice && (
+        <p className="rounded border p-2 text-sm" role="status">
+          Daily review queue · {notice.items.length} waiting
+          {notice.at && ` · ${new Date(notice.at).toLocaleDateString()}`}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3 text-sm" aria-label="Call review filters">
+        {([
+          ["language", "Language", ["darija", "en", "fr", "msa", "other"]],
+          ["runner", "Runner", ["real", "brain-text", "live-typed", "live-audio"]],
+          ["caller_type", "Caller type", ["person", "script", "simulator"]],
+          ["failure_tag", "Failure tag", modes],
+          ["length", "Length", ["short", "medium", "long"]],
+        ] as const).map(([key, label, values]) => (
+          <label key={key} className="flex items-center gap-1">{label}
+            <select className="rounded border bg-background p-1" value={filters[key]} onChange={(event) => change(key, event.target.value)}>
+              <option value="">All</option>
+              {values.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+        ))}
+        <label className="flex items-center gap-1">Version
+          <input className="w-36 rounded border bg-background px-2 py-1" value={filters.version} onChange={(event) => change("version", event.target.value)} />
+        </label>
+        <label><input type="checkbox" checked={!!filters.disagreement} onChange={(event) => change("disagreement", event.target.checked ? "true" : "")} /> Judge disagreements</label>
+        <label><input type="checkbox" checked={!!filters.queue} onChange={(event) => change("queue", event.target.checked ? "true" : "")} /> Daily queue only</label>
+      </div>
+      {calls.length === 0 ? <p className="text-muted-foreground">No calls match this view.</p> : (
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => move(-1)} disabled={index === 0} aria-label="Previous call (P)">
+        <Button variant="outline" size="sm" onClick={() => move(-1)} disabled={position === 0} aria-label="Previous call (P)">
           <ChevronLeft />
         </Button>
         <span className="text-sm tabular-nums">
-          Call {index + 1} of {calls.length}
+          Call {position + 1} of {calls.length}
         </span>
-        <Button variant="outline" size="sm" onClick={() => move(1)} disabled={index === calls.length - 1} aria-label="Next call (N)">
+        <Button variant="outline" size="sm" onClick={() => move(1)} disabled={position === calls.length - 1} aria-label="Next call (N)">
           <ChevronRight />
         </Button>
         <Badge variant="secondary" data-testid="left">
@@ -57,6 +108,7 @@ export function ReviewPanel() {
         </Badge>
         <span className="ml-auto text-xs text-muted-foreground">Keys: N next · P previous · F fail · D defer</span>
       </div>
+      )}
       {current && (
         <CallReview
           key={current.call_id}
@@ -65,7 +117,7 @@ export function ReviewPanel() {
           onMove={move}
           onSaved={async () => {
             await loadList();
-            move(1);
+            if (!filters.queue) move(1);
           }}
         />
       )}
@@ -77,6 +129,9 @@ export function ReviewPanel() {
 function CallReview({ call, modes, onMove, onSaved }: { call: CallSummary; modes: string[]; onMove: (step: number) => void; onSaved: () => Promise<void> }) {
   const [trace, setTrace] = useState<Trace | null>(null);
   const [labels, setLabels] = useState<ReviewLabel[]>([]);
+  const [actions, setActions] = useState<ReviewAction[]>([]);
+  const [trips, setTrips] = useState<string[]>([]);
+  const [guardrails, setGuardrails] = useState<Record<string, string>>({});
   const [audio, setAudio] = useState<string | null>(null);
   const [failing, setFailing] = useState(false);
   const [note, setNote] = useState("");
@@ -88,10 +143,13 @@ function CallReview({ call, modes, onMove, onSaved }: { call: CallSummary; modes
 
   useEffect(() => {
     let url: string | null = null;
-    api<{ trace: Trace; labels: ReviewLabel[] }>(`/api/manager/calls/${callId}`, { admin: true }).then(
+    api<{ trace: Trace; labels: ReviewLabel[]; actions?: ReviewAction[]; guardrail_trips?: string[] }>(`/api/manager/calls/${callId}`, { admin: true }).then(
       (d) => {
         setTrace(d.trace);
         setLabels(d.labels);
+        setActions(d.actions ?? []);
+        setTrips(d.guardrail_trips ?? []);
+        setGuardrails(d.labels.at(-1)?.guardrails ?? {});
       },
       (err: Error) => toast.error(`Could not load ${callId}: ${err.message}`),
     );
@@ -118,7 +176,7 @@ function CallReview({ call, modes, onMove, onSaved }: { call: CallSummary; modes
           admin: true,
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify(Object.keys(guardrails).length ? { ...body, guardrails } : body),
         });
         setLabels(d.labels);
         toast.success(`${callId.slice(0, 8)}: ${verdict}`);
@@ -127,7 +185,7 @@ function CallReview({ call, modes, onMove, onSaved }: { call: CallSummary; modes
         toast.error(`Could not save the label: ${(err as Error).message}`);
       }
     },
-    [callId, note, turn, state, tags, onSaved, startFail],
+    [callId, note, turn, state, tags, guardrails, onSaved, startFail],
   );
 
   useEffect(() => {
@@ -148,6 +206,22 @@ function CallReview({ call, modes, onMove, onSaved }: { call: CallSummary; modes
   }, [onMove, save, startFail]);
 
   const last = labels.at(-1);
+  const record = async (action: ReviewAction["action"]) => {
+    if (action === "eval_bug" && !note.trim()) {
+      noteBox.current?.focus();
+      toast.error("Describe what the evaluator got wrong.");
+      return;
+    }
+    try {
+      const saved = await api<{ action: ReviewAction }>(`/api/manager/calls/${callId}/actions`, {
+        admin: true, method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, note }),
+      });
+      setActions((existing) => [...existing.filter((item) => item.action !== action), saved.action]);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
   return (
     <Card>
       <CardHeader>
@@ -160,6 +234,13 @@ function CallReview({ call, modes, onMove, onSaved }: { call: CallSummary; modes
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
+        {(call.sample || call.judge_disagrees || trace?.monitoring?.session_success) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {call.sample && <Badge variant="secondary">{call.sample}</Badge>}
+            {trace?.monitoring?.session_success && <span>Session judge: {trace.monitoring.session_success.fail ? "Fail" : "Pass"}</span>}
+            {call.judge_disagrees && <Badge variant="destructive">Judge disagrees with your review</Badge>}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Label this call">
           <Button size="sm" onClick={() => save("pass")}>
             Pass
@@ -212,6 +293,39 @@ function CallReview({ call, modes, onMove, onSaved }: { call: CallSummary; modes
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
+        {trips.length > 0 && <fieldset className="space-y-2">
+          <legend className="font-medium">Review guardrail trips</legend>
+          {trips.map((name) => <label key={name} className="flex items-center gap-2">
+            {name.replaceAll("_", " ")}
+            <select className="rounded border bg-background p-1" value={guardrails[name] ?? ""} onChange={(event) => {
+              const value = event.target.value;
+              setGuardrails((previous) => {
+                const updated = { ...previous };
+                if (value) updated[name] = value;
+                else delete updated[name];
+                return updated;
+              });
+            }}>
+              <option value="">Awaiting review</option>
+              <option value="valid">Valid trip</option>
+              <option value="false_positive">False positive</option>
+            </select>
+          </label>)}
+        </fieldset>}
+        <div className="flex flex-wrap items-center gap-2" aria-label="Evaluation actions">
+          {([
+            ["golden", "Add golden candidate"], ["judge", "Add to judge split"], ["eval_bug", "Log eval bug"],
+          ] as const).map(([kind, title]) => {
+            const registered = actions.find((action) => action.action === kind);
+            return (
+              <Button key={kind} size="sm" variant="outline"
+                disabled={!!registered || (kind !== "eval_bug" && (!last || last.verdict === "defer"))}
+                onClick={() => void record(kind)}>
+                {registered ? (registered.split ? `Queued for ${registered.split}` : "Recorded") : title}
+              </Button>
+            );
+          })}
+        </div>
 
         {audio && (
           <figure className="space-y-1">

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from shopeasy.api import app as app_module
 from shopeasy.core.state import CallStore
+from shopeasy.evals.monitoring import Worker
 from shopeasy.live.agent import create_live_agent
 from shopeasy.live.fake_live import FakeLive
 from shopeasy.observability.events import EventBus, Observer
@@ -29,6 +30,7 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
     rt = app_module.Runtime()
     rt.session_service, rt.store, rt.gate = InMemorySessionService(), CallStore(persist), GATE
     rt.observer, rt.limits = Observer(EventBus(), tmp_path, mask=lambda t: GATE.mask(t)[0]), LIMITS
+    rt.monitoring = Worker(tmp_path, rt.observer)
     monkeypatch.setattr(app_module, "runtime", rt)
     monkeypatch.setattr(
         app_module,
@@ -54,6 +56,7 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
 
     assert len(saved) == 2 and saved[-1]["outcome"] == "hung_up" and saved[-1]["ended_at"]
     assert rt.store.active() == []
+    assert rt.monitoring.wake.is_set()
 
     # privacy (ARCHITECTURE §8): transcripts are logged masked; the audio goes to its own WAV only (plan 12.5)
     audio_dir = app_module.settings.call_audio_dir

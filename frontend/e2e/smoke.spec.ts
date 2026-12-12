@@ -282,6 +282,39 @@ test("the manager reviews calls one at a time with Pass / Fail / Defer and hotke
   await expect(page.getByLabel("Label history").getByRole("listitem")).toHaveCount(2);
 });
 
+test("call monitoring shows coverage, threshold alerts and recent safety events", async ({ page }) => {
+  await page.route(`${API}/api/manager/**`, (route) => {
+    const req = route.request();
+    if (req.headers()["authorization"] !== "Bearer s3cret") return route.fulfill({ status: 401, json: { detail: "admin token required" } });
+    const url = new URL(req.url());
+    if (url.pathname === "/api/manager/monitoring") return route.fulfill({ json: {
+      calls: Number(url.searchParams.get("limit")) === 25 ? 25 : 30,
+      evaluators: [
+        { mode: "yes_without_action", n: 20, corrected: 0.1, low: 0, high: 0.25, threshold: 0, alert: true },
+        { mode: "session_success", n: 0, threshold: 0.9, alert: false },
+      ],
+      product: { resolved: 8, handoffs: 2, callback_tickets: 2, repeat_calls: 0, median_duration_s: 72,
+        median_first_reply_s: 4.1, caller_verdicts: { yes: 7, no: 3 } },
+      safety_alerts: [{ call_id: "call-12345", kind: "injection", reason: null, at: "2026-12-11T09:00:00Z" }],
+    } });
+    const empty: Record<string, object> = {
+      "/api/manager/refunds": { refunds: [] }, "/api/manager/tickets": { tickets: [] },
+      "/api/manager/security-events": { events: [] }, "/api/manager/evals": { brain: [], live: [] },
+    };
+    return route.fulfill({ json: empty[url.pathname] ?? {} });
+  });
+  await page.goto("/manager");
+  await page.getByLabel("Admin token").fill("s3cret");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("tab", { name: "Call monitoring" }).click();
+  await expect(page.getByText("30 completed calls in this window")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "yes without action" })).toContainText("Over threshold");
+  await expect(page.getByRole("row").filter({ hasText: "session success" })).toContainText("Awaiting scores");
+  await expect(page.getByText("injection", { exact: true })).toBeVisible();
+  await page.getByLabel("Window").selectOption("25");
+  await expect(page.getByText("25 completed calls in this window")).toBeVisible();
+});
+
 test("the manager corrects Claude's Darija draft in pass 1, and pass 2 stays closed for a week", async ({ page }) => {
   const posted: object[] = [];
   const items = [
