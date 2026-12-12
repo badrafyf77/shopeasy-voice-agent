@@ -139,7 +139,9 @@ def _for_sara(call: CallTools, out: dict) -> dict:
     if note := NEXT.get(out.get("status")) or NEXT.get(out.get("next_action")):
         out["next"] = note
         if out.get("next_action") == "offer_callback" and call.state.language == "darija":
-            out["next"] += " In Darija: إلى بغيتي، نقدر نطلب من شي واحد من الفريق يشوف الموضوع مع شركة التوصيل ويعيط ليك."
+            out["next"] += (
+                " In Darija: إلى بغيتي، نقدر نطلب من شي واحد من الفريق يشوف الموضوع مع شركة التوصيل ويعيط ليك."
+            )
     if name := LANGUAGE_NAMES.get(call.state.language or ""):
         out["caller_language"] = name + " (so far: if the caller switches, switch with them)"
     return out
