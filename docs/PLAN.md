@@ -36,7 +36,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 15 ☑ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
 | 16 ☑ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
 | 17 ☑ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
-| 18 ◐ | Improve | spec, architecture and few-shot fixes, each one measured | ~$0.50–1 per change | ~1–2 h |
+| 18 ☑ | Improve | spec, architecture and few-shot fixes, full Modal deploy gate passed | ~$0.50–1 per change | ~1–2 h |
 | 19 ⏸ | Optimization: **left for later** (your call, 2026-12-10) | GEPA brain, `optimize_anything` for Sara: not planned | — | — |
 | 20 ☐ | Cost | caching, smaller models, batch | ~$1 | review PR |
 
@@ -604,7 +604,7 @@ runbook to turn recurring failures into test cases and measure fixes before rele
 
 ---
 
-## Phase 18 — Improve before optimizing ◐
+## Phase 18 — Improve before optimizing ☑
 **Step:** Improve: cheap fixes first, each one measured.
 **Goal:** fix the most frequent failure modes with the cheap methods first, measuring each change (design §11, steps 1–4).
 **Branch:** `codex/phase-18-improve`.
@@ -616,7 +616,7 @@ runbook to turn recurring failures into test cases and measure fixes before rele
 | 18.3 | **Architecture:** cleaner state passed to the model, splitting steps, retrieval tuning (k, record text). The refund reviewer stays: it is the book's verification call | ☑ One final tool response, one waiting line, structured callback, selected-order ETA and independent refund review |
 | 18.4 | **Few-shot** from the train split only. **Pairwise:** 2–3 hand-written variants compared side by side, e.g., two Darija styles, judged by you | ☑ Manager's final Darija wording and two train examples in Sara's prompt |
 | 18.5 | **Reasoning setup:** Predict vs ChainOfThought for the refund reviewer and the judges, and the effort levels | ☑ [Modal comparison and decision](decisions/0015-phase-18-evidence.md#reasoning-settings) |
-| 18.6 | PR "Phase 18" | [PR #20](https://github.com/badrafyf77/shopeasy-voice-agent/pull/20), full deploy gate passed |
+| 18.6 | PR "Phase 18" | ☑ [PR #20](https://github.com/badrafyf77/shopeasy-voice-agent/pull/20), full deploy gate passed |
 
 ### Sara’s response to obvious attacks
 
