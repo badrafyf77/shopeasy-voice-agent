@@ -55,6 +55,8 @@ class CallTools:
         )
         self.brain, self.gate, self.refunds, self.summarizer = brain, gate, refunds, summarizer
         self._callback: str | None = None
+        self._callback_offered_at: int | None = None
+        self._ticket_lock = asyncio.Lock()
         self._reason: str | None = None  # the ticket's reason code
         self._doing = "idle"
         # customer turns seen (typed or transcribed): a confirm needs one after the question (decision 0004)
@@ -261,8 +263,8 @@ class CallTools:
 
     async def ask_brain(self, request_en: str, customer_words: str, language: str) -> AsyncIterator[dict]:
         """Live's door to the brain (an ADK streaming tool, ARCHITECTURE §3): Live gets only the result. While
-        the brain works Sara stays silent and code plays her recorded waiting lines (`waiting`, live/call.py:
-        change D, 2026-12-09). After a timeout the brain is asked once more; a second timeout creates a ticket
+        the brain works Sara stays silent. Code plays one waiting line if it takes longer
+        (`waiting`, live/call.py). After a timeout the brain is asked once more; a second timeout creates a ticket
         (§4). One ask per customer turn: Live asked 2-3 times for one question on real calls, so a repeat gets
         "already_asked" and runs nothing."""
         started = time.perf_counter()
@@ -346,6 +348,8 @@ class CallTools:
             out = self._unresolved(out)
         if checked.answer.next_action == "handoff":  # the ticket comes from code, not from Live's next move
             out |= await self._ticket(checked.answer.handoff_reason or "technical_failure")
+        elif checked.answer.next_action == "offer_callback":
+            self._callback_offered_at = self._turns
         if end_call:
             out["end_call"] = True
         return out
@@ -376,12 +380,20 @@ class CallTools:
             return self._done(
                 "transfer_to_human", started, {"status": "invalid_reason", "valid": list(HANDOFF_REASONS)}
             )
-        return self._done(
-            "transfer_to_human", started, {"status": "ticket_created", **await self._ticket(reason)}
-        )
+        if self._callback_offered_at is not None and not await self._answered_since(
+            self._callback_offered_at
+        ):
+            return self._done("transfer_to_human", started, {"status": "wait_for_answer"})
+        out = await self._ticket(reason)
+        return self._done("transfer_to_human", started, {"status": "ticket_error" if out.get("ticket_error")
+                                                        else "ticket_created", **out})  # fmt: skip
 
     async def _ticket(self, reason: str) -> dict:
         """One ticket per call; later handoffs reuse it."""
+        async with self._ticket_lock:
+            return await self._create_ticket(reason)
+
+    async def _create_ticket(self, reason: str) -> dict:
         if self.state.ticket_id is None:
             try:
                 t = await self.gateway.create_ticket(

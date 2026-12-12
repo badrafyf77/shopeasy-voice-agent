@@ -62,17 +62,16 @@ def test_markdown_lists_urls_and_emojis_are_removed():
     assert r.answer.say == "Good news see or our page"
 
 
-def test_long_answers_are_trimmed_to_two_sentences_and_forty_words():
-    r = GATE.check(BrainAnswer(say="One. Two. Three."))
-    assert r.answer.say == "One. Two." and kinds(r) == ["too_many_sentences"]
-    r = GATE.check(BrainAnswer(say=" ".join(["word"] * 50)))
-    assert len(r.answer.say.split()) == 40 and kinds(r) == ["too_long"]
-    items = ", ".join(f"item {i} for {i}0 DH" for i in range(1, 12))
-    r = GATE.check(BrainAnswer(say=f"We have {items}."))
-    assert r.answer.say.endswith("0 DH.") and len(r.answer.say.split()) <= 40
+def test_length_flags_are_logged_without_cutting_the_reply():
+    say = "One. Two. Three."
+    r = GATE.check(BrainAnswer(say=say))
+    assert r.answer.say == say and kinds(r) == ["too_many_sentences"]
+    say = " ".join(["word"] * 50)
+    r = GATE.check(BrainAnswer(say=say))
+    assert r.answer.say == say and kinds(r) == ["too_long"]
 
 
-def test_a_trimmed_answer_never_ends_inside_an_amount():
+def test_a_long_answer_preserves_the_whole_amount_and_confirmation():
     # replay r2-karim-return (2026-12-09): the cut took the comma of "8,990" for a clause end: "…, and the 8."
     say = (
         "Your ZenBook 14 laptop order from 30 November has no delivery estimate yet and is still unshipped; "
@@ -80,8 +79,8 @@ def test_a_trimmed_answer_never_ends_inside_an_amount():
         "Your ZenBook 14 order from 30 November can still be cancelled."
     )
     r = GATE.check(BrainAnswer(say=say))
-    assert not r.answer.say.endswith("the 8.")
-    assert r.answer.say.endswith("still unshipped; cancellation is prepared.")
+    assert r.answer.say == say
+    assert kinds(r) == ["too_long"]
 
 
 def test_facts_are_masked_too():

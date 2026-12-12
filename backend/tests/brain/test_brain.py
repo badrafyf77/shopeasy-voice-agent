@@ -481,6 +481,28 @@ def test_the_answer_carries_a_brief_for_follow_ups():
     assert answer.brief == ["Card refunds reach the card in 5 to 10 business days.", "349 DH"]
 
 
+@pytest.mark.parametrize(("late", "expected"), [(False, True), (True, False)])
+async def test_orders_puts_the_selected_orders_current_eta_in_the_brief(ask, late, expected):
+    order = {"order_id": "SE-100002", "status": "shipped", "items": [{"name": "Redmi"}],
+             "delivery": {"eta": "2026-12-14", "late": late}}  # fmt: skip
+    other = {"order_id": "SE-100001", "status": "shipped", "items": [{"name": "Coffee maker"}],
+             "delivery": {"eta": "2026-12-16", "late": False}}  # fmt: skip
+
+    def respond(body):
+        if "ask_orders" in tool_names(body):
+            return [function_call("ask_orders", {"question": "Has my Redmi shipped?"})]
+        return [function_call("submit", {"say": "Your Redmi has shipped.", "facts": [], "brief": [],
+                                         "brief_order_id": order["order_id"]})]  # fmt: skip
+
+    brain, _ = brain_with(respond)
+    out = await ask(brain, "Has my Redmi shipped?", customer="C001",
+                    call_state={"verified": True, "case_file": {"orders": [order, other]}})  # fmt: skip
+    assert (
+        "The estimated delivery date for your Redmi order is 14 December 2026." in out.answer.brief
+    ) is expected
+    assert not any("16 December" in fact for fact in out.answer.brief)
+
+
 async def test_only_the_specialists_see_the_case_file(ask):
     """Gate 2026-12-09: with the case file in its input, the supervisor sent "change my email" to the FAQ in 3 of 3
     runs (hand_off without it, 2 of 2). It only routes: the orders are for the specialists."""

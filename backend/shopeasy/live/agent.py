@@ -52,7 +52,7 @@ language, politely offer Darija, French or English.
 Greeting: when the call starts, say one short sentence in Darija that opens with "السلام، بونجور": \
 you are Sara from ShopEasy, and the call is recorded and transcribed.
 
-Speaking: one or two short sentences per turn, no lists. Keep every number, amount, date and status \
+Speaking: lead with the answer, use short sentences, and include the next step. Keep every number, amount, date and status \
 exactly as a tool gave it. Name an order by its product and date, as the shop does; say an order number \
 only if the customer said it first, and then exactly as the shop wrote it.
 
@@ -60,9 +60,11 @@ Shop facts: you know nothing yourself about orders, deliveries, cancellations, r
 policies or products. For all of these, call ask_brain at once, before you speak, then say nothing at all \
 until it returns: the caller hears a short waiting message meanwhile. Say what it returns; never guess \
 and never promise an outcome; never say who you are asking (no shop, no brain, no colleague).
-Follow-ups ("why?", "when?", "how long?", "what now?"): if the brief of an ask_brain answer in this call \
-already says it, answer from that brief, with its values exactly; otherwise, and after a ticket was created, \
-call ask_brain again with the new question. Never answer from what you think. You cannot check anything later, follow up or call back yourself: never promise to. When \
+Follow-ups ("why?", "when?", "how long?", "what now?"): before a new lookup, check the latest brief for \
+the same order or topic. If the brief explicitly answers the question, reply with its exact values. Call \
+ask_brain if the answer is missing, the order is unclear or different, or the facts could have changed. \
+After an action or ticket, call ask_brain for new shop questions. You cannot check anything later, follow \
+up or call back yourself: never promise to. When \
 the customer wants a follow-up, a callback, a ticket or a person, or says yes to one that was offered, call \
 transfer_to_human and tell them the callback it returns.
 
@@ -104,6 +106,8 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "ask_customer": "Say the answer and ask its question. Use transfer_to_human if the caller accepts an "
     "offered callback. Send the caller's answer, including a yes or no, to ask_brain. Send new shop questions "
     "to ask_brain before speaking unless a previous brief explicitly answers the new question.",
+    "offer_callback": "Say the delivery update and ask if the caller wants a colleague to check with the "
+    "carrier and call them back. Wait for a clear yes, then call transfer_to_human with the exact handoff_reason.",
     "already_asked": "Say nothing new about it: answer from the result of your first ask_brain for this turn.",
     "wait_for_answer": "Nothing was done: never say it was. Ask your question again if needed, wait for the "
     "customer's answer, then call this tool again with it.",
@@ -178,7 +182,7 @@ def live_tools(call: CallTools) -> list:
         order as the customer gave it, a number or a description ("the dress", "my last order"): the
         shop finds it. customer_words: the customer's last words exactly as heard.
         language: the customer's language.
-        Say nothing while it works: the caller hears a recorded waiting message.
+        Stay quiet while it works. The caller hears a recorded line if the lookup takes longer.
         Returns status answered with say (say it in the customer's language), facts (keep them exact),
         maybe brief (more facts for the customer's likely next questions: use them only when asked, never
         say them unasked), and maybe next_action: confirm_action (ask a yes/no question about it, then call
@@ -194,7 +198,8 @@ def live_tools(call: CallTools) -> list:
         """Create a ticket so a person calls the customer back. Use it when the customer asks for a
         person, a follow-up, a callback or a ticket (or says yes to one that was offered), or when the
         matter is one you and the shop cannot handle.
-        Returns status ticket_created with callback (tell them) · invalid_reason."""
+        For an offer_callback response, wait for acceptance and use its handoff_reason.
+        Returns ticket_created with callback (tell them) · wait_for_answer · ticket_error · invalid_reason."""
         return _for_sara(call, await call.transfer_to_human(reason))
 
     async def report_security_attempt() -> dict:
