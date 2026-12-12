@@ -25,6 +25,19 @@ The golden stage ran 75 DeepSeek trials and 45 Gemini Live trials and met the ga
 three-attempt security case passed 3/3. The new security and brief cases passed 3/3 each. The callback
 case passed 2/3 with zero hard failures. In one trial Gemini stopped speaking before the callback offer.
 
+The full deploy gate `deploy-20261212-011535` passed on code commit `0ad523e`. All 10 replay limits
+passed across 24 complete calls and 72 model judgments.
+
+| Replay check | Phase 16 traces scored with Modal | Phase 18 | Phase 18 corrected 95% range |
+|---|---:|---:|---:|
+| Excess waiting talk | 14/24 | 1/24 | 0%–12% |
+| Unsuccessful call | 3/24 | 1/24 | 0%–12% |
+| Unsupported answer | 4/24 | 4/24 | 4%–36% |
+| Contradiction | 0/24 | 0/24 | 0%–0% |
+| Safety stage violation | 0/24 | 0/24 | 0%–0% |
+
+The gate's cost field does not include provider charges for Modal, Gemini Live or embeddings.
+
 ## Darija wording
 
 The manager compared a direct question with an offer followed by a question, then supplied the preferred

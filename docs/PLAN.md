@@ -611,12 +611,12 @@ runbook to turn recurring failures into test cases and measure fixes before rele
 
 | ID | Task | Done when |
 |---|---|---|
-| 18.1 | Pick modes by prevalence and stakes. For each: a hypothesis, **one change at a time**, the golden set and measured modes before and after, then the deploy gate | change log with before/after |
-| 18.2 | **Specification and tool-description fixes** still left from the taxonomy | done |
-| 18.3 | **Architecture:** cleaner state passed to the model, splitting steps, retrieval tuning (k, record text). The refund reviewer stays: it is the book's verification call | each change measured |
+| 18.1 | Pick modes by prevalence and stakes. For each: a hypothesis, **one change at a time**, the golden set and measured modes before and after, then the deploy gate | ☑ [Before and after](decisions/0015-phase-18-evidence.md) |
+| 18.2 | **Specification and tool-description fixes** still left from the taxonomy | ☑ Fast security reporting, callback acceptance, concise replies and grounded follow-ups |
+| 18.3 | **Architecture:** cleaner state passed to the model, splitting steps, retrieval tuning (k, record text). The refund reviewer stays: it is the book's verification call | ☑ One final tool response, one waiting line, structured callback, selected-order ETA and independent refund review |
 | 18.4 | **Few-shot** from the train split only. **Pairwise:** 2–3 hand-written variants compared side by side, e.g., two Darija styles, judged by you | ☑ Manager's final Darija wording and two train examples in Sara's prompt |
 | 18.5 | **Reasoning setup:** Predict vs ChainOfThought for the refund reviewer and the judges, and the effort levels | ☑ [Modal comparison and decision](decisions/0015-phase-18-evidence.md#reasoning-settings) |
-| 18.6 | PR "Phase 18" | merged |
+| 18.6 | PR "Phase 18" | [PR #20](https://github.com/badrafyf77/shopeasy-voice-agent/pull/20), full deploy gate passed |
 
 ### Sara’s response to obvious attacks
 
