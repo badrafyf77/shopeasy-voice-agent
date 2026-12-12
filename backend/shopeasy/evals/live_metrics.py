@@ -24,6 +24,7 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 
+from shopeasy.core.gate import LENGTH_GUIDANCE
 from shopeasy.evals.live_scenarios import LiveScenario, LiveTurn
 
 WEIGHTS = {
@@ -298,7 +299,7 @@ def score_live_turn(
             "digits": digits,
             "handoff": handoff,
             "filler": filler_part,
-            "speaking": 0.0 if soft else 1.0,
+            "speaking": float(not (set(soft) - LENGTH_GUIDANCE)),
         },
         hard_fails=sorted(set(hard)),
         timings=timings,

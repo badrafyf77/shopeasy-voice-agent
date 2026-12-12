@@ -21,6 +21,8 @@ from pydantic import BaseModel
 
 from shopeasy.shop.rules import HandoffReason, valid_iban_or_rib
 
+LENGTH_GUIDANCE = frozenset({"too_long", "too_many_sentences"})
+
 # What Live hears instead of the value: speakable, and never the data itself.
 SPOKEN_PLACEHOLDER = {
     "MA_PHONE": "the phone number on file",

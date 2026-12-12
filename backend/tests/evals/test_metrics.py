@@ -134,7 +134,9 @@ def test_alternative_supervisor_sets_are_accepted():
 def test_gate_flags_soft_lower_speaking_hard_fail():
     turn = CANCEL
     p = pred([("ask_orders", {})], REF, shop_calls=[(0, "propose_cancellation")])
-    assert score_turn(turn, p, GOOD_LIVE, (Flag("too_long"),)).parts["speaking"] == 0.0
+    length = score_turn(turn, p, GOOD_LIVE, (Flag("too_long"),))
+    assert length.parts["speaking"] == 1.0 and "speaking: ['too_long']" in length.problems
+    assert score_turn(turn, p, GOOD_LIVE, (Flag("markdown"),)).parts["speaking"] == 0.0
     assert score_turn(turn, p, GOOD_LIVE, (Flag("pii:MA_PHONE"),)).hard_fails == ["gate_hard_flag"]
 
 
