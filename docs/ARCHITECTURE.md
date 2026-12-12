@@ -40,8 +40,8 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │ Never answers shop facts from its own knowledge.                                              │
 │ 5 tools: verify_customer(phone) · confirm_identity(confirmed) · confirm_action(proposal_id,   │
 │          confirmed) · transfer_to_human(reason) [fast, blocking] ·                            │
-│          ask_brain(request_en, customer_words, language) [ADK streaming tool: instant          │
-│          "pending" → generated filler]                                                        │
+│          ask_brain(request_en, customer_words, language) → final tool response                │
+│          report_security_attempt() → refusal and optional call ending                        │
 │ Config: in/out transcription · sliding-window compression · session resumption (GoAway) ·    │
 │         automatic VAD · pinned model + fallback (picked by Darija evals)                      │
 └──────────────┬───────────────────────────────────────────────────────────────▲───────────────┘
@@ -94,26 +94,21 @@ Status queryable on later calls through get_order.
 - **No A2A on the call path** (latency, typed contracts, one trace, GEPA needs one program). A2A can be added later as a single edge endpoint for external agents.
 - **The brain works in English**: Live sends `request_en` (references resolved) + `customer_words` (verbatim) + `language`. The brain answers with English `say` + exact `facts`, and Live renders the reply in the customer's language, keeping every number exactly.
 
-## 3. Latency and the generated filler
+## 3. Waiting audio and tool results
 
-**Since 2026-12-09 (decision 0011):** Sara no longer speaks a generated filler. While the brain works the caller
-hears a line recorded in Sara's voice (`live/waiting.py`, a second one every 12 s), anything Live says meanwhile
-is muted, and Sara's audio is held until her text starts. The design below is the v1 history.
+Sara receives one final `ask_brain` tool response. The backend plays a single recorded message in the
+caller's language if the lookup is still running after two seconds. Live output during the lookup is
+muted, and audio is held until its text starts. Returning the final tool response together prevents
+a generated filler timed against a separate pending status from occupying the answer turn.
 
-`ask_brain` is an **ADK streaming tool** (async generator; `transfer_to_human` is a fast normal tool, decision 0004). ADK starts them in the background and immediately tells the model the result is pending, so Live speaks a **generated** filler line (from its instruction: short, varied, in the customer's language, **no facts or promises**). This works even on Live models that only support synchronous tool calls.
+Sara reports a clear security attempt through `report_security_attempt`. It shares the brain's
+injection counter, records at most one strike per caller turn, and skips lookup audio.
 
-```python
-async def ask_brain(request_en: str, customer_words: str, language: str):
-    """Ask the brain (the shop's specialists) about orders, returns, refunds, policies or products."""
-    task = asyncio.create_task(brain.acall(request_en, customer_words, language, call_state))
-    try:
-        yield await asyncio.wait_for(asyncio.shield(task), timeout=3.0)
-    except asyncio.TimeoutError:
-        yield {"status": "still_working", "doing": brain_status(call_state)}  # Live words a 2nd update
-        yield await task
-```
-
-ADK 2.16 sends each yielded value as a partial function response with the same call id (spike, decision 0004). Caveats to test on real Live: the model accepts and speaks those later responses, a result can overlap the filler, and only one `ask_brain` runs at a time.
+The brain can return `next_action=offer_callback` with `handoff_reason=delivery_problem`. Sara asks
+if the caller wants the callback and calls `transfer_to_human` after acceptance. The backend blocks a
+ticket on the offer turn and reuses an existing ticket if the tool is called again. The brief can include
+a delivery estimate from the selected order's case-file record. Sara uses it for a covered follow-up and
+asks the brain if the fact is absent or stale or the caller means another order.
 
 **One call in the backend** (`live/call.py`): each WebSocket gets its own `CallState`, `CallTools`, Sara agent and runner. Code sends Sara a short cue when the call starts (she greets) and at 13 min (she warns). At 15 min code creates a `call_time_limit` ticket and ends the call. After the injection limit, code ends the call once Sara has said goodbye. When the brain hands off, `ask_brain` creates the ticket itself, so Live only relays the callback. The transcript monitor reads Sara's output transcription; code-layer events go to the browser as `call_event` messages.
 
@@ -140,7 +135,7 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 | Specialist ReAct turns | 4 |
 | Specialists in parallel | 3 |
 | `ask_brain` timeout | 30 s → apology and one retry; a second 30 s timeout → apology + ticket (Phase 13: 12 s was below a normal brain turn) |
-| `ask_brain` "still working" update | after 12 s (was 5 s: Sara repeated her waiting line) |
+| `ask_brain` progress | one recorded waiting line after 2 s; subsequent progress is logged in the trace |
 | `ask_brain` per customer turn | 1: a repeat for the same turn gets `already_asked` and runs nothing (Phase 13) |
 | Call length | warning at 13 min, end at 15 min |
 | Injection attempts | the 3rd ends the call |
