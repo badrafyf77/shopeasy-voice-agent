@@ -35,7 +35,7 @@ Status: ☐ todo · ◐ in progress · ☑ done · ↪ moved.
 | 14 ☑ | Rubrics + agreement | a rubric per mode, session success, Darija gold labels | none | ~2 h (one pass) |
 | 15 ☑ | Evaluators | one validated evaluator per mode, corrected rates with ranges | ~$2–5 | ~1–2.5 h per judged mode |
 | 16 ☑ | Deploy gate | golden set, thresholds, leakage check; v1 gate retired | ~$0.50–1 | ~2 h + Q4 |
-| 17 ☐ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
+| 17 ☑ | Monitoring | after-call scoring, dashboard, alerts, review queue, weekly loop | cents per call | ~1 h, then a few calls a day |
 | 18 ☐ | Improve | spec, architecture and few-shot fixes, each one measured | ~$0.50–1 per change | ~1–2 h |
 | 19 ⏸ | Optimization: **left for later** (your call, 2026-12-10) | GEPA brain, `optimize_anything` for Sara: not planned | — | — |
 | 20 ☐ | Cost | caching, smaller models, batch | ~$1 | review PR |
@@ -570,7 +570,7 @@ F17, F20, H9.
 
 ---
 
-## Phase 17 — Monitoring real calls ◐
+## Phase 17 — Monitoring real calls ☑
 **Step:** Measure: on every real call (unknown failures). Its weekly loop sends you back to Analyze.
 **Goal:** every real call is scored after it ends, `/manager` shows each rate with its range, and a review queue brings you the calls worth reading (design §8, §9, §10, §12).
 **Branch:** `codex/phase-17-monitoring`.
@@ -592,10 +592,10 @@ Eight have human reviews. DeepSeek passed session success at 100% TPR and 100% T
 Kimi passed unsupported answers at 100% TPR and 92% TNR (20 items), and contradictions at 100% TPR and
 100% TNR (23 items). The first weekly report is under `data/reviews/`.
 
-**V1 exit:** verify after-call scoring, the dashboard, alerts, the review queue, and weekly reporting with
-available calls and automated tests. Verify the configured judges on held-out labels, then merge the PR
-once CI passes. Production call reviews, longer-run rates, and guardrail false-positive verification
-continue after launch. There is no minimum pre-launch monitoring window.
+**V1 exit met:** after-call scoring, the dashboard, alerts, the review queue, and weekly reporting were
+verified with the available calls and automated tests. The configured judges passed held-out validation.
+Production call reviews, longer-run rates, and guardrail false-positive verification continue after launch.
+Phase 17 is delivered in PR #19.
 
 **Production follow-up:** the nine saved calls span two dates and precede DeepSeek serving. Two
 output-gate trips on passing calls still need dispositions. Use the production review loop in the
@@ -634,6 +634,33 @@ skips the backend’s attempt counter, while sending the turn through `ask_brain
 
 Verify that a clear attack gets a prompt refusal without lookup audio, the third confirmed attempt ends the
 call, an ordinary privacy question earns no strike, and duplicate reports on the same turn count once.
+
+### Short replies that preserve the callback offer
+
+Use the late-delivery call `7e2f89f9`, turn 4, as a regression case. The brain offered a callback, and the
+output gate cut that offer from the spoken reply after the answer exceeded 40 words.
+
+- Keep the output gate’s safety checks, including masking sensitive information. Make word and sentence
+  counts speaking guidelines and monitoring signals. Remove automatic cutting based on length.
+- Have Sara lead with the answer and include the next step. Carry callback offers separately as structured
+  instructions so Sara can relay them even when the brain’s reply runs long.
+- When the caller accepts, Sara calls the handoff tool and confirms the callback after it returns a ticket.
+
+Test the full call flow with a brain reply over the old length limits. Verify that Sara relays the callback
+offer, waits for the caller to accept, and creates the handoff ticket with the correct reason. Verify that
+the existing output safety checks still pass.
+
+### Reliable follow-ups from the brain’s brief
+
+Make the brief consistently carry verified facts for likely follow-up questions about the same order or topic.
+Tie each fact to the relevant order or topic so Sara can reuse exact dates, amounts, and statuses when the
+caller asks. Call the brain when the brief is missing the answer, the caller means a different order,
+or the relevant facts may have changed.
+
+Add a multi-turn regression test with both paths. After a delivery-status lookup, ask for the ETA
+already present in the brief and assert that Sara relays the exact date with no additional
+`ask_brain` call. Then ask for a related fact absent from the brief and assert that Sara calls
+`ask_brain` before answering from its result.
 
 PAID (ask, ~$0.50–1 per measured change).
 **Exit:** the top modes are improved. A mode the cheap fixes cannot move is written down for the optimization phase, if it ever comes back. **Evals book:** A12, H2, H3, H4, H5, H13, H15.
