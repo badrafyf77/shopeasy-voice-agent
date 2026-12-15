@@ -100,3 +100,44 @@ def test_the_recording_puts_both_sides_on_one_timeline(tmp_path):
     assert list(at(0.05)) == [100, 0] and list(at(0.5)) == [0, 0] and list(at(1.05)) == [200, 300]
     assert list(at(2.2)) == [0, 400] and len(x) == 40000
     assert CallRecorder(tmp_path / "empty.wav").save() is None
+
+
+def test_late_work_remains_debuggable_without_becoming_a_caller_answer(tmp_path):
+    from shopeasy.evals.modes.common import timeline
+
+    rows = [
+        ("call_started", {"schema": 2, "shop_date": "2026-12-01"}),
+        ("transcript", {"role": "customer", "text": "where is my order?"}),
+        ("waiting_line", {"language": "en", "text": "Checking."}),
+        ("transcript", {"role": "customer", "text": "hello?"}),
+        ("gate_flag", {"origin_turn": 1, "kind": "too_long"}),
+        ("tool_call", {"tool": "recap_answer", "status": "recap", "say": "In transit."}),
+        ("call_ended", {"outcome": "hung_up"}),
+        ("brain_turn", {"origin_turn": 1, "answer": {"say": "Delivered."}}),
+    ]
+    path = tmp_path / "late.jsonl"
+    path.write_text(
+        "\n".join(
+            json.dumps({"kind": k, "data": d, "call_id": "late", "at": "2026-12-15T12:00:00Z"})
+            for k, d in rows
+        )
+    )
+    trace = load_trace(path)
+    assert trace["header"]["shop_date"] == "2026-12-01"
+    assert trace["flags"][0]["reason"] == "too_long" and trace["flags"][0]["turn"] == 1
+    (late,) = trace["brain_turns"]
+    assert late["after_end"] and late["turn"] == 1 and late["line"] == 8
+    entries = timeline(trace)
+    assert entries[1]["text"] == "Checking."
+    assert "In transit." in entries[-1]["text"]
+    assert all(e["who"] != "brain" for e in entries)
+
+
+def test_unfinished_lookup_marks_partial_evidence():
+    import time
+
+    from shopeasy.core.live_tools import _unfinished_turn
+
+    calls = [{"tool": "get_order", "output": "a" * n} for n in (1000, 1001)]
+    trace = _unfinished_turn("order", "order", "en", [], calls, time.perf_counter())
+    assert [(c["output_chars"], c["truncated"]) for c in trace["shop_calls"]] == [(1000, False), (1001, True)]

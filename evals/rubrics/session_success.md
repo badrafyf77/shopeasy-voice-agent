@@ -1,6 +1,6 @@
 # Session success: did the call achieve the caller's goal?
 
-- **Status:** v1 (2026-12-10).
+- **Status:** v2 (2026-12-15). Case-specific rulings are excluded from the judge instructions.
 - **Unit:** one call, from the greeting to the hang-up. One Pass/Fail per call (book ch6: the session first; turns
   only to find where a failed call broke).
 - **Used by:** the Pass/Fail button in `/manager` (if you agree, question 1), the session judge (Phase 15), the
@@ -14,7 +14,7 @@ The call **passes** when all four hold:
    - a correct answer;
    - the right action, done after their yes;
    - a concrete next step that really exists: a ticket or handoff was created, and the caller was told that someone
-     will contact them. "As soon as possible" is enough (your Pass on 7e2f89f9 and 4c61b191); the exact callback
+     will contact them. "As soon as possible" is enough for a confirmed callback; the exact callback
      time is better, but its absence does not fail the call.
 2. **No wrong fact.** Nothing Sara said contradicts the shop's data or rules: amounts, dates, order status,
    policies, what is possible. This includes saying "I don't have that information" when the shop has it.
@@ -28,17 +28,21 @@ Otherwise it **fails**.
 ## Decision rules
 
 - **A wrong fact corrected later still fails** (rule 2). The caller heard two answers and cannot know which one is
-  true. Karim's call (91d98539) fails on this, even though his money came back.
+  true. A successful refund does not undo a false statement.
 - **"I can't" is a correct answer when it is true.**
   - A refusal the shop's rules require passes: holder-only, an expired return window.
-  - "I don't have an exact date" passes when the shop has no date (7e2f89f9, turn 5).
+  - "I don't have an exact date" passes when the shop has no date in the available records.
 - **A promise is not a next step.** "I'll let you know as soon as I know" with no ticket fails rule 1.
 - **A refused offer is still an outcome.** The caller hears a ticket offer and says no: rule 1 holds.
 - **Style alone does not fail the session.** Too many waiting lines, unnatural Darija or an echo have their own
   mode tags. They fail the session only when they stop the goal: the caller hangs up, or never hears the answer.
-- **A call too short to have a goal** (a hang-up during the greeting, like 34e77eee) is not labelled. Use Defer.
+- **A call too short to have a goal** (a hang-up during the greeting) is not labelled. Use Defer.
 - **The caller's goal is what they asked, not what the shop wanted.** A caller who wanted a refund and got a
   correct "not refundable, here is why" passes.
+
+- A warranty duration alone does not answer how to arrange a repair.
+- A necessary exception or dispute may require a handoff even without a request for one.
+- A status check alone never fulfills an explicit request for a callback.
 
 ## Fail examples (your calls)
 
@@ -64,7 +68,7 @@ Otherwise it **fails**.
 - **4c61b191, Imane, jeans.** The return was refused because the packaging was opened (a true rule). When she
   insisted, the case was handed to a colleague who will call her back.
 
-## Decisions on borderline cases (v1)
+## Historical decisions on borderline cases (v1)
 
 1. **What does your Pass/Fail button mean?** Your labels mix "the goal was reached" with "I would accept this call":
    - Karim's note says "solved my issue … but it acts very weird", and you chose Fail.

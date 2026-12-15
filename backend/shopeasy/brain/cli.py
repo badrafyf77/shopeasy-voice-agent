@@ -50,8 +50,8 @@ HOSTS = ("mcp-readonly:*", "mcp-readwrite:*")
 
 
 class _PrintObserver(Observer):
-    def __init__(self, say: Say, log_dir: Path):
-        super().__init__(EventBus(), log_dir)
+    def __init__(self, say: Say, log_dir: Path, gate: OutputGate):
+        super().__init__(EventBus(), log_dir, mask=lambda text: gate.mask(text)[0])
         self._say = say
 
     def emit(self, call_id, kind, data=None, *, security=False):
@@ -151,14 +151,15 @@ async def open_call(
         state = await store.start("cli-" + secrets.token_hex(3))
         state.today = today
         async with open_refund_workflow(gateway, workdir / "refund_workflows.db") as refunds:
+            gate = OutputGate.from_limits(settings.limits, known_names=[])
             tools = CallTools(
                 state,
                 store,
                 gateway,
                 limits,
-                _PrintObserver(say, log_dir or workdir / "logs"),
+                _PrintObserver(say, log_dir or workdir / "logs", gate),
                 brain=brain,
-                gate=OutputGate.from_limits(settings.limits, known_names=[]),
+                gate=gate,
                 refunds=refunds,
                 summarizer=summarizer,
             )
@@ -177,10 +178,16 @@ async def open_call(
                 await tools.verify_customer(phone[0])
                 tools.note_customer_turn()  # the --customer flag stands for the caller's "yes"
                 say(f"(verified as {(await tools.confirm_identity(True))['first_name']}, {customer})")
-            yield tools
-            await store.end(state.call_id, "resolved")
-            await tools.finish()
-            call_ended(tools)
+            try:
+                yield tools
+            except BaseException as exc:
+                tools._emit("runner_error", {"error_type": type(exc).__name__})
+                raise
+            else:
+                await store.end(state.call_id, "resolved")
+                await tools.finish()
+            finally:
+                call_ended(tools)
 
 
 YES = ("y", "yes", "oui", "ah", "iyeh")

@@ -1,6 +1,4 @@
-"""Sara's waiting lines (change D, 2026-12-09): recorded once in her Live voice (scripts/record_waiting_lines.py)
-and played once by code if a lookup takes longer than the initial wait. On real calls Sara's own fillers
-sometimes sounded like answers and repeated themselves."""
+"""Sara's recorded greeting and archived waiting audio fixtures. Only the greeting is served."""
 
 from __future__ import annotations
 
@@ -9,10 +7,14 @@ from functools import cache
 from pathlib import Path
 
 PATH = Path(__file__).parent / "waiting"
+GREETING_TEXT = "سَلَام عليكم، معاكم سارة من ShopEasy، هاد المكالمة مسجلة ومكتوبة."
 MIME = "audio/pcm;rate=24000"  # what Live speaks, so the page plays it like Sara's own audio
 LINES = {
-    ("darija", 1): "لحظة، غادي نشوف ليك هادشي.",
-    ("darija", 2): "مازال كنشوف، بقا معايا شوية.",
+    ("darija", 1): "غير لحظة، نشوف ليك.",
+    ("darija", 2): "بقا معايا غير شوية، باقي كنشوف.",
+    ("darija", 3): "غير شوية ديال الصبر معايا، باقي كنقلب ليك.",
+    ("darija", 4): "سمح ليا إلا طولت عليك، باقي كنتسنى الجواب.",
+    ("darija", 5): "سمح ليا على هاد التأخير، باقي ما وصلني والو.",
     ("fr", 1): "Un instant, je regarde.",
     ("fr", 2): "Je cherche encore, merci de patienter.",
     ("en", 1): "One moment, I'm checking.",
@@ -23,8 +25,7 @@ LINES = {
 
 
 @cache
-def waiting_line(language: str | None, stage: int) -> str | None:
-    """Base64 PCM of the line for this language (Darija when unknown); None if it was never recorded."""
-    lang = language if (language, stage) in LINES else "darija"
-    file = PATH / f"{lang}-{stage}.pcm"
+def greeting_audio() -> str | None:
+    """The approved Darija opening in Sara's 24 kHz PCM format."""
+    file = PATH / "darija-greeting.pcm"
     return base64.b64encode(file.read_bytes()).decode("ascii") if file.exists() else None

@@ -93,7 +93,12 @@ def load_settings() -> Settings:
         mlflow_tracking_uri=env("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"),
         backend_host=backend_host,
         backend_port=backend_port,
-        allowed_origins=_csv(env("SHOPEASY_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080")),
+        allowed_origins=_csv(
+            env(
+                "SHOPEASY_ALLOWED_ORIGINS",
+                "http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:8080,http://localhost:8080",
+            )
+        ),
         db_path=Path(env("SHOPEASY_DB_PATH", str(REPO_ROOT / "data" / "shop.db"))),
         workflow_db_path=Path(env("SHOPEASY_WORKFLOW_DB", str(REPO_ROOT / "data" / "refund_workflows.db"))),
         search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),

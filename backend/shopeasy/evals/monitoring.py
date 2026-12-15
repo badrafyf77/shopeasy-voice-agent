@@ -16,7 +16,7 @@ from shopeasy.config import load_settings
 from shopeasy.core.gate import OutputGate
 from shopeasy.evals import measure, monitoring_judges
 from shopeasy.evals.deploy_gate import load_config
-from shopeasy.evals.rates import corrected
+from shopeasy.evals.rates import corrected, observed
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.observability.trace import load_trace
 from shopeasy.shop.seed_data import LAST_NAMES
@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 CODE = (*measure.CODE, "stage checks")
 JUDGES = monitoring_judges.MODES
 BATCH_SIZE = 50
+CHECK_VERSIONS = {"waiting_talk": 2, "stage checks": 3, "wrong_language": 2}
 ONLINE = ("stage checks", "session_success", "answers_alone", "contradicts_itself",
           "yes_without_action", "wrong_language", "waiting_talk")  # fmt: skip
 
@@ -70,7 +71,12 @@ def _product(traces: list[dict]) -> dict:
 def _metric(name: str, traces: list[dict], threshold: float, calibration: dict) -> dict:
     scores = [t["monitoring"][name] for t in traces if name in t["monitoring"]]
     model = monitoring_judges.models()[name] if name in JUDGES and scores else None
-    scores = [score for score in scores if score["model"] == model]
+    scores = [
+        score
+        for score in scores
+        if score["model"] == model
+        and (name not in CHECK_VERSIONS or score.get("version") == CHECK_VERSIONS[name])
+    ]
     pairs = []
     calibrated = None
     if model:
@@ -79,9 +85,16 @@ def _metric(name: str, traces: list[dict], threshold: float, calibration: dict) 
             score.get("prompt") == entry["prompt"] for score in scores
         )
         if calibrated:
+            excluded = set(entry.get("call_ids", []))
+            scores = [
+                t["monitoring"][name]
+                for t in traces
+                if t.get("call_id") not in excluded and t["monitoring"].get(name, {}).get("model") == model
+            ]
             pairs = entry["pairs"]
-    rate = corrected(pairs, [score["fail"] for score in scores])
-    high = rate.get("high")
+    values = [score["fail"] for score in scores]
+    rate = observed(values) if calibrated is False else corrected(pairs, values)
+    high = rate.get("observed") if threshold == 0 else rate.get("high")
     return {"mode": name, **rate, "model": model, "threshold": threshold,
             "calibrated": calibrated,
             "alert": calibrated is not False and high is not None and high > threshold + 1e-9}  # fmt: skip
@@ -183,16 +196,20 @@ class Worker:
                     log.exception("Monitoring judge %s failed. Missing results will be retried.", name)
 
     async def _code(self, calls: list[dict]) -> None:
-        missing = [trace for trace in calls if set(CODE) - trace["monitoring"].keys()]
+        def stale(trace, name):
+            score = trace["monitoring"].get(name)
+            return score is None or (name in CHECK_VERSIONS and score.get("version") != CHECK_VERSIONS[name])
+
+        missing = [trace for trace in calls if any(stale(trace, name) for name in CODE)]
         for first in range(0, len(missing), BATCH_SIZE):
             batch = missing[first : first + BATCH_SIZE]
             verdicts, notes, _ = await measure.evaluate(batch)
             for trace in batch:
                 cid = trace["call_id"]
                 scores = {
-                    name: {"fail": verdicts[name][cid], "model": None}
+                    name: {"fail": verdicts[name][cid], "model": None, "version": CHECK_VERSIONS.get(name, 2)}
                     for name in CODE
-                    if name not in trace["monitoring"] and cid in verdicts.get(name, {})
+                    if stale(trace, name) and cid in verdicts.get(name, {})
                 }
                 self._save(cid, scores, notes)
 
@@ -216,8 +233,26 @@ def main() -> None:
     parser.add_argument(
         "--calibrate", action="store_true", help="validate Modal judges on the held-out set (paid)"
     )
+    parser.add_argument(
+        "--calibration-preflight",
+        action="store_true",
+        help="check eligible holdout inputs without a judge run",
+    )
     args = parser.parse_args()
     settings = load_settings()
+    if args.calibration_preflight:
+        failed = False
+        for name in JUDGES:
+            try:
+                path = settings.log_dir / "holdout" / f"{name}.jsonl"
+                if not path.is_file():
+                    raise ValueError(f"missing {path}")
+                rows = monitoring_judges.holdout(settings.log_dir, name, monitoring_judges.frozen_items(name))
+                print(f"{name} · {len(rows)} eligible examples")
+            except (ValueError, FileNotFoundError, SystemExit) as exc:
+                failed = True
+                print(f"{name} · {exc}")
+        raise SystemExit(1 if failed else 0)
     gate = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES)
     observer = Observer(EventBus(), settings.log_dir, mask=lambda text: gate.mask(text)[0])
     if args.calibrate:

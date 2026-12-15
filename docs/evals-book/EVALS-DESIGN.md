@@ -288,7 +288,7 @@ Where possible, a mode gets two checks (ch5):
   later, if ever (ch5).
 - **If it stalls:** use a stronger model, split the criterion, or add better train examples (ch5).
 - **Flip test:** run the judge 3–5 times on the same calls. A label that flips means the rubric is unclear (ch5).
-- **New cases:** a failure case found in production goes into **all three** splits (ch5).
+- **New cases:** use a discovered failure for development. Keep related replays and rewrites in one partition. Reserve unseen families for testing.
 
 ### Reporting a number (ch5)
 

@@ -156,6 +156,7 @@ def test_return_policy_per_item_uses_the_rules(shop):
         "code": "ok",
         "deadline": "2026-12-11",
         "pickup_fee_dh": 0,
+        "refund_after_inspection_dh": 3290,
     }
     assert "7 days" in shop.get_return_policy(caller())["policy"]  # general policy needs no identity
     assert "7 jours" in shop.get_return_policy(caller(), language="fr")["policy"]

@@ -94,10 +94,14 @@ def test_relay_shortcut_right_tool_but_no_facts_is_capped():
 
 
 def test_sara_waits_in_silence_while_the_brain_works():
-    """Change D (2026-12-09): code plays a recorded waiting line; Sara's own fillers sounded like answers
-    ("I have no information"). Silence until the result scores 1; speaking before it (heard or muted) 0."""
+    """Only the answer should be spoken. A visual loading indicator is allowed."""
     silent = turn(fc(0.5, "ask_brain"), res(0.7, "ask_brain", **ANSWER), said(1.0, "SE-100123, 3 December."),
                   customer="where is my order SE-100123")  # fmt: skip
+    assert score(FAQ, silent).parts["filler"] == 1.0
+    clip = {"t": 0.6, "type": "call_event", "kind": "waiting_line", "data": {"delivery": "sent"}}
+    silent["messages"].insert(1, clip)
+    assert score(FAQ, silent).parts["filler"] == 0.0
+    clip["kind"] = "loading"
     assert score(FAQ, silent).parts["filler"] == 1.0
     spoke = turn(fc(0.5, "ask_brain"), said(0.6, "Khalik m3aya."), res(2.0, "ask_brain", **ANSWER),
                  said(3.0, "SE-100123, 3 December."), customer="where is my order SE-100123")  # fmt: skip

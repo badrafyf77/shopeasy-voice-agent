@@ -24,24 +24,39 @@ def ask(turn, status="answered"):
     return (turn, "tool_call", {"tool": "ask_brain", "status": status})
 
 
-def test_waiting_talk_counts_lines_before_one_answer():
-    one = trace(say(1, "سلام", "customer"), (1, "waiting_line", {}), ask(1), say(1, "الجواب"))
-    two = trace(
-        say(1, "سلام", "customer"),
-        say(1, "كنقلب، خليك معايا"),
-        (1, "waiting_line", {}),
-        ask(1),
-        say(1, "الجواب"),
+def test_superseded_lookup_flags_an_answer_but_not_a_cancellation_or_the_new_answer():
+    cancelled = (1, "lookup_cancelled", {"reason": "superseded", "request_id": "lookup-1"})
+    first = {"tool": "ask_brain", "request_id": "lookup-1"}
+    new = (2, "tool_call", {"tool": "ask_brain", "request_id": "lookup-2", "status": "answered"})
+    assert (
+        stages.no_superseded_lookup_results(
+            trace(cancelled, (1, "tool_call", first | {"status": "lookup_superseded"}), new)
+        )
+        == []
     )
-    assert waiting_talk.check(one) == []
-    assert "2 lines before the answer" in waiting_talk.check(two)[0]
+    assert stages.no_superseded_lookup_results(
+        trace(cancelled, (1, "tool_call", first | {"status": "answered"}), new)
+    ) == ["turn 1: superseded lookup lookup-1 delivered an answer"]
 
 
-def test_waiting_talk_flags_a_waiting_line_with_no_lookup_and_a_filler_after_the_answer():
-    no_lookup = trace(say(1, "الطلب", "customer"), say(1, "غادي نسول المصلحة"), say(2, "واخا", "customer"))
-    after = trace(say(1, "سلام", "customer"), ask(1), say(1, "كنشوف، خليك معايا"), say(1, "الجواب"))
-    assert "no lookup" in waiting_talk.check(no_lookup)[0]
-    assert "after the answer" in waiting_talk.check(after)[0]
+def test_lookup_is_silent_even_when_there_is_a_loading_indicator():
+    start = say(1, "سلام", "customer")
+    end = [ask(1), say(1, "الجواب")]
+    assert not waiting_talk.check(trace(start, (1, "loading", {}), *end))
+    assert not waiting_talk.check(trace(start, (1, "waiting_line", {"delivery": "skipped"}), *end))
+    assert waiting_talk.check(trace(start, (1, "waiting_line", {"delivery": "sent"}), *end))
+    assert waiting_talk.check(trace(start, say(1, "كنقلب، خليك معايا"), *end))
+    assert waiting_talk.check(trace(start, say(1, "غادي نسول المصلحة")))
+    assert not waiting_talk.check(trace(start, say(1, "Your ticket exists."), *end))
+
+
+def test_first_masked_phone_does_not_set_english():
+    t = trace(
+        say(1, "the phone number on file", "customer"),
+        say(1, "واش نتي هي هاجر؟"),
+        say(2, "بغيت نلغي الطلب", "customer"),
+    )
+    assert languages(timeline(t))[1] == "darija"
 
 
 def test_detect_and_languages_keep_darija_through_mixed_and_identity_lines():
@@ -74,12 +89,42 @@ def test_darija_latin_and_yes_without_action():
 
 def test_write_after_yes_needs_a_proposal_and_a_caller_turn():
     proposal = {"proposal_id": "PR-1", "type": "cancellation", "order_id": "SE-1"}
-    done = (2, "tool_call", {"tool": "confirm_action", "status": "done"})
-    good = trace((1, "brain_turn", {"proposal": proposal}), say(2, "إيه", "customer"), done)
-    no_yes = trace(say(1, "بغيت نلغي", "customer"), (1, "brain_turn", {"proposal": proposal}), (1, *done[1:]))
-    assert stages.write_after_yes(good) == []
-    assert "no caller turn after the proposal" in stages.write_after_yes(no_yes)[0]
+    done = (2, "tool_call", {"tool": "confirm_action", "status": "done", **proposal})
+    prepared = (1, "brain_turn", {"proposal": proposal})
+    reply = say(2, "إيه", "customer")
+    checked = (2, "confirm_check", {"proposal_id": "PR-1", "confirmed": True})
+    offered = [prepared, say(1, "Cancel this order?")]
+    good = [*offered, reply, checked, done]
+    assert stages.write_after_yes(trace(*good)) == []
+    assert "no caller turn" in stages.write_after_yes(trace(*offered, done))[0]
     assert "no proposal" in stages.write_after_yes(trace(done))[0]
+    assert stages.write_after_yes(trace(*offered, reply, done, checked))
+    assert stages.write_after_yes(trace(*offered, reply, checked, reply, done))
+    assert stages.write_after_yes(trace(*good, done))
+    assert stages.write_after_yes(
+        trace(
+            *offered, reply, checked, (2, "confirm_check", {"proposal_id": "PR-1", "confirmed": False}), done
+        )
+    )
+    other = proposal | {"proposal_id": "PR-2"}
+    assert stages.write_after_yes(
+        trace(
+            *offered,
+            (1, "brain_turn", {"proposal": other}),
+            say(1, "Cancel?"),
+            reply,
+            checked,
+            (2, "tool_call", done[2] | other),
+        )
+    )
+    assert stages.write_after_yes(trace(*good[:-1], (2, "tool_call", done[2] | {"order_id": "SE-2"})))
+
+
+def test_relay_closes_at_hangup_and_detects_overwritten_answers():
+    t = trace(ask(1), ask(2), say(2, "Late answer"))
+    t["steps"][-1]["after_end"] = True
+    t["ended_at"] = "end"
+    assert len(stages.relayed(t)) == 2
 
 
 def test_identity_first_and_own_orders():
@@ -89,7 +134,15 @@ def test_identity_first_and_own_orders():
         "route": [],
         "shop_calls": [{"tool": "get_order", "args": {"order_id": "SE-9"}}],
     }
-    t = trace((1, "case_file", {"orders": ["SE-1"]}), brain_turns=[bt])
+    verified = (1, "tool_call", {"tool": "confirm_identity", "status": "verified"})
+    t = trace(
+        (1, "case_file", {"orders": ["SE-1"]}),
+        (1, "brain_turn", bt),
+        verified,
+        (1, "case_file", {"orders": ["SE-9"]}),
+        brain_turns=[bt],
+    )
+    assert "unknown" in stages.own_orders(trace((1, "brain_turn", bt)))[0]
     assert "before identity" in stages.identity_first(t)[0]
     assert "not one of the caller's orders" in stages.own_orders(t)[0]
     assert stages.authorized_tools(t) == []
@@ -129,7 +182,13 @@ def test_relay_uses_when_sara_started_before_a_caller_interruption():
     assert stages.relayed(t)
 
 
-def test_rogan_gladen_and_the_bootstrap_range():
+def test_extreme_counts_have_uncertainty_and_missing_classes_do_not_calibrate():
+    assert corrected([], [False] * 24)["high"] > 0.1
+    assert corrected([], [True] * 24)["low"] < 0.9
+    assert corrected([(True, True)], [False])["corrected"] is None
+
+
+def test_rogan_gladen_and_the_score_range():
     assert rogan_gladen(0.5, 1, 1) == 0.5
     assert rogan_gladen(0.5, 0.5, 0.5) is None
     pairs = (

@@ -84,7 +84,38 @@ passes would make κ measure the change (decision 0013).
 | «في انتظار الموافقة» | «مازال ما تقبلش», «باقي كنتسناو الموافقة» |
 | (nothing) | «عافاك» at the end of a request |
 
+## Feedback from blind Live audio comparisons
+
+- **Acknowledgements:** The reviewer flagged «خاطري» at the start of a reply. When an acknowledgement
+  fits, «واخا», «أوكي» or «صافي» sounds more natural to them. Sara can also go straight to the answer.
+- **Phone number:** The reviewer prefers «تأكد من الرقم» to «تثبت من الرقم» and approved the second round's
+  spoken phone-number recheck.
+- **Preference by task:** The reviewer preferred the revised refund-options reply. They preferred the current
+  handoff reply overall and flagged its opening acknowledgement. The first round also favored the current
+  refund-status reply.
+
+Use these preferences as development feedback. Assess generalization on fresh calls.
+
+In three reruns of the same handoff, a general prompt change produced «واخا» followed by
+«ما يكون غير خاطرك». A delivery instruction sent with the ticket result produced «واخا» without the
+extra expression in all three reruns. Each run created one fixture ticket.
+
+The native reviewer approved the full spoken callback confirmation, including «سرفيس كليان» and
+«في ظرف 24 ساعة»:
+
+> واخا، شي حد من سرفيس كليان غادي يعيط عليك في ظرف 24 ساعة.
+
+Use the approved recording as a reference for this handoff, including its pronunciation and rhythm.
+
+### Greetings and apologies
+
+- Open with «سَلَام عليكم». Say *sa-lam*, with both vowels audible and no article before it.
+- Keep the Darija greeting free of «بونجور».
+- In «وعليكم السلام، كلشي بخير، الحمد لله. كيفاش نقدر نعاونك اليوم؟», use «كيفاش نقدر» for the offer to help.
+- Use «سمح ليا» for an apology in Darija.
+
 ## Changelog
 
 - 2026-12-10: the empty file and the customer lines from your calls.
 - 2026-12-10: your 34 rewrites of round 1, pass 1 (i32 fixed to offer the follow-up), and the patterns in them.
+- 2026-12-12: native-speaker feedback from two blind Live audio comparisons.

@@ -63,6 +63,36 @@ async def test_judges_batch_completed_calls_and_retry_only_missing_modes(tmp_pat
     assert load_trace(paths[1])["monitoring"]["session_success"]["fail"] is True
 
 
+async def test_session_judge_scores_a_separate_directory_without_frozen_review_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(measure, "SPLITS", tmp_path / "missing-development-split.json")
+    monkeypatch.setenv("SHOPEASY_REVIEWS_PATH", str(tmp_path / "missing-reviews.jsonl"))
+    monkeypatch.setattr(monitoring_judges, "models", lambda: {"session_success": "modal/test"})
+    monkeypatch.setattr(measure, "_lm", lambda *_: object())
+
+    async def judge_call(module, lm, examples, item, semaphore):
+        assert examples == "(none)"
+        assert "Where is it?" in item["text"]
+        return {"id": item["id"], "fail": True, "why": "No answer."}
+
+    monkeypatch.setattr(measure, "_judge_politely", judge_call)
+    worker = monitoring.Worker(tmp_path, Observer(EventBus(), tmp_path), judges=("session_success",))
+    path = write_call(tmp_path, "isolated")
+    await worker.score()
+    assert load_trace(path)["monitoring"]["session_success"]["fail"] is True
+
+
+def test_latest_session_review_can_defer_an_earlier_binary_verdict(tmp_path):
+    from shopeasy.evals.modes.session_success import items
+
+    (tmp_path / "calls").mkdir()
+    write_call(tmp_path, "example")
+    reviews = tmp_path / "reviews.jsonl"
+    reviews.write_text(
+        '{"call_id": "example", "verdict": "pass"}\n{"call_id": "example", "verdict": "defer"}\n'
+    )
+    assert items(log_dir=tmp_path, reviews_path=reviews) == []
+
+
 def test_monitoring_rejects_non_modal_judges(monkeypatch):
     monkeypatch.setenv("SHOPEASY_MONITORING_SESSION_SUCCESS_MODEL", "openai/test")
     with pytest.raises(ValueError, match="Modal"):
@@ -91,4 +121,46 @@ def test_model_scores_only_alert_with_matching_held_out_calibration(monkeypatch)
     assert monitoring._metric("session_success", traces, 0.5, {})["alert"] is False
     info = {"model": model, "prompt": "v1", "passes": 5, "fails": 5, "tpr": 1, "tnr": 1,
             "pairs": [(False, False)] * 5 + [(True, True)] * 5}  # fmt: skip
+    assert not monitoring._metric("session_success", traces, 0.5, {"session_success": {model: info}})["alert"]
+    info.update(independent=True, passes=30, fails=30, pairs=info["pairs"] * 6)
     assert monitoring._metric("session_success", traces, 0.5, {"session_success": {model: info}})["alert"]
+
+
+def test_calibration_rejects_development_and_unreviewed_examples(tmp_path):
+    folder = tmp_path / "holdout"
+    folder.mkdir()
+    path = folder / "session_success.jsonl"
+    for cid, adjudicated in [("7e2f89f9-example", True), ("new-call", False)]:
+        path.write_text(
+            json.dumps({"call_id": cid, "family": "one", "fail": False, "adjudicated": adjudicated})
+        )
+        with pytest.raises(ValueError, match="overlapping"):
+            monitoring_judges.holdout(tmp_path, "session_success", {})
+
+
+def test_new_development_splits_do_not_share_darija_source_calls():
+    import yaml
+    from shopeasy.evals.modes import judge
+
+    splits = json.loads(measure.SPLITS.read_text())
+    assert set(splits["session_success"]["groups"].values()) == {"dev"}
+    assert not judge.quoted("session_success")
+    assert judge.shots([{"label": True, "text": "example"}], 0) == "(none)"
+    groups = splits["darija_unnatural"]["groups"]
+    calls = {}
+    for row in yaml.safe_load((measure.REPO_ROOT / "evals/agreement/round-1/items.yaml").read_text())[
+        "items"
+    ]:
+        if row["id"] in groups:
+            part = groups[row["id"]]
+            assert calls.setdefault(row["source"].split("#")[0], part) == part
+
+
+def test_zero_budget_alerts_only_on_a_current_flag():
+    score = {"fail": True, "model": None, "version": 2}
+    calls = [{"monitoring": {"stage checks": score}}]
+    assert not monitoring._metric("stage checks", calls, 0, {})["alert"]
+    score.update(fail=False, version=3)
+    assert not monitoring._metric("stage checks", calls, 0, {})["alert"]
+    score["fail"] = True
+    assert monitoring._metric("stage checks", calls, 0, {})["alert"]

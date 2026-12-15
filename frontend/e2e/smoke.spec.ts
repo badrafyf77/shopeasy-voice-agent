@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 const API = "http://127.0.0.1:8000";
 
@@ -23,6 +24,8 @@ async function mockDemo(page: Page) {
 test("a call shows the transcript, the brain's step and tool calls, and ends cleanly", async ({ page }) => {
   await mockDemo(page);
   const fromBrowser: Array<{ type: string; text?: string }> = [];
+  let advance = () => {};
+  let answer = () => {};
   await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
     ws.send(JSON.stringify({ type: "output_transcript", text: "Salam, m3ak Sara", partial: true }));
     ws.send(JSON.stringify({ type: "output_transcript", text: "Salam, m3ak Sara mn ShopEasy.", partial: false }));
@@ -32,13 +35,21 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
       fromBrowser.push(msg);
       if (msg.type !== "text") return;
       ws.send(JSON.stringify({ type: "function_call", function_call: { name: "ask_brain" } }));
+      ws.send(JSON.stringify({ type: "work_progress", phase: "start", request_id: "lookup-1", stage: "checking", language: "darija" }));
+      advance = () => {
+        ws.send(JSON.stringify({ type: "work_progress", phase: "update", request_id: "lookup-1", stage: "order" }));
+      };
+      answer = () => {
+        ws.send(JSON.stringify({ type: "output_transcript", text: "Commande dyalek tsiftat.", partial: false }));
+        ws.send(JSON.stringify({ type: "work_progress", phase: "end", request_id: "lookup-1" }));
+        advance(); // a late update must not bring the indicator back
+        ws.send(JSON.stringify({ type: "turn_complete" }));
+      };
       ws.send(JSON.stringify({ type: "call_event", kind: "brain_step", data: { step: "supervisor" } }));
       ws.send(JSON.stringify({ type: "call_event", kind: "brain_step", data: { step: "orders" } }));
       ws.send(JSON.stringify({ type: "call_event", kind: "tool_call", data: { tool: "ask_brain", ms: 812, status: "answered" } }));
       ws.send(JSON.stringify({ type: "call_event", kind: "gate_flag", data: { kind: "pii", hard: true } }));
       ws.send(JSON.stringify({ type: "function_response", function_response: { name: "ask_brain" } }));
-      ws.send(JSON.stringify({ type: "output_transcript", text: "Commande dyalek tsiftat.", partial: false }));
-      ws.send(JSON.stringify({ type: "turn_complete" }));
     });
   });
 
@@ -49,13 +60,19 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
 
   await page.getByRole("button", { name: "Call ShopEasy" }).click();
   await expect(page.getByText("Salam, m3ak Sara mn ShopEasy.")).toBeVisible();
-  // The fake mic beeps: the "…" bubble shows while the caller makes sound (Live sends words only at the end).
-  await expect(page.getByRole("status", { name: "You are speaking" })).toBeVisible();
-
   await page.getByLabel("Message to Sara").fill("fin wslat commande dyali?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("fin wslat commande dyali?")).toBeVisible();
+  const working = page.getByTestId("sara-working");
+  await expect(working).toContainText("كنراجع التفاصيل");
+  await expect(working).toHaveAttribute("dir", "rtl");
+  await expect(page.getByText("Agent brain")).toBeHidden();
+  advance();
+  await expect(working).toContainText("كنشوف الكوموند ديالك");
+  answer();
   await expect(page.getByText("Commande dyalek tsiftat.")).toBeVisible();
+  await expect(working).toHaveCount(0);
+  await page.getByText("Call diagnostics").click();
   await expect(page.getByTestId("brain-step")).toHaveText("Orders specialist");
   await expect(page.getByText("812 ms")).toBeVisible();
   await expect(page.getByText("gate flag")).toBeVisible();
@@ -66,6 +83,85 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
   await page.getByRole("button", { name: "End call" }).click();
   await expect(page.getByText("You ended the call.")).toBeVisible();
   await expect.poll(() => fromBrowser.some((m) => m.type === "close")).toBe(true);
+});
+
+test("the opening waits for microphone setup and the blocked caller can still type", async ({ page }) => {
+  await mockDemo(page);
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise((_, reject) => {
+      document.addEventListener("deny-test-microphone", () => reject(new Error("denied")), { once: true });
+      document.dispatchEvent(new Event("requested-test-microphone"));
+    });
+    document.addEventListener("requested-test-microphone", () => {
+      document.documentElement.dataset.testMicRequested = "true";
+    });
+  });
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    ws.send(JSON.stringify({ type: "output_transcript", text: "Salam, m3ak Sara.", partial: false }));
+  });
+  await page.goto("/call");
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-test-mic-requested", "true");
+  await expect(page.getByText("Salam, m3ak Sara.")).toHaveCount(0);
+  await page.evaluate(() => document.dispatchEvent(new Event("deny-test-microphone")));
+  await expect(page.getByText("Salam, m3ak Sara.")).toBeVisible();
+  await expect(page.getByLabel("Message to Sara")).toBeEnabled();
+});
+
+test("repeated short-lived connections exhaust the retry budget", async ({ page }) => {
+  await mockDemo(page);
+  let attempts = 0;
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    attempts++;
+    ws.onMessage(() => ws.close());
+  });
+
+  await page.goto("/call");
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  await expect(page.getByText("The connection was lost and could not be restored.")).toBeVisible({
+    timeout: 15_000,
+  });
+  expect(attempts).toBe(4);
+});
+
+test("the speaking bubble ignores noise and appears for speech on the microphone", async ({ page }) => {
+  await mockDemo(page);
+  const speech = await readFile("../backend/shopeasy/live/waiting/darija-1.pcm", "base64");
+  await page.addInitScript((speech) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const audio = new AudioContext({ sampleRate: 24000 });
+      const mic = audio.createMediaStreamDestination();
+      const tone = audio.createOscillator();
+      tone.connect(mic);
+      tone.start();
+      document.addEventListener("play-test-speech", () => {
+        tone.stop();
+        const bytes = Uint8Array.from(atob(speech), (char) => char.charCodeAt(0));
+        const pcm = new Int16Array(bytes.buffer);
+        const buffer = audio.createBuffer(1, pcm.length, 24000);
+        buffer.copyToChannel(Float32Array.from(pcm, (sample) => sample / 32768), 0);
+        const source = audio.createBufferSource();
+        source.buffer = buffer;
+        source.connect(mic);
+        source.start();
+      }, { once: true });
+      await audio.resume();
+      return mic.stream;
+    };
+  }, speech);
+  let audioFrames = 0;
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    ws.onMessage((raw) => { if (JSON.parse(String(raw)).type === "audio") audioFrames++; });
+  });
+  await page.goto("/call");
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  await expect.poll(() => audioFrames).toBeGreaterThan(11);
+  const speaking = page.getByRole("status", { name: "You are speaking" });
+  await expect(speaking).toBeHidden();
+
+  await page.evaluate(() => document.dispatchEvent(new Event("play-test-speech")));
+  await expect(speaking).toBeVisible();
+  await expect(speaking).toBeHidden();
 });
 
 test("a caller transcript that arrives after Sara starts answering is shown once, before her answer", async ({ page }) => {
@@ -84,6 +180,31 @@ test("a caller transcript that arrives after Sara starts answering is shown once
   await expect(transcript.getByText("Pourriez-vous me donner votre numéro ?")).toHaveCount(1);
   await expect(transcript.getByText("Salam.")).toHaveCount(1);
   await expect(transcript).toHaveText(/Salam\..*Pourriez-vous me donner votre numéro \?/);
+});
+
+test("live messages keep Arabic and Latin text in reading order", async ({ page }) => {
+  await mockDemo(page);
+  const caller = "fin wslat commande dyali?";
+  const reply = "وصلك SE-100001 نهار 2026-12-14.";
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    ws.send(JSON.stringify({ type: "input_transcript", text: caller, partial: false }));
+    ws.send(JSON.stringify({ type: "input_transcript", text: "सर वालेकुम", partial: false, uncertain: true }));
+    ws.send(JSON.stringify({ type: "output_transcript", text: reply, partial: false }));
+    ws.send(JSON.stringify({ type: "turn_complete" }));
+  });
+  await page.goto("/call");
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  const transcript = page.getByLabel("Transcript");
+  await expect(transcript.locator("[dir=ltr]").filter({ hasText: caller })).toHaveText(caller);
+  await expect(transcript.getByText("Couldn’t transcribe this reliably.")).toBeVisible();
+  const mixed = transcript.locator("p[dir=rtl]");
+  await expect(mixed).toHaveText(reply);
+  const latinRuns = mixed.locator("bdi[dir=ltr]");
+  await expect(latinRuns).toHaveText(["SE-100001", "2026-12-14"]);
+  const [order, date] = await latinRuns.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().x),
+  );
+  expect(order).toBeGreaterThan(date);
 });
 
 test("a line typed while Sara is still speaking does not show her words twice", async ({ page }) => {
@@ -283,12 +404,15 @@ test("the manager reviews calls one at a time with Pass / Fail / Defer and hotke
 });
 
 test("call monitoring shows coverage, threshold alerts and recent safety events", async ({ page }) => {
-  await page.route(`${API}/api/manager/**`, (route) => {
+  const slowWindow = Promise.withResolvers<void>();
+  await page.route(`${API}/api/manager/**`, async (route) => {
     const req = route.request();
     if (req.headers()["authorization"] !== "Bearer s3cret") return route.fulfill({ status: 401, json: { detail: "admin token required" } });
     const url = new URL(req.url());
+    const limit = Number(url.searchParams.get("limit"));
+    if (url.pathname === "/api/manager/monitoring" && limit === 50) await slowWindow.promise;
     if (url.pathname === "/api/manager/monitoring") return route.fulfill({ json: {
-      calls: Number(url.searchParams.get("limit")) === 25 ? 25 : 30,
+      calls: Math.min(limit, 30),
       evaluators: [
         { mode: "yes_without_action", n: 20, corrected: 0.1, low: 0, high: 0.25, threshold: 0, alert: true },
         { mode: "session_success", n: 0, threshold: 0.9, alert: false },
@@ -311,7 +435,15 @@ test("call monitoring shows coverage, threshold alerts and recent safety events"
   await expect(page.getByRole("row").filter({ hasText: "yes without action" })).toContainText("Over threshold");
   await expect(page.getByRole("row").filter({ hasText: "session success" })).toContainText("Awaiting scores");
   await expect(page.getByText("injection", { exact: true })).toBeVisible();
+  const pendingRequest = page.waitForRequest(`${API}/api/manager/monitoring?limit=50`);
+  await page.getByLabel("Window").selectOption("50");
+  const previousWindow = await pendingRequest;
   await page.getByLabel("Window").selectOption("25");
+  await expect(page.getByText("25 completed calls in this window")).toBeVisible();
+  slowWindow.resolve();
+  const previousResponse = await previousWindow.response();
+  expect(previousResponse?.ok()).toBe(true);
+  await previousResponse?.finished();
   await expect(page.getByText("25 completed calls in this window")).toBeVisible();
 });
 
@@ -346,9 +478,9 @@ test("the manager corrects Claude's Darija draft in pass 1, and pass 2 stays clo
   await expect(page.getByTestId("darija-left")).toHaveText("2 left");
   await expect(page.getByLabel("Better Darija")).toHaveValue("واش معايا سلمى؟"); // the draft, ready to correct
   await expect(page.getByText("Claude's note: masculine with a woman's name")).toBeVisible();
-  // code-switched lines stay right to left, even when they start with a French word, and each Latin run is whole
+  // A mixed line stays RTL even when it starts in French, and Latin phrases and numbers stay together.
   await expect(page.getByTestId("darija-sara")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByTestId("darija-sara").locator("bdi")).toHaveText(["Salam, bonjour", "ShopEasy", "ZenBook 14 laptop"]);
+  await expect(page.getByTestId("darija-sara").locator("bdi")).toHaveText(["Salam, bonjour", "ShopEasy", "ZenBook 14 laptop", "8,990"]);
   await expect(page.getByTestId("darija-caller").locator("bdi")).toHaveText(["the phone number on file"]);
   await page.screenshot({ path: "test-results/darija-panel.png", fullPage: true });
   await page.getByLabel("Better Darija").fill("واش معايا سلمى عافاك؟");

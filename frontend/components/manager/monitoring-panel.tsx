@@ -50,23 +50,23 @@ export function MonitoringPanel() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     const refresh = async () => {
       try {
         const snapshot = await api<Monitoring>(`/api/manager/monitoring?limit=${limit}`, {
           admin: true,
-          signal: controller.signal,
         });
+        if (!active) return;
         setData(snapshot);
         setError("");
       } catch (err) {
-        if (!controller.signal.aborted) setError((err as Error).message);
+        if (active) setError((err as Error).message);
       }
     };
     void refresh();
     const timer = setInterval(refresh, 10000);
     return () => {
-      controller.abort();
+      active = false;
       clearInterval(timer);
     };
   }, [limit]);

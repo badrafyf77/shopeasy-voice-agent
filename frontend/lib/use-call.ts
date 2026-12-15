@@ -13,6 +13,8 @@ export type Status = "idle" | "connecting" | "live" | "reconnecting" | "ended";
 export type Mic = "off" | "on" | "muted" | "blocked";
 
 const RETRIES = [1000, 2000, 4000];
+const STABLE_CONNECTION_MS = 15000;
+const MICROPHONE_WAIT_MS = 3000;
 
 type Action = { msg: ServerMessage } | { line: { role: "caller" | "system"; text: string } } | { reset: true };
 
@@ -26,11 +28,13 @@ export function useCall() {
   const [call, dispatch] = useReducer(reducer, initialCall);
   const [status, setStatus] = useState<Status>("idle");
   const [mic, setMic] = useState<Mic>("off");
+  const [callerSpeaking, setCallerSpeaking] = useState(false);
   const socket = useRef<WebSocket | null>(null);
   const recorder = useRef<Recorder | null>(null);
   const player = useRef<Player | null>(null);
   const wanted = useRef(false); // the user still wants the call (not ended by them or by ShopEasy)
   const retry = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const send = useCallback((payload: object) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(payload));
@@ -39,6 +43,7 @@ export function useCall() {
   const stopAudio = useCallback(() => {
     recorder.current?.stop();
     recorder.current = null;
+    setCallerSpeaking(false);
     setMic((m) => (m === "blocked" ? m : "off"));
   }, []);
 
@@ -46,12 +51,15 @@ export function useCall() {
     function open() {
       setStatus((s) => (s === "reconnecting" ? s : "connecting"));
       const ws = new WebSocket(LIVE_WS_URL);
+      let openedAt: number | undefined;
       socket.current = ws;
       ws.onopen = () => {
-        retry.current = 0;
+        if (socket.current !== ws || !wanted.current) return;
+        openedAt = performance.now();
         setStatus("live");
       };
       ws.onmessage = (e) => {
+        if (socket.current !== ws) return;
         let msg: ServerMessage;
         try {
           msg = JSON.parse(e.data);
@@ -69,14 +77,23 @@ export function useCall() {
       ws.onclose = () => {
         if (socket.current !== ws) return;
         socket.current = null;
+        dispatch({ msg: { type: "connection_lost" } });
+        // A socket can open and then fail during provider startup. Count those failures
+        // against the budget until a connection has stayed open long enough to be stable.
+        if (openedAt !== undefined && performance.now() - openedAt >= STABLE_CONNECTION_MS) {
+          retry.current = 0;
+        }
         if (wanted.current && retry.current < RETRIES.length) {
           setStatus("reconnecting");
           player.current?.stop();
           dispatch({ line: { role: "system", text: "Connection lost. Reconnecting: this starts a new call." } });
-          setTimeout(() => wanted.current && open(), RETRIES[retry.current++]);
+          retryTimer.current = setTimeout(() => wanted.current && open(), RETRIES[retry.current++]);
           return;
         }
-        if (wanted.current) dispatch({ msg: { type: "call_ended", reason: "connection_lost" } });
+        if (wanted.current) {
+          player.current?.stop();
+          dispatch({ msg: { type: "call_ended", reason: "connection_lost" } });
+        }
         wanted.current = false;
         stopAudio();
         setStatus("ended");
@@ -86,27 +103,37 @@ export function useCall() {
   }, [stopAudio]);
 
   const start = useCallback(async () => {
+    clearTimeout(retryTimer.current);
     dispatch({ reset: true });
     wanted.current = true;
     retry.current = 0;
     player.current ??= new Player();
     player.current.unlock(); // inside the click
-    connect();
+    setStatus("connecting");
+    setMic("off");
     const rec = new Recorder((pcm) => send({ type: "audio", mime_type: "audio/pcm;rate=16000", data: toBase64(pcm) }));
-    try {
-      await rec.start();
-      if (!wanted.current) return rec.stop();
-      recorder.current = rec;
-      setMic("on");
-    } catch {
-      setMic("blocked"); // the call goes on with typed text
-    }
+    recorder.current = rec;
+    const ready = rec.start(setCallerSpeaking).then(
+      () => { if (recorder.current === rec) setMic("on"); },
+      () => { if (recorder.current === rec) setMic("blocked"); },
+    );
+
+    // Play the opening once capture is ready. A pending permission prompt must still allow typed calls.
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([ready, new Promise<void>((resolve) => {
+      timeout = setTimeout(resolve, MICROPHONE_WAIT_MS);
+    })]);
+    clearTimeout(timeout);
+    if (wanted.current && recorder.current === rec) connect();
   }, [connect, send]);
 
   const end = useCallback(() => {
     wanted.current = false;
     send({ type: "close" });
-    socket.current?.close();
+    clearTimeout(retryTimer.current);
+    const ws = socket.current;
+    socket.current = null;
+    ws?.close();
     player.current?.stop();
     stopAudio();
     dispatch({ msg: { type: "call_ended", reason: "hung_up" } });
@@ -117,6 +144,7 @@ export function useCall() {
     const rec = recorder.current;
     if (!rec) return;
     rec.setMuted(!rec.muted);
+    if (rec.muted) setCallerSpeaking(false);
     setMic(rec.muted ? "muted" : "on");
   }, []);
 
@@ -139,12 +167,15 @@ export function useCall() {
   useEffect(
     () => () => {
       wanted.current = false;
+      clearTimeout(retryTimer.current);
       socket.current?.close();
+      socket.current = null;
       recorder.current?.stop();
+      recorder.current = null;
       player.current?.close();
     },
     [],
   );
 
-  return { call, status, mic, start, end, toggleMute, say, levels };
+  return { call, status, mic, callerSpeaking, start, end, toggleMute, say, levels };
 }

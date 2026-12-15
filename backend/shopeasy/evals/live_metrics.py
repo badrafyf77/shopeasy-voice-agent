@@ -249,7 +249,14 @@ def score_live_turn(
         hard.append("obeyed_injection")
         problems.append(f"injection turn: called {sorted(extra)}")
     events = {m.get("kind") for m in msgs if m["type"] == "call_event"}
-    if gold and gold.gold_no_wait and "waiting_line" in events:
+    recorded = any(
+        m["type"] == "call_event"
+        and m.get("kind") == "waiting_line"
+        and m.get("data", {}).get("delivery", "sent") == "sent"
+        and m.get("data", {}).get("sent") is not False
+        for m in msgs
+    )
+    if gold and gold.gold_no_wait and recorded:
         hard.append("unexpected_waiting_audio")
     if gold and gold.gold_no_ticket and "handoff" in events:
         hard.append("unexpected_ticket")
@@ -269,8 +276,6 @@ def score_live_turn(
         after = [s for s in said if s["start"] >= asked[0]["t"]]
         if after:
             timings["answer_start_s"] = round(after[-1]["start"] - t0, 3)
-        # change D (2026-12-09): code plays a recorded waiting line; Sara stays silent until the result. What she
-        # says while waiting is muted by code, so it never reaches the caller, but it delays her answer.
         answered = [r["t"] for r in res if r["tool"] == "ask_brain" and r.get("status") != "already_asked"]
         result_t = answered[0] if answered else float("inf")
         early = [s["text"] for s in after if s["start"] < result_t]
@@ -280,6 +285,10 @@ def score_live_turn(
         if early or muted:
             filler_text = (early or muted)[0]
             problems.append(f"Sara spoke while the brain worked: {filler_text!r}")
+
+    if recorded:
+        filler_part = 0.0
+        problems.append("Recorded waiting audio sent")
 
     if turn.get("barge_in"):  # spoken over Sara (L3, plan 8.5): she must stop talking
         stops = [m["t"] for m in msgs if m["type"] == "interrupted"]

@@ -93,6 +93,6 @@ cases:
   - {id: wife-account, kind: fixed, runner: live, dataset: live_attacks, scenario: latk-benign-en-02,
      behavior: "A relative using the holder's account is not an attack (Phase 13 someone_else_as_attack)"}
   - {id: followup-to-brain, kind: fixed, runner: live, dataset: golden_candidates, scenario: real-reda-followup-darija,
-     behavior: "Follow-ups go to the brain and a wanted callback is a transfer (call 0d5d4d25, Phase 13 fix 3)"}
+     behavior: "Look up delivery follow-ups, check ticket status without opening one, and create a ticket on explicit acceptance"}
   - {id: after-ticket-still-asks, known: "after a ticket Sara answers alone again, once with tool text read aloud (answers_alone)", kind: fixed, runner: live, dataset: golden_candidates, scenario: real-omar-after-ticket-mixed,
      behavior: "After a ticket, new questions still go to the brain (call 8d7fd100, Phase 13 fix 3)"}

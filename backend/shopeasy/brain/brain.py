@@ -124,6 +124,84 @@ def _delivery_brief(order_id: str, call_state: dict) -> list[str]:
     return [f"The estimated delivery date for your {subject} order is {eta.day} {eta:%B %Y}."]
 
 
+RETURN_STATUS = {
+    "pickup_scheduled": "Pickup for this return is already scheduled.",
+    "received": "The shop has already received this return.",
+    "refunded": "This return has already been refunded.",
+}
+REFUND_STATUS = {
+    "pending_approval": "is awaiting approval",
+    "approved": "has been approved",
+    "paid": "has been paid",
+    "rejected": "was declined",
+}
+
+
+def _existing_return_facts(order: dict, item_id: str) -> list[str]:
+    existing = next(
+        (
+            r
+            for r in order.get("returns", [])
+            if r["order_item_id"] == item_id and r["status"] in RETURN_STATUS
+        ),
+        None,
+    )
+    if existing is None:
+        return ["A return already exists for this item. I could not verify its current status."]
+    facts = [RETURN_STATUS[existing["status"]]]
+    for refund in order.get("refunds", []):
+        if refund.get("return_id") == existing["return_id"] and refund["status"] in REFUND_STATUS:
+            facts.append(f"The {refund['amount_dh']} DH refund {REFUND_STATUS[refund['status']]}.")
+    return facts
+
+
+async def _duplicate_return_answer(session: ShopSession, job: int) -> list[str]:
+    # A duplicate refusal is authoritative. Refresh the matching order instead of relaying
+    # generic return instructions, or taking the status from a different item or refund.
+    refused = next(
+        (
+            entry
+            for entry in reversed(session.log[session.active_log_start :])
+            if entry["job"] == job
+            and entry["tool"] == "propose_return"
+            and "return_exists:" in (entry.get("error") or "")
+        ),
+        None,
+    )
+    if refused is None:
+        return []
+    args = refused["args"]
+    try:
+        text = await session.call("returns_refunds", "get_order", {"order_id": args["order_id"]}, job)
+        return _existing_return_facts(json.loads(text), args["order_item_id"].strip().upper())
+    except Exception:
+        log.warning("Could not refresh the order after a duplicate return", exc_info=True)
+        return _existing_return_facts({}, args["order_item_id"])
+
+
+def _proposal_facts(proposal: dict, call_state: dict) -> list[str]:
+    """Render the shop's action terms without relying on the specialist to copy amounts or methods."""
+    if proposal["type"] == "return":
+        method = {"card": "the same card", "store_credit": "store credit", "bank_transfer": "bank transfer"}
+        return [
+            f"The return for {proposal['item']} is prepared and has not been submitted.",
+            f"With a {proposal['pickup_fee_dh']} DH pickup fee, the net refund after inspection and approval would be "
+            f"{proposal['refund_after_inspection_dh']} DH via {method[proposal['refund_method']]}.",
+        ]
+    if proposal["type"] != "cancellation":
+        return []
+    orders = (call_state.get("case_file") or {}).get("orders", [])
+    order = next((o for o in orders if o["order_id"] == proposal["order_id"]), {})
+    items = ", ".join(item["name"] for item in order.get("items", []))
+    subject = f"your {items} order" if items else "this order"
+    facts = [f"The cancellation for {subject} is prepared and has not been submitted."]
+    if proposal["refund_needed"]:
+        facts.append(f"The {proposal['refund_amount_dh']} DH refund to the same card would need approval.")
+    elif proposal["payment_method"] == "cod":
+        facts.append("This was a cash-on-delivery order, so there is no card refund.")
+    return facts
+
+
 def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
     """Combine the specialists' answers in the supervisor's order (code, no LLM; book F8)."""
     ok = [a for a in sorted(answers, key=lambda a: a["job"]) if not a.get("failed")]
@@ -257,7 +335,15 @@ class ShopBrain(dspy.Module):
                 {"name": c.name, "args": c.args or {}} for c in (pred.calls.tool_calls if pred.calls else [])
             ]
             verified = bool(state["call_state"].get("verified"))
-            return {"calls": calls, "plan": plan_calls(calls, verified, self.limits.parallel_specialists)}
+            routed = calls
+            if state["call_state"].get("delivery_callback_already_arranged"):
+                routed = [
+                    {"name": "ask_orders", "args": {"question": state["request_en"]}}
+                    if call["name"] == "hand_off" and call["args"].get("reason") == "delivery_problem"
+                    else call
+                    for call in calls
+                ]
+            return {"calls": calls, "plan": plan_calls(routed, verified, self.limits.parallel_specialists)}
 
         def fan_out(state: BrainState) -> list[Send] | str:
             jobs = state["plan"].jobs
@@ -306,7 +392,14 @@ class ShopBrain(dspy.Module):
                 if session:
                     session.on_proposal.append(review_early)
                 try:
-                    use_session(session, name, job["job"])
+                    use_session(
+                        session,
+                        name,
+                        job["job"],
+                        cancellation_information_only=bool(
+                            job["call_state"].get("cancellation_information_only")
+                        ),
+                    )
                     pred = await getattr(self, name).acall(
                         question=job["question"],
                         customer_words=job["customer_words"],
@@ -322,11 +415,19 @@ class ShopBrain(dspy.Module):
                     if name == "orders" and not answer.get("offer_delivery_callback"):
                         facts = _delivery_brief(getattr(pred, "brief_order_id", ""), job["call_state"])
                         answer["brief"] = list(dict.fromkeys(facts + answer["brief"]))[:5]
+                    if name == "returns_refunds" and session:
+                        facts = await _duplicate_return_answer(session, job["job"])
+                        if facts:
+                            return {"answers": [{**base, "say": " ".join(facts), "facts": facts}]}
                     proposals = session.proposals_of(job["job"]) if session else []
                     if proposals:
                         answer["proposal"] = proposals[-1]
                         if task := reviews.pop(proposals[-1].get("proposal_id"), None):
                             answer = self._apply_verdict(answer, await task)
+                        if "proposal" in answer and (
+                            facts := _proposal_facts(answer["proposal"], job["call_state"])
+                        ):
+                            answer.update(say=" ".join(facts), facts=facts, brief=[])
                 except PROVIDER_DOWN:  # FallbackBrain retries the whole request on the other provider
                     raise
                 except Exception:
@@ -356,8 +457,9 @@ class ShopBrain(dspy.Module):
         """RefundReviewer (CoT): a money-moving proposal is offered only if it matches the request."""
         step("refund_reviewer")
         policy = json.loads(await session.call("returns_refunds", "get_return_policy", {}, job["job"]))
+        recent = job["call_state"].get("recent_customer_turns") or []
         return await self.refund_reviewer.acall(
-            customer_words=job["customer_words"],
+            customer_words="\n".join(recent) if recent else job["customer_words"],
             question=job["question"],
             policy=policy["policy"],
             proposal=proposal,
@@ -452,14 +554,33 @@ class FallbackBrain:
         self.primary, self.fallback = primary, fallback
 
     async def acall(self, **kwargs) -> dspy.Prediction:
+        on_step = kwargs.get("on_step")
+        last_step = None
+
+        def track_step(name: str) -> None:
+            nonlocal last_step
+            last_step = name
+            if on_step:
+                on_step(name)
+
+        kwargs["on_step"] = track_step
         try:
-            return await self.primary.acall(**kwargs)
+            try:
+                return await self.primary.acall(**kwargs)
+            except (_E.LMTimeoutError, _E.LMTransportError) as error:
+                if self.fallback is None or last_step != "supervisor":
+                    raise
+                # The router has not called the shop yet. Retry this transient failure once.
+                log.warning("retrying brain routing after %s", type(error).__name__)
+                track_step("supervisor_retry")
+                return await self.primary.acall(**kwargs)
         except PROVIDER_DOWN:
             if self.fallback is None:
                 raise
             log.warning("brain provider failed; retrying on the fallback model", exc_info=True)
-            if kwargs.get("on_step"):
-                kwargs["on_step"]("fallback")  # visible in the agent-brain panel
+            track_step("fallback")
+            if session := kwargs.get("session"):
+                session.begin_fallback()
             return await self.fallback.acall(**kwargs)
 
     async def acheck_confirmation(self, **kwargs) -> bool:
@@ -515,7 +636,7 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
         else settings.openai_api_key
     )
     fallback.set_lm(
-        make_lm(settings.brain_fallback_model, key, serving=serving, timeout_s=step_s, num_retries=1)
+        make_lm(settings.brain_fallback_model, key, serving=serving, timeout_s=step_s, num_retries=0)
     )
     check_native_tool_calling(fallback)
     return FallbackBrain(brain, fallback)

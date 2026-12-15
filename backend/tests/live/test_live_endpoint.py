@@ -11,7 +11,7 @@ from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from shopeasy.api import app as app_module
 from shopeasy.core.state import CallStore
 from shopeasy.evals.monitoring import Worker
-from shopeasy.live.agent import create_live_agent
+from shopeasy.live.agent import GREETING_TEXT, create_live_agent
 from shopeasy.live.fake_live import FakeLive
 from shopeasy.observability.events import EventBus, Observer
 
@@ -44,7 +44,7 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
     with TestClient(app).websocket_connect("/live") as ws:  # no lifespan: the runtime above is used
         while not ((m := ws.receive_json())["type"] == "output_transcript" and not m["partial"]):
             pass
-        assert m["text"].startswith("Salam, bonjour!")
+        assert m["text"] == GREETING_TEXT
         ws.send_json({"type": "audio", "data": AUDIO_B64})  # the caller speaks
         ws.send_json({"type": "text", "text": "my number is 0612345678"})
         while not ((m := ws.receive_json())["type"] == "output_transcript" and not m["partial"]):
@@ -66,7 +66,14 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
     files = [p for p in tmp_path.rglob("*") if p.is_file() and audio_dir not in p.parents]
     assert files and all(p.suffix == ".jsonl" for p in files)
     logged = "".join(p.read_text() for p in files)
-    assert f'"file":"{wav.name}"' in logged  # the trace points at its audio
+    # The privacy mask can match a digit sequence in a randomly generated filename.
+    masked_name, _ = GATE.mask(wav.name)
+    assert f'"file":"{masked_name}"' in logged
     assert AUDIO_B64 not in logged and "0612345678" not in logged
     roles = [json.loads(x)["data"]["role"] for x in logged.splitlines() if '"transcript"' in x]
     assert roles[:3] == ["sara", "customer", "sara"]
+    events = [json.loads(line) for line in logged.splitlines()]
+    [first_frame] = [event for event in events if event["kind"] == "caller_audio_started"]
+    assert first_frame["data"]["during_greeting"] is True
+    assert sum(event["kind"] == "greeting_sent" for event in events) == 1
+    assert sum(event["kind"] == "greeting_interrupted" for event in events) == 1

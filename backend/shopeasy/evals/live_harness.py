@@ -100,6 +100,18 @@ def _in_flight(messages: list[dict]) -> int:
     return started - finished
 
 
+def _settle_state(messages: list[dict], current: float, deadline: float, quiet_s: float) -> bool | None:
+    """Bound the reply deadline separately from the quiet period after a completed reply."""
+    live = [m for m in messages if m["type"] not in {"call_event", "work_progress"}]
+    last = live[-1] if live else None
+    if last and last["type"] == "turn_complete" and last["t"] <= deadline and not _in_flight(messages):
+        if current - messages[-1]["t"] >= quiet_s:
+            return True
+        if current < deadline + quiet_s:
+            return None
+    return False if current >= deadline else None
+
+
 @dataclass
 class Speech:
     """A spoken customer turn (L3): the words of the script and the clip's 16 kHz mono 16-bit PCM."""
@@ -201,27 +213,25 @@ async def drive_call(
     mic_task: asyncio.Task | None = None
 
     async def settle(start: int, early: bool = False) -> bool:
-        deadline = time.perf_counter() + turn_timeout_s
-        while time.perf_counter() < deadline:
+        deadline = now() + turn_timeout_s
+        while True:
             turn = messages[start:]
+            current = now()
             if task.done():
                 return True
-            if early:  # the next turn barges in: Sara is mid-answer
+            if early and current < deadline:  # the next turn barges in while Sara is mid-answer
                 done = [m["t"] for m in turn if m["type"] == "call_event" and m["kind"] == "tool_call"]
                 talk = [
                     m["t"]
                     for m in turn
                     if m["type"] == "output_transcript" and m["t"] >= max(done, default=0)
                 ]
-                if talk and now() - talk[0] >= barge_after_s:
+                if talk and current - talk[0] >= barge_after_s:
                     return True
-            # the monitor's flags (call_event) arrive just after turn_complete: look at Live's own messages
-            live = [m for m in turn if m["type"] != "call_event"]
-            if (live and live[-1]["type"] == "turn_complete" and not _in_flight(turn)
-                    and now() - turn[-1]["t"] >= settle_s):  # fmt: skip
-                return True
+            completed = _settle_state(turn, current, deadline, settle_s)
+            if completed is not None:
+                return completed
             await asyncio.sleep(0.02)
-        return False
 
     turns, error, start = [], None, 0
     try:
@@ -244,6 +254,7 @@ async def drive_call(
             turns[-1]["barge_in"] = len(turns) - 1 in barge_in
             turns[-1]["complete"] = await settle(start, len(turns) in barge_in)
         turns[-1]["messages"] = messages[start:]
+        error = next((m["message"] for m in messages if m["type"] == "error"), None)
     except Exception as e:  # noqa: BLE001 - a broken run is recorded, never crashes the whole eval
         error = f"{type(e).__name__}: {e}"
     finally:

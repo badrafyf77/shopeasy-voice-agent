@@ -20,7 +20,7 @@ from shopeasy.shop.rules import HandoffReason
 
 LiveTool = Literal[
     "verify_customer", "confirm_identity", "confirm_action", "ask_brain",
-    "transfer_to_human", "report_security_attempt",
+    "transfer_to_human", "report_security_attempt", "return_progress", "recap_answer", "callback_status",
 ]  # fmt: skip
 LiveIntent = Literal[
     "greeting",

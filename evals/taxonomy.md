@@ -1,5 +1,10 @@
 # Failure taxonomy (plan 13.5–13.7, evals book ch3)
 
+> [Current analysis and call evidence](../docs/evals/analysis.md) · [Audit overlay](analysis/history.yaml)
+>
+> The original investigation below uses historical draft labels. The counts include later recodes.
+> Keep these separate from fresh runs and independently reviewed verdicts.
+
 How ShopEasy's calls fail, grouped from **your notes** on your 8 reviewed calls (`data/reviews.jsonl`), then checked
 on the same calls replayed on newer code. It is the input of Phase 14 (a Pass/Fail rule per mode) and Phase 15 (an
 evaluator per generalization mode).
@@ -17,7 +22,9 @@ evaluator per generalization mode).
 - **Counting.** Every call is marked 1/0 per mode, every instance and not only the first
   (`evals/mode_labels.yaml`). The table comes from `uv run python -m shopeasy.evals.prevalence`.
 
-**Gulf:**
+**Original classification.** The book’s three gulfs are comprehension, specification and generalization.
+Comprehension includes gaps in our understanding of the calls. Application faults are a separate source of errors.
+The historical table used these labels:
 - *specification*: the instruction never said it. Fixed in the prompt or code now, with no evaluator.
 - *generalization*: the instruction said it and the model still failed. Gets an evaluator in Phase 15.
 - *application*: our code or Live is wrong, not the model's choice.
@@ -30,8 +37,8 @@ Each mode has a Pass/Fail rubric in [`rubrics/`](rubrics/) (Phase 14).
 
 | Mode | Definition | Gulf | State | From your note | Status |
 |---|---|---|---|---|---|
-| `waiting_talk` | Sara says more than one waiting line for one lookup, or her own filler on top of the recorded one | generalization (she speaks before `ask_brain` although told not to) + application (the mute) | Delegate | G4 "when sara is looking out for something, it keep talking too much"; G1 "wait am looking for this, 2 or three times"; Karim "it keeps talking too much" | D (2026-12-09) and the round-2 mute fix. Still open: Sara speaking before she calls `ask_brain` |
-| `answers_alone` | Sara answers a shop question herself, before or instead of the brain: "I don't have that information", a rule she makes up, or a promise to find out | generalization (her prompt says "never answer from what you think") | Delegate | G7 "first it says it don't have any info, then when i ask again, it answers"; Karim "then she says i cannot get my money before arriving, then directly she says again she will give my money back" | 13.8 fix 3, B (brief), D (mute while waiting). Round 2: 3/8, round 3: 1/8 |
+| `waiting_talk` | V2 flags a single sent waiting clip or spoken filler. Historical counts below use v1 | generalization (she speaks before `ask_brain` although told not to) + application (the mute) | Delegate | G4 "when sara is looking out for something, it keep talking too much"; G1 "wait am looking for this, 2 or three times"; Karim "it keeps talking too much" | D (2026-12-09) and the round-2 mute fix. Still open: Sara speaking before she calls `ask_brain` |
+| `answers_alone` | Sara answers a shop question herself, before or instead of the brain: "I don't have that information", a rule she makes up, or a promise to find out | generalization (her prompt says "never answer from what you think") | Delegate | G7 "first it says it don't have any info, then when i ask again, it answers"; Karim "then she says i cannot get my money before arriving, then directly she says again she will give my money back" | 13.8 fix 3, B (brief), D (mute while waiting). Round 2: 4/8, round 3 matched replays: 2/8 |
 | `lookup_per_followup` | A follow-up on the same order or topic needs a new slow lookup, because the first answer held only what was asked | specification | Answer | G5 "better when it looks up for something get all it needs from one time"; G7 "the brain should give sara all the infos it needs" | A (case file) + B (brief): 0/8 in round 2 |
 | `no_next_step` | Sara cannot solve it and gives no concrete next step: a vague "I'll let you know", or no ticket offered until the caller asks again | specification | Answer | Reda "she didn't even open a ticket for me or something, it's just keep telling me she will tell me when she know something"; G1 "the correct use is from the begining tell me to"; G5 "then it will know fast that it should offers a ticket" | 13.8 fix 3 (a wanted follow-up goes to `transfer_to_human`). Round 2: once (Imane insisted on an exception, no ticket offered); round 3: once (Reda asked for a ticket in his first turn and had to ask again) |
 | `gives_up_early` | A ticket at the first brain failure instead of one retry | specification | Act | Omar: "very terrible, just see the trace" (the trace: a ticket at the first timeout, then Sara answered alone) | 13.8 fix 2: 0/8 in round 2 |
@@ -53,7 +60,9 @@ Each mode has a Pass/Fail rubric in [`rubrics/`](rubrics/) (Phase 14).
 
 ## How often
 
-Each cell is calls with the mode / calls coded:
+Each cell is calls with the draft tag / calls coded. A zero can reflect missing evidence.
+In particular, the typed replays provide no acoustic evidence for echo or lost caller words.
+These are historical tag counts across three groups.
 - round 1: your calls, on the code of that day;
 - round 2: the same calls replayed after A–H;
 - round 3: replayed again after the round-2 fixes, plus the 8 older simulator personas (other caller styles:
@@ -61,8 +70,8 @@ Each cell is calls with the mode / calls coded:
 
 | mode | all | round 1 | round 2 | round 3 |
 |---|---|---|---|---|
-| answers_alone | 10/32 | 6/8 | 3/8 | 1/16 |
-| waiting_talk | 22/32 | 7/8 | 7/8 | 8/16 |
+| answers_alone | 12/32 | 6/8 | 4/8 | 2/16 |
+| waiting_talk | 24/32 | 8/8 | 7/8 | 9/16 |
 | lookup_per_followup | 5/32 | 5/8 | 0/8 | 0/16 |
 | no_next_step | 5/32 | 3/8 | 1/8 | 1/16 |
 | gives_up_early | 1/32 | 1/8 | 0/8 | 0/16 |
@@ -78,15 +87,9 @@ Each cell is calls with the mode / calls coded:
 The other slices (runner, language, call length, intent, caller type) are printed by the command above. With 8
 calls per round they say little yet: every real call is Darija (one switched to English) and from one caller, you.
 
-**What the numbers say:**
-- The specification fixes worked: `lookup_per_followup`, `darija_latin`, `gives_up_early`, `wrong_order` and
-  `someone_else_as_attack` are gone from the replays.
-- After the round-2 fixes, `waiting_talk` is one thing only: Sara says a line of her own *before* she calls
-  `ask_brain` ("one minute, I'm checking your order"), and then the recorded line plays. The filler after a fast
-  answer that began during the wait is gone (0/16 in round 3; one began after a 1.3 s answer, see Round 3).
-- What is left is Sara herself: `waiting_talk` and `answers_alone`. She talks before asking the brain and fills the
-  wait with her own words, although her prompt says not to. That is generalization, so it gets an evaluator in
-  Phase 15 and a fix in Phase 18 (rule 7: examples, not more prompt rules).
+**Interpretation.** Fewer tags on replays do not establish that a fix worked. The reruns changed inputs,
+builds and opportunities for failure. For example, the wrong-order replays omitted the delivery cue.
+See the [audit](../docs/evals/analysis.md#historical-evidence) for limitations and updated causal findings.
 
 ## Eval bugs (separate list)
 
@@ -100,11 +103,11 @@ Not failures of ShopEasy: the eval itself was wrong. Each is fixed and recorded 
 | 2026-12-09 | simulator personas `sim-darija-track`, `-cancel`, `-faq`, `r2-reda-*` | Gold facts had Latin or English spellings only ("lyoum", "towels", "3 to 6", "Redmi"); Sara says them in Arabic letters since change F. Arabic spellings added |
 | 2026-12-09 | the failure log itself | The brother call was logged as G7 and the Latin-Darija calls as G13 and G1. They are G13, and G13 and G7 |
 
-## Round 3: saturation
+## Round 3 observations · saturation unconfirmed
 
 The 8 replays ran again on the fixed code (`sim-20261209-210247`), and the 8 older personas ran beside them
-(`sim-20261209-210847`, all 8 goals met). **No new mode appeared, and recoding rounds 1–2
-changed nothing**, which is the book's stopping signal for these calls:
+(`sim-20261209-210847`, all 8 goals met). Four subsequent label edits and new findings invalidate
+the original saturation claim. The original run notes follow.
 - the post-answer filler is gone;
 - the gate kept "8,990" whole;
 - Imane's call now ends in the `policy_exception` ticket your G5 note asked for;

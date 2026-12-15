@@ -1,4 +1,13 @@
-# `waiting_talk`: too much talk while Sara waits for the brain
+# Silent lookups · waiting_talk v2 · 15 December 2026
+
+A lookup should be silent until Sara has an answer. A single sent waiting clip or spoken progress filler
+fails the check. An on-screen loading indicator, a skipped recording or a substantive answer passes.
+The unit is one call. The phrase detector flags candidates for review. Sent audio does not prove playback.
+The Live fixture also records muted speech attempts as an internal defect. The app still sends recorded clips.
+
+## Historical v1 rubric
+
+The rules below apply only to the archived labels.
 
 - **Status:** v1 (2026-12-10).
 - **Unit:** one call. Fail = at least one lookup with too much waiting talk.

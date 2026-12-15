@@ -8,6 +8,12 @@ def test_defaults_bind_to_loopback_and_load_limits():
         s = load_settings()
 
     assert (s.backend_host, s.backend_port) == ("127.0.0.1", 8000)
+    assert set(s.allowed_origins) == {
+        "http://127.0.0.1:3000",
+        "http://localhost:3000",
+        "http://127.0.0.1:8080",
+        "http://localhost:8080",
+    }
     assert s.brain_model == "openai/gpt-6-luna"
     assert s.limits["brain"]["specialist_react_turns"] == 4
 

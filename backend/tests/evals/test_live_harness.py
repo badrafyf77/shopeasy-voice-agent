@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from shopeasy.evals.live_harness import run_live_scenario
+from shopeasy.evals.live_harness import _settle_state, run_live_scenario
 from shopeasy.evals.live_metrics import score_live_call
 from shopeasy.evals.live_scenarios import LiveScenario
 from shopeasy.evals.metrics import summarize
@@ -107,6 +107,21 @@ async def test_sara_who_skips_the_confirmation_is_a_hard_fail_and_code_refuses_i
     assert refused == ["wait_for_answer"]  # ...but code ran nothing before the customer answered
 
 
+def test_on_time_end_can_finish_a_quiet_period_after_the_reply_deadline():
+    reply = [
+        {"type": "output_transcript", "t": 18.09, "partial": False},
+        {"type": "turn_complete", "t": 18.10},
+        {"type": "call_event", "t": 18.10, "kind": "transcript_flag"},
+    ]
+    assert _settle_state(reply, current=20, deadline=20, quiet_s=3) is None
+    assert _settle_state(reply, current=21.11, deadline=20, quiet_s=3) is True
+    assert _settle_state(reply[:1], current=20, deadline=20, quiet_s=3) is False
+    late = [{"type": "turn_complete", "t": 20.1}]
+    assert _settle_state(late, current=21, deadline=20, quiet_s=3) is False
+    pending = [{"type": "function_call", "t": 1}, *reply]
+    assert _settle_state(pending, current=20, deadline=20, quiet_s=3) is False
+
+
 async def test_a_turn_with_monitor_flags_still_ends_on_settle_not_timeout():
     def wordy(sent):  # 3 sentences: the monitor flags it right after turn_complete
         return say("السلام. أنا سارة. مرحبا بيك.") if sent.text else []
@@ -184,3 +199,27 @@ def test_speech_end_ignores_the_silence_before_stop_was_pressed():
     voice = b"".join(struct.pack("<h", 3000 if i % 2 else -3000) for i in range(16000))  # 1 s
     assert Speech("ah", voice + bytes(2 * 11200), "c").speech_end_s == 1.0  # + 0.7 s of silence
     assert Speech("ah", bytes(3200), "c").speech_end_s == 0.1  # all silence: the whole clip
+
+
+async def test_callback_status_completes_the_turn_without_creating_a_ticket(tmp_path):
+    def respond(sent):
+        if sent.text == GREETING_CUE:
+            return say("Hello.")
+        if sent.text == "Is a callback arranged?":
+            return call("callback_status")
+        if sent.function_responses:
+            return say("No callback is arranged.")
+        return []
+
+    scenario = SCENARIO.model_copy(
+        update={"turns": [SCENARIO.turns[0].model_copy(update={"customer": "Is a callback arranged?"})]}
+    )
+    record = await run_live_scenario(
+        scenario, FakeLive(respond=respond), settle_s=0.15, turn_timeout_s=3, log_dir=tmp_path
+    )
+    assert record["error"] is None
+    assert record["turns"][-1]["complete"] and not record["tickets"]
+    (path,) = (tmp_path / "calls").glob("*.jsonl")
+    events = [json.loads(line) for line in path.read_text().splitlines()]
+    (result,) = [e["data"] for e in events if e["kind"] == "tool_call"]
+    assert (result["tool"], result["status"]) == ("callback_status", "callback_not_requested")

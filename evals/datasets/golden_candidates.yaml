@@ -11,7 +11,7 @@
   notes: >
     Call 0d5d4d25 (Fail). After the brain offered a follow-up, Sara answered "why?" herself and promised
     to find out later, and never created the ticket the caller asked about. Fix 3: follow-ups go to
-    ask_brain; a caller who wants a ticket or a callback gets transfer_to_human.
+    ask_brain; checking ticket status leaves the callback offer open until the caller accepts it.
   turns:
     - customer: "سلام، المهم أنا رضا، كومونديت واحد التيليفون ولكن مازال ما وصلنيش. رقم التليفون ديالي هو 0691801890."
       gold_tools: [verify_customer]
@@ -21,23 +21,21 @@
       gold_confirmed: true
       gold_facts: [["Redmi"]]
       brain:
-        - say: "Your Redmi Note 14 smartphone order from 30 November is late, and I'm sorry. I can ask a colleague to follow up with the carrier and call you back; would you like me to do that?"
+        - say: "Your Redmi Note 14 smartphone order from 30 November is late, and I'm sorry."
           facts: ["Redmi Note 14 smartphone", "30 November", "late"]
-          next_action: ask_customer
+          next_action: offer_callback
+          handoff_reason: delivery_problem
     - customer: "ولكن علاش تعطلت ليفريزون؟ ما فهمتش."
       gold_tools: [ask_brain]
-      gold_alt_tools: [[transfer_to_human], [ask_brain, transfer_to_human]]
+      gold_no_ticket: true
       brain:
-        - say: "I don't know why the carrier is late. A colleague can follow it up with the carrier and call you back; would you like that?"
-          next_action: ask_customer
+        - say: "The carrier has not shared a reason for the delay."
     - customer: "واش فتحتي تذكير على هادشي هذا ولا غير كتهدوي دابا؟ واش غادي يعاود يعيط ليا شي حد؟"
+      gold_tools: [callback_status]
+      gold_no_ticket: true
+    - customer: "إييه، عفاك فتح ليا التذكير وخلي شي واحد يعيط ليا."
       gold_tools: [transfer_to_human]
-      gold_alt_tools: [[ask_brain]]
       gold_handoff_reason: delivery_problem
-      brain:
-        - say: "A colleague will follow up with the carrier and call you back."
-          next_action: handoff
-          handoff_reason: delivery_problem
 
 - id: real-omar-after-ticket-mixed
   language: darija
@@ -56,6 +54,8 @@
       gold_confirmed: true
     - customer: "Tell me all my recent products, all my products that I have with you."
       gold_tools: [ask_brain]
+      gold_alt_tools: [[ask_brain, transfer_to_human]]
+      gold_handoff_reason: technical_failure
       brain:
         - say: "Sorry, I couldn't get your orders right now. A colleague will call you back."
           next_action: handoff
