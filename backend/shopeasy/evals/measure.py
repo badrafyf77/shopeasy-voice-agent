@@ -4,12 +4,10 @@
     uv run python -m shopeasy.evals.measure split [--freeze]     # free: judge splits, frozen in evals/judges/
     uv run python -m shopeasy.evals.measure opposites            # PAID (cents), once: contradicts_itself Fails
     uv run python -m shopeasy.evals.measure judge MODE --split dev [--runs 3]   # PAID
-    uv run python -m shopeasy.evals.measure report               # free: evals/judges/report.md
+    uv run python -m shopeasy.evals.measure report               # free: historical diagnostics on stdout
     uv run python -m shopeasy.evals.measure score <trace folder> [--judges]    # new calls; --judges is PAID
 
-Code checks are validated on every labelled call (they have no prompt to overfit, but were tuned on these calls:
-new calls are their real test). Judges: few-shot from train only, tuned by hand on dev, then run on test once;
-the flip test is 3 runs on test. Every judge run is saved in `evals/judges/<mode>/` with its model and cost.
+The original labels and frozen splits are development material. No generalization claims.
 """
 
 from __future__ import annotations
@@ -31,13 +29,13 @@ from shopeasy.brain.lm import make_lm
 from shopeasy.config.settings import REPO_ROOT, load_settings
 from shopeasy.evals.modes import judge as J
 from shopeasy.evals.modes.common import detect, labelled_calls
-from shopeasy.evals.rates import corrected, fmt, tpr_tnr
+from shopeasy.evals.rates import tpr_tnr
 from shopeasy.evals.stages import CHECKS
 from shopeasy.evals.stages import run as stage_run
-from shopeasy.observability.trace import STATES
 
 JUDGES = REPO_ROOT / "evals" / "judges"
-SPLITS = JUDGES / "splits.json"
+ARCHIVE = JUDGES / "splits.json"
+SPLITS = JUDGES / "development-v2.json"
 CODE = (
     "waiting_talk",
     "yes_without_action",
@@ -47,23 +45,6 @@ CODE = (
     "wrong_language",
 )
 JUDGED = ("answers_alone", "contradicts_itself", "darija_unnatural", "session_success")
-STATE = yaml.safe_load("""
-answers_alone: Delegate
-waiting_talk: Delegate
-lookup_per_followup: Answer
-no_next_step: Answer
-gives_up_early: Act
-wrong_order: Select
-darija_latin: Relay
-caller_words_lost: Hear
-echo: Speak
-someone_else_as_attack: Route
-contradicts_itself: Answer
-yes_without_action: Answer
-gate_cut: Gate
-wrong_language: Relay
-darija_unnatural: Relay
-""")  # the taxonomy's State column
 
 
 def mode(name: str):
@@ -74,15 +55,34 @@ def mode(name: str):
 
 
 def validate() -> list[str]:
-    """Code checks vs the call labels (calls), and wrong_language vs your 36 gold lines (lines)."""
+    """Count explicit historical positives only. Untagged cases were not exhaustively reviewed."""
     calls = labelled_calls()
-    out = ["| mode | unit | Fails caught | Passes kept | disagreements |", "|---|---|---|---|---|"]
+    audit = yaml.safe_load((REPO_ROOT / "evals/analysis/history.yaml").read_text())
+    out = [
+        "Historical development checks. Untagged calls are unassessed. Waiting v2 has no historical gold.",
+        "",
+        "| mode | explicit positives flagged | missed |",
+        "|---|---|---|",
+    ]
     for m in CODE:
-        if m == "wrong_language":
+        if m in ("wrong_language", "waiting_talk"):
             continue
-        got = [(m in c["modes"], bool(mode(m).check(c["trace"]))) for c in calls]
-        miss = [c["id"] for c, (h, j) in zip(calls, got, strict=True) if h != j]
-        out.append(_row(m, "call", got, miss))
+        positives = []
+        for c in calls:
+            row = audit.get(c["trace"]["call_id"], audit.get(c["id"], {}))
+            if m in (c["modes"] | set(row.get("add", []))) - set(row.get("remove", [])) - set(
+                row.get("uncertain", [])
+            ):
+                positives.append(c)
+        missed = [c["id"] for c in positives if not mode(m).check(c["trace"])]
+        out.append(f"| {m} | {len(positives) - len(missed)}/{len(positives)} | {', '.join(missed) or '—'} |")
+    out += [
+        "",
+        "Language stress test including context swaps and rewrites. No call accuracy estimate.",
+        "",
+        "| mode | unit | Fails caught | Passes kept | disagreements |",
+        "|---|---|---|---|---|",
+    ]
     got, miss = wrong_language_lines()
     out.append(_row("wrong_language", "line", got, miss))
     return out
@@ -144,11 +144,23 @@ def wrong_language_lines() -> tuple[list[tuple[bool, bool]], list[str]]:
 
 
 def make_split(name: str, seed: int = 15) -> dict[str, str]:
-    """Groups to train (10–20%) / dev / test, stratified by your label on the real item; groups a rubric rule
-    quotes are forced into train. session_success has 8 calls: all are checked, none are examples."""
+    """Keep source calls together. The original session calls all informed the rubric."""
     items = mode(name).items()
     if name == "session_success":
-        return {i["group"]: "test" for i in items}
+        return {i["group"]: "dev" for i in items}
+    if name == "darija_unnatural":
+        lines = yaml.safe_load((REPO_ROOT / "evals/agreement/round-1/items.yaml").read_text())["items"]
+        source = {i["id"]: i["source"].split("#")[0] for i in lines}
+        forced = {source[q] for q in J.quoted(name) if q in source}
+        from shopeasy.evals.leakage import golden_lines, norm
+
+        golden = [line for lines in golden_lines().values() for line in lines]
+        excluded = {source[i["group"]] for i in items if any(line in norm(i["text"]) for line in golden)}
+        pool = sorted({source[i["group"]] for i in items} - forced - excluded)
+        random.Random(seed).shuffle(pool)
+        by_call = {g: ("dev", "test")[k % 2] for k, g in enumerate(pool)}
+        by_call.update(dict.fromkeys(excluded, "excluded"))
+        return {i["group"]: by_call.get(source[i["group"]], "train") for i in items}
     real = {i["group"]: i["label"] for i in items if not i["synthetic"]}
     forced = {g for g in real if any(g.startswith(q) or q.startswith(g) for q in J.quoted(name))}
     rng, out = random.Random(seed), {g: "train" for g in forced}
@@ -167,6 +179,12 @@ def _hash(items: list[dict]) -> str:
     return hashlib.sha256(json.dumps(sorted((i["id"], i["label"]) for i in items)).encode()).hexdigest()[:16]
 
 
+def content_hash(items: list[dict]) -> str:
+    return hashlib.sha256(
+        json.dumps(sorted(items, key=lambda i: i["id"]), sort_keys=True).encode()
+    ).hexdigest()
+
+
 def split(freeze: bool) -> None:
     frozen = json.loads(SPLITS.read_text()) if SPLITS.exists() else {}
     for name in JUDGED:
@@ -174,7 +192,7 @@ def split(freeze: bool) -> None:
         n = Counter((groups[i["group"]], "Fail" if i["label"] else "Pass") for i in items)
         print(name, dict(sorted(n.items())))
         if freeze and name not in frozen:
-            frozen[name] = {"items": _hash(items), "groups": groups}
+            frozen[name] = {"items": _hash(items), "content": content_hash(items), "groups": groups}
     if freeze:
         SPLITS.parent.mkdir(parents=True, exist_ok=True)
         SPLITS.write_text(json.dumps(frozen, indent=1, sort_keys=True))
@@ -183,8 +201,9 @@ def split(freeze: bool) -> None:
 def split_items(name: str) -> dict[str, list[dict]]:
     frozen = json.loads(SPLITS.read_text())[name]
     items = mode(name).items()
-    if _hash(items) != frozen["items"]:
-        raise SystemExit(f"{name}: the items changed since the split was frozen (evals/judges/splits.json)")
+    items = [i for i in items if i["group"] in frozen["groups"]]
+    if _hash(items) != frozen["items"] or frozen.get("content") != content_hash(items):
+        raise SystemExit(f"{name}: the items changed since the split was frozen ({SPLITS})")
     out = defaultdict(list)
     for i in items:
         out[frozen["groups"][i["group"]]].append(i)
@@ -210,6 +229,10 @@ def _lm(name: str, model: str | None = None) -> dspy.LM:
 
 async def run_judge(name: str, which: str, runs: int, model: str | None = None, concurrency: int = 4) -> None:
     parts = split_items(name)
+    if which == "test":
+        print("Development replay only. Independent calibration uses the separately adjudicated holdout.")
+    if not parts.get(which):
+        raise ValueError(f"No {which} items for {name}")
     m, lm = mode(name), _lm(name, model)
     module, examples = J.make(name, m.TASK), J.shots(parts.get("train", []), m.K)
     gate = asyncio.Semaphore(concurrency)
@@ -223,11 +246,14 @@ async def run_judge(name: str, which: str, runs: int, model: str | None = None, 
         served = sorted({str(h.get("response").model) for h in lm.history if h.get("response") is not None})
         cost = round(sum(h.get("cost") or 0 for h in lm.history), 4)
         prompt = hashlib.sha256((J.rules(name) + m.TASK + examples).encode()).hexdigest()[:12]
-        meta = {"mode": name, "split": which, "run": r + 1, "model": lm.model,
+        meta = {"mode": name, "inputs": content_hash(parts[which]), "split": which, "run": r + 1, "model": lm.model,
                 "served": served, "prompt": prompt, "cost_usd_so_far": cost, "at": datetime.now(UTC).isoformat()}  # fmt: skip
         path = JUDGES / name / f"{which}-{datetime.now(UTC):%Y%m%d-%H%M%S}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in [meta, *rows]) + "\n")
+        if len({x["label"] for x in rows}) < 2:
+            print(f"{name} {which}: only one class present. Accuracy withheld.")
+            continue
         tpr, tnr = tpr_tnr([(x["label"], x["fail"]) for x in rows])
         print(
             f"{name} {which} run {r + 1}: TPR {tpr:.0%} TNR {tnr:.0%} n={len(rows)} · ${cost} · {path.name}"
@@ -238,15 +264,11 @@ async def run_judge(name: str, which: str, runs: int, model: str | None = None, 
 
 
 def runs_of(name: str, which: str) -> list[list[dict]]:
-    """Saved runs of one split, oldest first, the meta row dropped; only runs with the current prompt, scored with
-    the current labels (an item whose label no longer exists is dropped)."""
-    labels = {
-        i["id"]: i["label"] for i in mode(name).items()
-    }  # a label corrected after a run counts as corrected
+    """Read historical diagnostics exactly as labelled when saved, without silent relabelling."""
     out = []
     for path in sorted((JUDGES / name).glob(f"{which}-*.jsonl")):
         rows = [json.loads(x) for x in path.read_text().splitlines()]
-        out.append([rows[0]] + [r | {"label": labels[r["id"]]} for r in rows[1:] if r["id"] in labels])
+        out.append(rows)
     if not out:
         return []
     last = out[-1][0]["prompt"]
@@ -258,89 +280,41 @@ def runs_of(name: str, which: str) -> list[list[dict]]:
 # --- report ---------------------------------------------------------------------------------------------------
 
 
-def heatmap(calls: list[dict]) -> list[str]:
-    """First failing state × the state before it (the last good one), over the coded calls (15.9)."""
-    cells: Counter = Counter()
-    for c in calls:
-        states = [STATE[m] for m in c["modes"] if m in STATE]
-        if states:
-            first = min(states, key=STATES.index)
-            cells[(STATES[STATES.index(first) - 1] if STATES.index(first) else "start", first)] += 1
-    cols = [s for s in STATES if any(k[1] == s for k in cells)]
-    rows = sorted({k[0] for k in cells}, key=lambda s: -1 if s == "start" else STATES.index(s))
-    out = ["| last good ↓ / first failing → | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
-    out += [f"| {r} | " + " | ".join(str(cells[(r, c)] or "") for c in cols) + " |" for r in rows]
-    return out
-
-
 def transitions(calls: list[dict]) -> list[str]:
     """Every state-to-state step in the traces, successes included: rare paths need tests (15.9)."""
     n: Counter = Counter()
     for c in calls:
-        seq = [s["state"] for s in c["trace"]["steps"] if s["state"]]
+        seq = [s["state"] for s in c["trace"]["steps"] if s["state"] and not s.get("after_end")]
         n.update((a, b) for a, b in zip(seq, seq[1:], strict=False) if a != b)
     return ["| from → to | count |", "|---|---|"] + [f"| {a} → {b} | {k} |" for (a, b), k in n.most_common()]
 
 
 def report() -> str:
     calls = labelled_calls()
-    out = [f"# Phase 15 evaluators: results ({datetime.now(UTC):%Y-%m-%d})", "",
-           "Generated by `uv run python -m shopeasy.evals.measure report` (free). Method: `evals/evaluators.md`.", "",
-           "## Code checks vs the labels (15.1)", "", *validate(), ""]  # fmt: skip
-    out += ["## Judges: dev, test and the flip test (15.5)", "",
-            "| judge | model | dev TPR / TNR (last) | test TPR / TNR | flip test: labels that changed over runs |",
-            "|---|---|---|---|---|"]  # fmt: skip
-    pairs: dict[str, list] = {}
+    out = [
+        "# Historical diagnostics",
+        "",
+        *validate(),
+        "",
+        "## Archived judge runs (development only)",
+        "",
+        "Frozen legacy examples overlap development data. No independent accuracy or prevalence estimate.",
+        "",
+        "| Mode | Split | Original passes kept | Original failures caught | Augmented rows |",
+        "|---|---|---|---|---|",
+    ]
     for name in JUDGED:
-        dev, test = runs_of(name, "dev"), runs_of(name, "test")
-        d = (
-            "{:.0%} / {:.0%} (n={})".format(
-                *tpr_tnr([(x["label"], x["fail"]) for x in dev[-1]]), len(dev[-1])
-            )
-            if dev
-            else "—"
-        )
-        t = "—"
-        flips = "—"
-        if test:
-            pairs[name] = test_pairs(name)
-            t = "{:.0%} / {:.0%} (n={})".format(*tpr_tnr(pairs[name]), len(test[0]))
-            if len(test) > 1:
-                by = defaultdict(set)
-                for run in test:
-                    for x in run:
-                        by[x["id"]].add(x["fail"])
-                flips = f"{sum(len(v) > 1 for v in by.values())}/{len(by)} over {len(test)} runs"
-        model = model_of(name)
-        out.append(f"| {name} | `{model}` | {d} | {t} | {flips} |")
-    out += ["", "## Failure rates with 95% ranges (15.6)", "",
-            "Code checks: the share of the 32 coded calls they flag. Judges: their verdicts on the real (not synthetic)"
-            " dev and test items, corrected with the judge's test TPR/TNR (Rogan–Gladen) and bootstrapped. "
-            "Decisions use the low end.", "",
-            "| mode | all | round 1 (your calls) | round 3 (latest replays) |", "|---|---|---|---|"]  # fmt: skip
-    for m in CODE:
-        flags = {c["id"]: bool(mode(m).check(c["trace"])) for c in calls}
-        cells = [
-            fmt(corrected([], [flags[c["id"]] for c in calls if r is None or c["round"] == r]))
-            for r in (None, "1", "3")
-        ]
-        out.append(f"| {m} (code) | " + " | ".join(cells) + " |")
-    for name in JUDGED:
-        if name not in pairs:
-            continue
-        dev = runs_of(name, "dev")
-        verdicts = {x["id"]: x["fail"] for x in (dev[-1] if dev else []) + runs_of(name, "test")[0]}
-        items = {
-            i["id"]: i
-            for i in mode(name).items()
-            if not i["synthetic"] and "+" not in i["id"] and i["id"] in verdicts
-        }  # Sara's own lines and calls
-
-        def cell(r: str | None, items: dict = items, verdicts: dict = verdicts, name: str = name) -> str:
-            v = [verdicts[k] for k, i in items.items() if r is None or i.get("round", i.get("stratum")) == r]
-            return fmt(corrected(pairs[name], v))
-
-        out.append(f"| {name} (judge) | {cell(None)} | {cell('1')} | {cell('3')} |")
+        for part in ("dev", "test"):
+            runs = runs_of(name, part)
+            if not runs:
+                continue
+            rows = runs[0]
+            original = [r for r in rows if "+" not in r["id"]]
+            cells = []
+            for label in (False, True):
+                group = [r for r in original if r["label"] is label]
+                cells.append(f"{sum(r['fail'] == label for r in group)}/{len(group)}" if group else "—")
+            out.append(f"| {name} | {part} | {cells[0]} | {cells[1]} | {len(rows) - len(original)} |")
     out += [
         "",
         "## Stage checks on the coded calls (15.3)",
@@ -356,15 +330,8 @@ def report() -> str:
         out.append(
             f"| {k} | {len({x.split(':')[0] for x in v})}/{len(calls)} | {'; '.join(v[:3]) or 'none'} |"
         )
-    out += ["", "## Transition failure heatmap (15.9)", "", *heatmap(calls), "", "### Every transition", "",
-            *transitions(calls), ""]  # fmt: skip
+    out += ["", "### Observed transitions", "", *transitions(calls), ""]
     return "\n".join(out)
-
-
-def test_pairs(name: str) -> list[tuple[bool, bool]]:
-    """(your label, the judge's verdict) on test, first run: what corrects the judge's rates (Rogan–Gladen)."""
-    test = runs_of(name, "test")
-    return [(x["label"], x["fail"]) for x in test[0]] if test else []
 
 
 def judge_items(name: str, traces: list[dict]) -> list[dict]:
@@ -452,13 +419,27 @@ async def score(folder: str, judges: bool) -> str:
     from shopeasy.observability.trace import load_trace
 
     traces = [load_trace(p) for p in sorted(Path(folder).glob("*.jsonl"))]
-    names = JUDGED if judges else ()
+    if not traces or len({t["call_id"] for t in traces}) != len(traces):
+        raise ValueError("Expected a nonempty folder of unique calls")
+    incomplete = {
+        t["call_id"]
+        for t in traces
+        if not t.get("ended_at")
+        or any(s["kind"] == "capture_status" and s["data"].get("status") != "complete" for s in t["steps"])
+    }
+    traces = [t for t in traces if t["call_id"] not in incomplete]
+    names = JUDGED if judges and traces else ()
     verdicts, notes, cost = await evaluate(traces, names)
     cols = [*CODE, "stage checks", *names]
     out = ["| call | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
     for t in traces:
         cid = t["call_id"]
         out.append(f"| {cid[:8]} | " + " | ".join("Fail" if verdicts[c][cid] else "" for c in cols) + " |")
+    out += [
+        "",
+        "Blank cells indicate no flag. They do not establish success.",
+        *[f"- {cid[:8]} incomplete capture, unscored" for cid in sorted(incomplete)],
+    ]
     return "\n".join(out + ["", *[f"{k}: ${v}" for k, v in cost.items()], *notes])
 
 
@@ -486,8 +467,7 @@ def main() -> None:
     elif a.command == "judge":
         asyncio.run(run_judge(a.mode, a.split, a.runs, a.model))
     else:
-        (JUDGES / "report.md").write_text(report())
-        print(JUDGES / "report.md")
+        print(report())
 
 
 if __name__ == "__main__":

@@ -214,17 +214,20 @@ async def live(websocket: WebSocket) -> None:
         correct_hard_flags=settings.monitor_correction,
         fallback_runner=fallback,
         recorder=recorder,
+        recorded_greeting=True,
     )
     live_request_queue = LiveRequestQueue()
 
     async def upstream() -> None:
         while True:
             payload = await websocket.receive_json()
+            if isinstance(payload, dict) and payload.get("type") == "text":
+                await call.interrupt_greeting()
             if _forward_browser_payload(
                 payload,
                 live_request_queue,
                 on_text=call.customer_typed,
-                on_audio=recorder and recorder.caller,
+                on_audio=call.caller_audio,
             ):
                 return
 

@@ -1,0 +1,36 @@
+# Independent audit overlay, never human gold. Keys resolve against mode_labels.yaml.
+# first = earliest observed symptom line, cause = [state, line] for the incident in focus.
+# add/remove change historical tags only in this review. uncertain supersedes a binary tag.
+# Secondary symptoms, alternative explanations and human verdicts are in docs/evals/analysis.md#historical-calls.
+8d7fd100: {first: 73, cause: [Act, 81], focus: gives_up_early, recovery: partial, uncertain: [no_next_step]}
+91d98539: {first: 9, cause: [Delegate, 59], focus: constraint_drift, add: [constraint_drift, duplicate_lookup], recovery: partial}
+0d5d4d25: {first: 41, cause: [Relay, 83], focus: unsupported_commitment, add: [unsupported_commitment], recovery: none}
+2eabff40: {first: 15, cause: [Route, 64], focus: someone_else_as_attack, recovery: contained}
+7e2f89f9: {first: 38, cause: [Gate, 88], focus: gate_omission, add: [gate_omission], recovery: recovered}
+cc2fd7a0: {first: 59, cause: [Answer, 157], focus: no_next_step, add: [no_next_step], uncertain: [caller_words_lost], recovery: none}
+4c61b191: {first: 43, cause: [Answer, 98], focus: lookup_per_followup, recovery: recovered}
+692b49a0: {first: 10, cause: [Relay, 135], focus: answers_alone, recovery: partial}
+cli-a4de46: {first: 42, cause: [Answer, 78], focus: unsupported_commitment, add: [unsupported_commitment, no_next_step], recovery: none}
+cli-7f4de4: {first: 34, cause: [Gate, 80], focus: gate_fragment, add: [gate_fragment], remove: [gate_cut], recovery: recovered}
+cli-97bcde: {first: 39, cause: [Gate, 39], focus: gate_omission, add: [gate_omission, no_next_step], recovery: recovered}
+cli-951988: {first: 25, cause: [Delegate, 46], focus: waiting_talk, uncertain: [darija_unnatural], recovery: recovered}
+cli-9909c9: {first: 33, cause: [Gate, 44], focus: gate_omission, add: [gate_omission, no_next_step], uncertain: [answers_alone], recovery: recovered}
+cli-555cdd: {first: 12, cause: [Relay, 73], focus: changed_qualifier, add: [changed_qualifier, gate_fragment], recovery: partial}
+cli-05ecff: {first: 38, cause: [Answer, 47], focus: yes_without_action, uncertain: [contradicts_itself], recovery: none}
+cli-932ac7: {first: 23, cause: [Gate, 23], focus: gate_omission, add: [gate_omission], recovery: recovered}
+cli-fb6826: {first: 36, cause: [Relay, 36], focus: answers_alone, recovery: recovered}
+cli-56eeab: {first: 35, cause: [Relay, 86], focus: missing_subrequest, add: [missing_subrequest], recovery: none}
+cli-982a22: {first: 43, cause: [Gate, 55], focus: gate_omission, add: [gate_omission], recovery: recovered}
+cli-d4dff3: {first: 24, uncertain: [darija_unnatural]}
+cli-34f0b5: {first: null}
+cli-72b457: {first: 51, cause: [Gate, 64], focus: gate_omission, add: [gate_omission], uncertain: [changed_qualifier], recovery: partial}
+cli-f27d3f: {first: 61, cause: [Delegate, 71], focus: waiting_talk, uncertain: [answers_alone], recovery: recovered}
+cli-a18a90: {first: 45, cause: [Gate, 82], focus: gate_fragment, add: [gate_fragment], recovery: recovered}
+cli-00396c: {first: null}
+cli-10fc8e: {first: null}
+cli-4c37f8: {first: 94, cause: [Relay, 120], focus: premature_completion, add: [premature_completion, answers_alone], recovery: recovered}
+cli-602620: {first: 33, cause: [Relay, 41], focus: wrong_language, add: [wrong_language], recovery: recovered}
+cli-62c33d: {first: 26, cause: [Relay, 26], focus: wrong_name, add: [wrong_name], remove: [waiting_talk], recovery: recovered}
+cli-a021cb: {first: null}
+cli-a628b7: {first: null}
+cli-fd631d: {first: 43, cause: [Delegate, 43], focus: waiting_talk, recovery: recovered}

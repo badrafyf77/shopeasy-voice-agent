@@ -55,6 +55,8 @@ def make(mode: str, task: str) -> dspy.Module:
 def shots(train: list[dict], k: int | None = None) -> str:
     """Train items as text, Fails and Passes alternated; `k` keeps the prompt short for whole calls."""
     fails, passes = [i for i in train if i["label"]], [i for i in train if not i["label"]]
+    if k == 0:
+        return "(none)"
     mixed = [x for pair in zip(fails, passes, strict=False) for x in pair]
     mixed += fails[len(mixed) // 2 :] + passes[len(mixed) // 2 :]
     out = []

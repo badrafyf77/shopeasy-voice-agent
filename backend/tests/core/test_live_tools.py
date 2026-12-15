@@ -155,7 +155,7 @@ async def test_customer_saying_no_drops_the_proposal(setup):
 
 
 async def test_confirmed_proposal_is_executed_for_this_customer(setup):
-    tools, gw, _, _ = setup
+    tools, gw, _, folder = setup
     await verified(tools)
     tools.register_proposal(REF)
     tools.note_customer_turn()  # the customer answered
@@ -166,6 +166,8 @@ async def test_confirmed_proposal_is_executed_for_this_customer(setup):
         "order_id": "SE-100005",
         "order_status": "cancelled",
     }
+    events = [json.loads(line) for line in (folder / "calls/call-1.jsonl").read_text().splitlines()]
+    assert events[-1]["data"]["proposal_id"] == "PR-AAAA1111"
     assert gw.executed == [("C001", "PR-AAAA1111", "SE-100005")]
     assert tools.state.active_order_id == "SE-100005" and tools.state.open_proposals == {}
 
@@ -283,6 +285,61 @@ async def updates(tools, request="is delivery free", language="Darija"):
     return [u async for u in tools.ask_brain(request, "wach livraison fabor?", language)]
 
 
+@pytest.mark.parametrize(
+    "caller",
+    [
+        "هذاكشي اللي بغيت ندير، غير غلطت، بغيت نلغيها. ولكن أنا صافي صراحة ما بقيتش باغي. بدلت رأيي.",
+        "Ne l'annulez pas.",
+        "I changed my mind. Keep the order.",
+    ],
+)
+async def test_withdrawal_overrides_a_mistranslated_cancellation_without_preparing_it(setup, caller):
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    tools.note_customer_turn(caller)
+    result = [out async for out in tools.ask_brain("Please cancel my order", caller, "darija")]
+    assert result == [{"status": "action_withdrawn"}]
+    assert not brain.calls
+    assert not tools.state.open_proposals
+
+
+async def test_explicit_withdrawal_invalidates_only_the_pending_cancellation(setup):
+    tools = setup[0]
+    await verified(tools)
+    cancellation = ProposalRef(proposal_id="P-7", type="cancellation", order_id="SE-100001")
+    return_ = ProposalRef(proposal_id="P-8", type="return", order_id="SE-100002")
+    tools.register_proposal(cancellation)
+    tools.register_proposal(return_)
+    tools.note_customer_turn("Please don't cancel it.")
+    tools.note_customer_turn("Yes")
+    assert (await tools.confirm_action("P-7", confirmed=True))["status"] == "action_withdrawn"
+    assert list(tools.state.open_proposals) == ["P-8"]
+    assert not setup[1].executed
+
+
+async def test_verification_keeps_a_cancellation_eligibility_question_read_only(setup):
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    tools.note_customer_turn("بغيت نعرف واش ممكن نلغي الكوموند ديال البيسي ديالي.")
+    tools.note_customer_turn("0612345678")
+    await tools.verify_customer("0612345678")
+    tools.note_customer_turn("آه أنا ياسمين.")
+    await tools.confirm_identity(True)
+    [out] = [out async for out in tools.ask_brain("Cancel the laptop order", "yes", "darija")]
+    assert out["status"] == "answered"
+    assert brain.calls[0]["call_state"]["cancellation_information_only"] is True
+
+
+async def test_hypothetical_cancellation_question_goes_to_the_brain(setup):
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    question = "What happens if I don't cancel it?"
+    tools.note_customer_turn(question)
+    [out] = [out async for out in tools.ask_brain(question, question, "en")]
+    assert out["status"] == "answered"
+    assert brain.calls[0]["customer_words"] == question
+
+
 async def test_quick_answer_is_gated_and_charged(setup):
     brain = FakeBrain(BrainAnswer(say="Call me on 0612345678 for **details**.", facts=["0612345678"]))
     tools = tools_with(setup, brain)
@@ -291,7 +348,9 @@ async def test_quick_answer_is_gated_and_charged(setup):
     assert tools.state.language == "darija" and tools.state.counters.brain_llm_calls == 3
     assert brain.calls[0]["call_state"]["verified"] is False and brain.calls[0]["budget"] == 40
     events = [e["data"] for e in security_events(setup[3])]
-    assert {"kind": "pii:MA_PHONE", "hard": True} in events
+    assert any(
+        e["kind"] == "pii:MA_PHONE" and e["hard"] is True and e["request_id"] == "lookup-1" for e in events
+    )
 
 
 async def test_slow_brain_gets_a_progress_update_then_a_ticket_on_timeout(setup):
@@ -310,6 +369,19 @@ async def test_slow_brain_gets_a_progress_update_then_a_ticket_on_timeout(setup)
     assert len(unfinished) == 2 and all(b["steps"] == ["faq"] and b["answer"]["say"] for b in unfinished)
 
 
+async def test_timeout_after_provider_fallback_skips_repeating_both_providers(setup):
+    class FallbackAlreadyRunning(FakeBrain):
+        async def acall(self, **kw):
+            kw["on_step"]("fallback")
+            return await super().acall(**kw)
+
+    fast = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.02, ask_brain_timeout_s=0.05)
+    brain = FallbackAlreadyRunning(delay=5)
+    tools = tools_with(setup, brain, fast)
+    assert await updates(tools) == [{"status": "provider_unavailable"}]
+    assert len(brain.calls) == 1 and not setup[1].tickets
+
+
 async def test_a_retry_after_one_timeout_answers_without_a_ticket(setup):
     class SlowOnce(FakeBrain):
         async def acall(self, **kw):
@@ -319,6 +391,10 @@ async def test_a_retry_after_one_timeout_answers_without_a_ticket(setup):
     fast = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.05, ask_brain_timeout_s=0.2)
     out = await updates(tools_with(setup, SlowOnce(), fast))
     assert [u["status"] for u in out] == ["answered"] and not setup[1].tickets
+    events = [json.loads(line) for line in (setup[3] / "calls/call-1.jsonl").read_text().splitlines()]
+    attempts = [e["data"] for e in events if e["kind"] == "brain_turn"]
+    assert [(a["request_id"], a["attempt"]) for a in attempts] == [("lookup-1", 1), ("lookup-1", 2)]
+    assert attempts[0]["unfinished"] and not attempts[1].get("unfinished")
 
 
 async def test_one_ask_per_customer_turn(setup):
@@ -367,9 +443,11 @@ async def test_long_delivery_answer_preserves_callback_and_waits_for_acceptance(
            "colleague to follow up with the carrier and call you back.")  # fmt: skip
     answer = BrainAnswer(say=say, next_action="offer_callback", handoff_reason="delivery_problem")
     tools = tools_with(setup, FakeBrain(answer), dataclasses.replace(LIMITS, answer_wait_s=0.01))
+    assert tools.callback_status() == {"status": "callback_not_requested"}
     result = (await updates(tools))[-1]
     assert result["say"] == say
     assert result["next_action"] == "offer_callback" and result["handoff_reason"] == "delivery_problem"
+    assert tools.callback_status() == {"status": "callback_awaiting_acceptance"}
     assert not setup[1].tickets
     assert (await tools.transfer_to_human("delivery_problem"))["status"] == "wait_for_answer"
     assert not setup[1].tickets
@@ -379,6 +457,84 @@ async def test_long_delivery_answer_preserves_callback_and_waits_for_acceptance(
     )
     assert first == second and first["status"] == "ticket_created"
     assert len(setup[1].tickets) == 1 and setup[1].tickets[0][1] == "delivery_problem"
+    assert tools.callback_status() == {"status": "ticket_created", "callback": first["callback"]}
+
+
+async def test_pending_delivery_callback_status_and_verification_share_one_ticket(setup):
+    tools, gateway, _, _ = setup
+    tools.note_customer_turn("سلام، طلبت تيليفون ومازال ما وصلنيش، علاش تأخر؟ بغيت شي حد يعيط ليا.")
+    tools.note_customer_turn("0612345678")
+    await tools.verify_customer("0612345678")
+    tools.note_customer_turn("إيه، أنا ياسمين. واش تفتحات شي تذكرة؟")
+    assert tools.callback_status() == {"status": "callback_request_pending"}
+    assert not gateway.tickets
+    verified = await tools.confirm_identity(True)
+    assert verified["status"] == "verified" and verified["requested_callback"]
+    assert tools.callback_status()["status"] == "ticket_created"
+    assert (await tools.transfer_to_human("delivery_problem"))["status"] == "ticket_created"
+    assert len(gateway.tickets) == 1
+
+
+async def test_explicit_delivery_callback_survives_verification_and_a_same_turn_offer(setup):
+    tools = tools_with(
+        setup,
+        FakeBrain(
+            BrainAnswer(
+                say="Your order is delayed.", next_action="offer_callback", handoff_reason="delivery_problem"
+            )
+        ),
+    )
+    tools.note_customer_turn("Where is my order? I want a callback.")
+    tools.note_customer_turn("0612345678")
+    await tools.verify_customer("0612345678")
+    tools.note_customer_turn("Yes, that's me.")
+    await tools.confirm_identity(True)
+    [offer] = [out async for out in tools.ask_brain("Check the order", "yes", "en")]
+    assert offer["next_action"] == "offer_callback"
+    created = await tools.transfer_to_human("delivery_problem")
+    assert created["status"] == "ticket_created"
+    assert len(setup[1].tickets) == 1
+
+
+async def test_explicit_callback_decline_creates_no_ticket_even_if_live_calls_the_tool(setup):
+    tools = tools_with(
+        setup,
+        FakeBrain(
+            BrainAnswer(
+                say="Your order is delayed.", next_action="offer_callback", handoff_reason="delivery_problem"
+            )
+        ),
+    )
+    await updates(tools)
+    tools.note_customer_turn("No, thanks. I do not want a callback.")
+    assert await tools.transfer_to_human("delivery_problem") == {"status": "callback_declined"}
+    assert tools.callback_status() == {"status": "callback_not_requested"}
+    assert not setup[1].tickets
+
+
+async def test_unrelated_ticket_does_not_confirm_a_new_callback(setup):
+    tools, gateway, _, _ = setup
+    tools.note_customer_turn("I need a callback about a double charge.")
+    first = await tools.transfer_to_human("payment_dispute")
+    assert first["status"] == "ticket_created"
+    tools.note_customer_turn("Can someone also call me about the late delivery?")
+    assert await tools.transfer_to_human("delivery_problem") == {"status": "ticket_for_different_issue"}
+    assert len(gateway.tickets) == 1
+
+
+async def test_pending_identity_defers_a_shop_request_without_starting_a_lookup(setup):
+    brain = FakeBrain(BrainAnswer(say="Here is the order status."))
+    tools = tools_with(setup, brain)
+    await tools.verify_customer("0612345678")
+    request = "Where is my latest order?"
+    assert await updates(tools, request=request) == [{"status": "confirm_name", "first_name": "Yasmine"}]
+    assert not brain.calls and not tools.waiting
+
+    tools.note_customer_turn("Yes, I'm Yasmine.")
+    confirmation = await tools.confirm_identity(True)
+    assert confirmation["pending_request_en"] == request
+    assert (await updates(tools, request=confirmation["pending_request_en"]))[-1]["status"] == "answered"
+    assert len(brain.calls) == 1
 
 
 async def test_brain_handoff_creates_the_ticket_in_code(setup):
@@ -396,6 +552,115 @@ async def test_brain_failure_is_a_technical_problem(setup):
             raise RuntimeError("boom")
 
     assert (await updates(tools_with(setup, Broken())))[0] == {"status": "technical_problem"}
+
+
+async def test_lookup_recovers_on_the_next_request_after_provider_failure(setup):
+    from dspy.utils.exceptions import LMTimeoutError
+
+    class UnavailableOnce(FakeBrain):
+        async def acall(self, **kw):
+            if not getattr(self, "failed", False):
+                self.failed = True
+                raise LMTimeoutError("provider did not respond")
+            return await super().acall(**kw)
+
+    tools = tools_with(setup, UnavailableOnce())
+    first = await updates(tools, "Where is my parcel?")
+    assert first[0]["status"] == "provider_unavailable"
+    tools.note_customer_turn("Please list my orders instead.")
+    [second] = [out async for out in tools.ask_brain("List my orders", "List my orders", "en")]
+    assert second["status"] == "answered"
+    assert tools.brain.calls[0]["request_en"] == "List my orders"
+    assert not tools.waiting and not setup[1].tickets
+
+
+async def test_replaced_lookup_cannot_register_a_proposal_even_if_provider_returns_it(setup):
+    began = asyncio.Event()
+
+    class ReturnsAfterCancellation(FakeBrain):
+        async def acall(self, **kw):
+            if kw["request_en"] == "Cancel my order":
+                began.set()
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    self.proposal = REF
+                    result = await super().acall(**kw)
+                    self.proposal = None
+                    return result
+            return await super().acall(**kw)
+
+    tools = tools_with(setup, ReturnsAfterCancellation())
+    await verified(tools)
+
+    async def collect(request):
+        return [out async for out in tools.ask_brain(request, request, "en")]
+
+    tools.note_customer_turn("Cancel my order")
+    old = asyncio.create_task(collect("Cancel my order"))
+    await asyncio.wait_for(began.wait(), 1)
+    tools.note_customer_turn("Show my orders instead.")
+    # A spoken lookup can arrive without a separate provider interruption event.
+    newer = asyncio.create_task(collect("Show my orders instead."))
+
+    assert (await asyncio.wait_for(old, 1))[0]["status"] == "lookup_superseded"
+    assert (await asyncio.wait_for(newer, 1))[0]["status"] == "answered"
+    assert not tools.state.open_proposals and not tools.waiting
+    assert not setup[1].executed and not setup[1].tickets
+
+
+async def test_provider_failure_offers_a_callback_without_creating_a_ticket(setup):
+    from dspy.utils.exceptions import LMTimeoutError
+
+    class Unavailable:
+        async def acall(self, **kw):
+            raise LMTimeoutError("provider did not respond")
+
+    tools = tools_with(setup, Unavailable())
+    assert (await updates(tools))[0] == {"status": "provider_unavailable"}
+    assert await tools.transfer_to_human("technical_failure") == {"status": "wait_for_answer"}
+    assert setup[1].tickets == []
+    tools.note_customer_turn("Yes, please call me back.")
+    assert (await tools.transfer_to_human("technical_failure"))["status"] == "ticket_created"
+    assert len(setup[1].tickets) == 1
+
+
+async def test_return_intent_and_identity_follow_the_callers_words(setup):
+    brain = FakeBrain(BrainAnswer(say="Which product arrived damaged?"))
+    tools = tools_with(setup, brain)
+    tools.note_customer_turn("I want to return the damaged product.")
+    await tools.verify_customer("0612345678")
+    tools.note_customer_turn("Yes, I'm Yasmine.")
+    await tools.confirm_identity(True)
+    async for _ in tools.ask_brain("Return the product for Yasmine.", "Unreliable paraphrase", "en"):
+        pass
+
+    call = brain.calls[-1]
+    assert call["customer_words"] == "Yes, I'm Yasmine."
+    assert call["call_state"]["identity_confirmed_this_turn"]
+    assert call["call_state"]["recent_customer_turns"] == [
+        "I want to return the damaged product.",
+        "Yes, I'm Yasmine.",
+    ]
+    assert tools.return_progress()["status"] == "return_not_started"
+
+    ref = ProposalRef(proposal_id="PR-AAAA1111", type="return", order_id="SE-100001")
+    tools.register_proposal(ref)
+    assert tools.return_progress()["status"] == "return_waiting_for_confirmation"
+    tools.brain = Checker(True)
+    tools.note_customer_turn("Yes, submit the return.")
+    assert (await tools.confirm_action(ref.proposal_id, True))["status"] == "done"
+    assert tools.return_progress()["status"] == "return_submitted"
+
+
+async def test_recap_reuses_all_checked_policy_conditions_without_a_new_lookup(setup):
+    facts = ["An accepted return", "A confirmed payment error"]
+    brain = FakeBrain(BrainAnswer(say="There are two cases.", facts=facts))
+    tools = tools_with(setup, brain)
+    assert tools.recap_answer()["status"] == "no_answer_to_recap"
+    await updates(tools)
+    assert tools.recap_answer() == {"status": "recap", "say": "There are two cases.", "facts": facts}
+    assert len(brain.calls) == 1
 
 
 async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workflow(apps, tokens, tmp_path):
@@ -447,7 +712,8 @@ async def test_ask_brain_to_confirmed_card_cancellation_starts_the_refund_workfl
 
         tools.note_customer_turn("iyeh, lghiha")
         done = await tools.confirm_action(answer["proposal_id"], True)
-        assert len(checked) == 1 and "iyeh, lghiha" in checked[0] and "Shall I?" in checked[0]
+        assert len(checked) == 1 and "iyeh, lghiha" in checked[0]
+        assert "has not been submitted" in checked[0] and "refund to the same card" in checked[0]
         assert done["status"] == "done" and done["refund"]["status"] == "pending_approval"
         assert await refunds.waiting(done["refund"]["refund_id"])
 
@@ -678,3 +944,20 @@ async def test_the_brief_reaches_sara_through_the_gate(setup):
     [out] = await updates(tools_with(setup, brain))
     assert out["brief"][0] == "It reaches your card in 5 to 10 business days."
     assert "0612345678" not in json.dumps(out) and "**" not in json.dumps(out)
+
+
+async def test_interruption_does_not_move_a_lookup_to_the_next_customer_turn(setup):
+    from shopeasy.observability.trace import load_trace
+
+    tools = tools_with(setup, FakeBrain(delay=0.05))
+    tools._emit("transcript", {"role": "customer", "text": "Delivery?"})
+    task = asyncio.create_task(updates(tools))
+    await asyncio.sleep(0.01)
+    tools.note_customer_turn("Hello?")
+    tools._emit("transcript", {"role": "customer", "text": "Hello?"})
+    await task
+    trace = load_trace(setup[3] / "calls/call-1.jsonl")
+    assert trace["turns"][-1]["turn"] == 2
+    assert trace["brain_turns"][0]["turn"] == 1
+    assert trace["steps"][-1]["turn"] == 1
+    assert trace["steps"][-1]["data"]["request_id"] == "lookup-1"

@@ -8,8 +8,11 @@ after the injection limit: Sara gets to say goodbye (the turn after the flag), w
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
+import hashlib
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 
@@ -21,14 +24,24 @@ from google.genai import types
 from shopeasy.core.limits import CallTimer
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
-from shopeasy.live.agent import CORRECTION_CUE, GREETING_CUE, TIME_WARNING_CUE
+from shopeasy.live.agent import CORRECTION_CUE, GREETING_CUE, GREETING_TEXT, TIME_WARNING_CUE
 from shopeasy.live.events import event_to_browser_messages
 from shopeasy.live.recording import CallRecorder, pcm_seconds
-from shopeasy.live.waiting import MIME, waiting_line
+from shopeasy.live.waiting import MIME, greeting_audio
 from shopeasy.observability.trace import TRACE_ONLY
 
 log = logging.getLogger(__name__)
 Send = Callable[[dict], Awaitable[None]]
+PROGRESS_STAGES = {
+    "orders": "order",
+    "returns_refunds": "return_or_refund",
+    "faq": "policy",
+    "catalog": "product",
+    "refund_reviewer": "refund",
+    "supervisor_retry": "delayed",
+    "fallback": "delayed",
+}
+_DEVANAGARI = re.compile(r"[\u0900-\u097f]")
 
 
 def cue(queue: LiveRequestQueue, text: str) -> None:
@@ -63,9 +76,11 @@ class LiveCall:
         correct_hard_flags: bool = False,
         fallback_runner: Runner | None = None,
         recorder: CallRecorder | None = None,
+        recorded_greeting: bool = False,
     ):
         self.tools, self.runner, self.run_config, self.user_id = tools, runner, run_config, user_id
-        self.send, self.monitor, self.timer = send, monitor, timer
+        self._send, self.monitor, self.timer = send, monitor, timer
+        self._last_answer_audio_turn = 0
         self.tick_s, self.grace_s = tick_s, goodbye_grace_s
         self.fallback_runner = fallback_runner  # the fallback Live model (decision 0005), plan 10.1
         self._ending: str | None = None
@@ -79,16 +94,28 @@ class LiveCall:
         self._last_caller: str | None = None  # the caller's last finished turn, and whether Sara spoke since
         self._sara_since_caller = False
         self.recorder = recorder  # the call's audio (plan 12.5, Q1 = yes); None: not recorded
+        self.recorded_greeting = recorded_greeting
+        self._greeting_until = 0.0
+        self._first_caller_frame = False
         self._served: str | None = None  # the Live model version the provider served (plan 12.2)
         self._sara_audio_s, self._sara_words = 0.0, 0  # this Sara turn (demo note #4)
         self._sara_turns = 0
         self._last_sara = ""  # Sara's last finished line, and whether this turn answers an echo of it (G4)
         self._echo_turn = False
         self._wait_turn = False  # this Sara turn began while the brain worked: muted to its end
-        self._played_wait_since = None
         # G4: Sara's audio is held until her text starts; a turn with no text at all is never played
         self._held: list[dict] = []
         self._turn_text, self._audio_at, self._held_s = False, 0.0, None
+
+    async def send(self, message: dict) -> None:
+        await self._send(message)
+        if message["type"] == "audio":
+            turn = self.tools.trace_turn
+            if turn > self._last_answer_audio_turn:
+                self._last_answer_audio_turn = turn
+                self.tools._emit("reply_audio_sent", {"origin_turn": turn})
+        elif message["type"] == "work_progress" and message["phase"] == "start":
+            self.tools._emit("lookup_progress_sent", {"request_id": message["request_id"]})
 
     @property
     def call_id(self) -> str:
@@ -97,7 +124,10 @@ class LiveCall:
     async def run(self, queue: LiveRequestQueue) -> str | None:
         """Runs until run_live stops or code ends the call; returns the end reason (None: not ended by code)."""
         self._queue = queue
-        cue(queue, GREETING_CUE)
+        if self.recorded_greeting and (audio := greeting_audio()):
+            await self._play_greeting(audio)
+        else:
+            cue(queue, GREETING_CUE)
         workers = [
             asyncio.create_task(self._downstream(queue)),
             asyncio.create_task(self._ticks(queue)),
@@ -115,12 +145,47 @@ class LiveCall:
             await self.send({"type": "call_ended", "reason": self._ending})
         return self._ending
 
+    async def _play_greeting(self, audio: str) -> None:
+        """Send the approved opening as one clip and one complete caption."""
+        self._greeting_until = time.monotonic() + pcm_seconds(audio, MIME)
+        self.tools._emit(
+            "greeting_sent", {"asset_hash": hashlib.sha256(base64.b64decode(audio)).hexdigest()[:12]}
+        )
+        for message in (
+            {"type": "output_transcript", "text": GREETING_TEXT, "partial": False},
+            {"type": "audio", "data": audio, "mime_type": MIME},
+            {"type": "turn_complete"},
+        ):
+            self._on_message(message)
+            message.pop("flush", None)
+            await self.send(message)
+
+    async def interrupt_greeting(self) -> None:
+        if time.monotonic() >= self._greeting_until:
+            return
+        self._greeting_until = 0.0
+        self.tools.greeting_cut = True
+        self.tools._emit("greeting_interrupted", {})
+        if self.recorder:
+            self.recorder.interrupted()
+        await self.send({"type": "interrupted"})
+
+    def caller_audio(self, pcm: bytes) -> None:
+        if not self._first_caller_frame:
+            self._first_caller_frame = True
+            self.tools._emit(
+                "caller_audio_started", {"during_greeting": time.monotonic() < self._greeting_until}
+            )
+        if self.recorder:
+            self.recorder.caller(pcm)
+
     def customer_text(self, queue: LiveRequestQueue, text: str) -> None:
         """The customer typed something: it counts as their answer (decision 0004), then goes to Sara."""
         self.customer_typed(text)
         cue(queue, text)
 
     def customer_typed(self, text: str) -> None:
+        self.tools.interrupt_lookup()
         self.tools.note_customer_turn(text)
         self._transcript("customer", text)
         self._last_caller, self._sara_since_caller = text.strip(), False
@@ -169,6 +234,8 @@ class LiveCall:
                             self.tools._emit("live_served", {"model_version": served})
                         for message in event_to_browser_messages(event):
                             stop = self._on_message(message)  # may mark the message before it is sent
+                            if message["type"] == "input_transcript":
+                                await self.interrupt_greeting()
                             if message.pop("flush", False):  # Sara's text started: play the audio held for it
                                 for held in self._held:
                                     await self.send(held)
@@ -210,7 +277,7 @@ class LiveCall:
             "text",
         ):
             # nothing for the browser to play or show: an answer to an echo, or Sara talking while the brain
-            # works (change D: the caller hears her recorded waiting line instead; her own sounded like answers).
+            # works. The browser shows progress while Sara stays silent.
             # A filler begun during the wait stays muted when the answer lands mid-sentence (replay 2026-12-09).
             self._wait_turn = self._wait_turn or self.tools.waiting
             message["type"], message["muted"] = "muted", kind
@@ -234,10 +301,16 @@ class LiveCall:
             self._turn_text, message["flush"] = True, True
             if self._held:
                 self._held_s = round(time.monotonic() - self._audio_at, 3)
-        if kind == "interrupted" and self.recorder:
-            self.recorder.interrupted()
+        if kind == "interrupted":
+            self.tools.interrupt_lookup()
+            if self.recorder:
+                self.recorder.interrupted()
         if kind == "input_transcript" and not message["partial"]:  # a spoken customer turn, transcribed
             self.tools.note_customer_turn(message["text"])
+            if _DEVANAGARI.search(message["text"]):
+                # The supported languages use Arabic or Latin script. Keep Gemini's raw evidence in the trace.
+                message["uncertain"] = True
+                self.tools._emit("transcript_flag", {"kind": "unexpected_input_script", "hard": False})
             # Live sometimes sends the caller's previous turn again for a new one (demo note #2, failure log
             # 2026-12-08): Sara heard the new words, only the transcript is stale. Text alone cannot tell it
             # from a real repeat, so the line is marked, not dropped.
@@ -286,27 +359,9 @@ class LiveCall:
             flag = {"kind": "speech_without_text", "hard": False, "audio_s": audio_s, "words": words}
             self.tools._emit("transcript_flag", flag | ({"dropped": True} if dropped else {}))
 
-    async def _play_waiting(self, language: str | None, stage: int) -> None:
-        """Sara's recorded waiting line (live/waiting.py), sent like her own audio and recorded with it."""
-        data = waiting_line((language or self.tools.state.language or "").strip().lower(), stage)
-        if data is None:
-            return
-        await self.send({"type": "audio", "data": data, "mime_type": MIME})
-        if self.recorder:
-            self.recorder.sara(data, MIME)
-        self.tools._emit("waiting_line", {"stage": stage})
-
     async def _ticks(self, queue: LiveRequestQueue) -> None:
         while True:
             await asyncio.sleep(self.tick_s)
-            t = self.tools
-            if (
-                t.waiting
-                and t.waiting_since != self._played_wait_since
-                and time.monotonic() - t.waiting_since >= min(2, t.limits.ask_brain_progress_update_s)
-            ):
-                self._played_wait_since = t.waiting_since
-                await self._play_waiting(None, 1)
             if self._ending:
                 if time.monotonic() - self._ending_at > self.grace_s:
                     return
@@ -331,7 +386,23 @@ class LiveCall:
         async with observer.bus.subscribe(self.call_id) as events:
             while True:
                 e = await events.get()
-                if (
-                    e.kind not in TRACE_ONLY
-                ):  # the browser already has the transcripts; the rest is trace only
+                if progress := self._lookup_progress(e.kind, e.data):
+                    await self.send(progress)
+                if e.kind not in TRACE_ONLY:
                     await self.send({"type": "call_event", "kind": e.kind, "data": e.data})
+
+    @staticmethod
+    def _lookup_progress(kind: str, data: dict) -> dict | None:
+        """Send only approved stage names and an opaque request identifier to the progress UI."""
+        if not (request_id := data.get("request_id")):
+            return None
+        event = {"type": "work_progress", "request_id": request_id}
+        if kind == "lookup_started":
+            return event | {"phase": "start", "stage": "checking", "language": data["language"]}
+        if kind == "lookup_finished":
+            return event | {"phase": "end"}
+        if kind == "lookup_attempt" and data.get("attempt", 1) > 1:
+            return event | {"phase": "update", "stage": "delayed"}
+        if kind == "brain_step" and (stage := PROGRESS_STAGES.get(data.get("step"))):
+            return event | {"phase": "update", "stage": stage}
+        return None

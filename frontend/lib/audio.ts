@@ -1,28 +1,40 @@
 // Browser audio for a Live call, ported from the starter UI: 16 kHz mic capture (AudioWorklet, PCM16 chunks)
 // and 24 kHz PCM16 playback. Both expose a level (0..1) for the voice orb.
 
+import type { FluidVad } from "@fluidinference/fluidvad/dist/fluidvad.js";
+
 export class Recorder {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
   private worklet: AudioWorkletNode | null = null;
   private analyser: AnalyserNode | null = null;
+  private speechDetector: FluidVad | null = null;
   private token = 0;
   muted = false;
 
   constructor(private onChunk: (pcm16: ArrayBuffer) => void, private sampleRate = 16000) {}
 
-  async start(): Promise<void> {
+  async start(onSpeechChange?: (speaking: boolean) => void): Promise<void> {
     if (this.stream) return;
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone capture is not available here.");
     const token = ++this.token;
     const ctx = new AudioContext({ sampleRate: this.sampleRate });
     let stream: MediaStream | null = null;
     try {
+      await ctx.resume();
       await ctx.audioWorklet.addModule("/audio-recorder-worklet.js");
       const worklet = new AudioWorkletNode(ctx, "audio-recorder-worklet");
       worklet.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {
-        if (!this.muted) this.onChunk(e.data);
+        if (this.muted) return;
+        this.onChunk(e.data);
+        if (this.speechDetector && onSpeechChange) {
+          const samples = Float32Array.from(new Int16Array(e.data), (sample) => sample / 32768);
+          for (const event of this.speechDetector.push(samples)) {
+            onSpeechChange(event.isStart);
+            event.free();
+          }
+        }
       };
       stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -34,6 +46,11 @@ export class Recorder {
       source.connect(worklet);
       source.connect(analyser);
       Object.assign(this, { ctx, stream, source, worklet, analyser });
+      if (onSpeechChange && ctx.sampleRate === 16000) {
+        void this.loadSpeechDetector(token).catch((error) => {
+          console.warn("Could not load the speaking indicator", error);
+        });
+      }
     } catch (err) {
       stream?.getTracks().forEach((t) => t.stop());
       void ctx.close().catch(() => {});
@@ -41,8 +58,19 @@ export class Recorder {
     }
   }
 
+  private async loadSpeechDetector(token: number) {
+    const { default: initialize, FluidVad, VadOptions } = await import("@fluidinference/fluidvad/dist/fluidvad.js");
+    await initialize();
+    if (token !== this.token) return;
+    const options = new VadOptions();
+    options.threshold = 0.65;
+    options.minSilenceDuration = 0.55;
+    this.speechDetector = new FluidVad(options);
+  }
+
   setMuted(muted: boolean) {
     this.muted = muted;
+    if (muted) this.speechDetector?.reset();
   }
 
   level(): number {
@@ -55,6 +83,8 @@ export class Recorder {
     this.source?.disconnect();
     this.worklet?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
+    this.speechDetector?.free();
+    this.speechDetector = null;
     void this.ctx?.close().catch(() => {});
     this.ctx = this.stream = this.source = this.worklet = this.analyser = null;
     this.muted = false;

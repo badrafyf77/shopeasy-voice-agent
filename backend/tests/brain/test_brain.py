@@ -89,6 +89,78 @@ async def test_faq_question_goes_supervisor_to_faq_specialist_to_answer(ask):
     assert "delivery" in tool_outputs(transport.bodies[2])[0].lower()  # a real FAQ result came back
 
 
+@pytest.mark.parametrize(
+    "return_status, expected",
+    [
+        ("received", "The shop has already received this return."),
+        ("pickup_scheduled", "Pickup for this return is already scheduled."),
+    ],
+)
+async def test_duplicate_return_uses_current_item_status_even_if_model_promises_pickup(
+    ask, apps, return_status, expected
+):
+    shop = apps["shop"]
+    order_id = order_of(apps, "C007", "status = 'delivered'")
+    item_id = shop.conn.execute("SELECT id FROM order_items WHERE order_id = ?", (order_id,)).fetchone()[0]
+    shop.conn.execute("UPDATE returns SET status = ? WHERE order_item_id = ?", (return_status, item_id))
+    if return_status == "received":
+        shop.conn.execute("UPDATE orders SET delivered_on = '2026-01-01' WHERE id = ?", (order_id,))
+
+    def respond(body):
+        if "ask_returns_refunds" in tool_names(body):
+            return [function_call("ask_returns_refunds", {"question": "Return the hair dryer."})]
+        if not tool_outputs(body):
+            return [
+                function_call(
+                    "propose_return",
+                    {
+                        "order_id": order_id,
+                        "order_item_id": item_id,
+                        "reason": "defective",
+                        "unused_with_packaging": False,
+                        "opened": True,
+                        "refund_method": "card",
+                    },
+                )
+            ]
+        return submit("A courier will collect it tomorrow.")
+
+    brain, _ = brain_with(respond)
+    result = await ask(brain, "Please return my defective hair dryer.", "C007")
+    assert result.proposal is None
+    assert result.answer.say == expected + " The 349 DH refund is awaiting approval."
+    assert result.answer.next_action == "none"
+
+
+async def test_delivery_callback_does_not_replace_an_unanswered_tracking_question(ask):
+    def respond(body):
+        if "hand_off" in tool_names(body):
+            return [function_call("hand_off", {"reason": "delivery_problem"})]
+        return [
+            function_call(
+                "submit",
+                {
+                    "say": "The phone order is delayed.",
+                    "facts": [],
+                    "brief": [],
+                    "offer_delivery_callback": False,
+                    "brief_order_id": "",
+                },
+            )
+        ]
+
+    brain, _ = brain_with(respond)
+    result = await ask(
+        brain,
+        "Why is the delivery of the phone delayed?",
+        "C012",
+        call_state={"verified": True, "delivery_callback_already_arranged": True},
+    )
+    assert result.answer.say == "The phone order is delayed."
+    assert result.answer.next_action == "none"
+    assert result.steps == ["supervisor", "orders"]
+
+
 async def test_parallel_specialists_are_merged_in_the_supervisor_order(ask):
     def respond(body):
         names = tool_names(body)
@@ -150,6 +222,27 @@ async def test_guardrail_tools_stop_the_turn(ask, call, expected):
 
 
 # --- proposals ----------------------------------------------------------------------------------------
+
+
+async def test_informational_cancellation_cannot_create_a_proposal_even_if_the_model_calls_it(apps, ask):
+    order_id = order_of(apps, "C002", "status = 'confirmed'")
+
+    def respond(body):
+        if "ask_orders" in tool_names(body):
+            return [function_call("ask_orders", {"question": "Cancel the laptop order."})]
+        if not tool_outputs(body):
+            return [function_call("propose_cancellation", {"order_id": order_id})]
+        return submit("You can still ask to cancel it before shipment.")
+
+    brain, _ = brain_with(respond)
+    result = await ask(
+        brain,
+        "Can I still cancel it?",
+        "C002",
+        call_state={"verified": True, "cancellation_information_only": True},
+    )
+    assert result.proposal is None
+    assert apps["shop"].conn.execute("SELECT COUNT(*) FROM proposals").fetchone()[0] == 0
 
 
 async def test_cancellation_proposal_comes_from_the_shop_result_not_from_model_text(apps, ask):
@@ -427,6 +520,53 @@ async def test_provider_failure_retries_the_request_on_the_fallback_brain(ask):
     assert steps == ["supervisor", "faq", "fallback", "supervisor", "faq"]
     with pytest.raises(dspy.LMError):  # no fallback configured: the error reaches ask_brain as before
         await ask(FallbackBrain(primary, None), "how long is delivery")
+
+
+async def test_fallback_cannot_offer_a_proposal_left_by_the_failed_provider(ask, apps):
+    from shopeasy.brain.brain import FallbackBrain
+
+    order_id = order_of(apps, "C002", "status = 'confirmed'")
+
+    def primary(body):
+        if "ask_orders" in tool_names(body) and "ask_faq" in tool_names(body):
+            return [function_call("ask_orders", {"question": "Cancel the order."})]
+        if not tool_outputs(body):
+            return [function_call("propose_cancellation", {"order_id": order_id})]
+        raise dspy.utils.exceptions.LMServerError("primary failed after preparing a proposal")
+
+    def fallback(body):
+        if "ask_faq" in tool_names(body):
+            return [function_call("ask_orders", {"question": "Check the order."})]
+        return submit("The order has not shipped.")
+
+    first, _ = brain_with(primary)
+    first.named_predictors()[0][1].lm.num_retries = 0
+    backup, _ = brain_with(fallback)
+    result = await ask(FallbackBrain(first, backup), "Check my order", "C002")
+    assert result.answer.say == "The order has not shipped."
+    assert result.proposal is None and result.answer.proposal_id is None
+    assert [call["tool"] for call in result.shop_calls] == ["propose_cancellation"]
+
+
+async def test_transient_routing_timeout_gets_one_primary_retry(ask):
+    from shopeasy.brain.brain import FallbackBrain
+
+    attempts = 0
+
+    def primary_response(body):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise dspy.utils.exceptions.LMTimeoutError("request timed out")
+        return [function_call("ask_customer", {"question": "Which product arrived damaged?"})]
+
+    primary, _ = brain_with(primary_response)
+    primary.supervisor.lm.num_retries = 0
+    steps = []
+    fallback, _ = brain_with(lambda _: [function_call("ask_customer", {"question": "Can you repeat?"})])
+    out = await ask(FallbackBrain(primary, fallback), "Can I return this?", on_step=steps.append)
+    assert out.answer.say == "Which product arrived damaged?"
+    assert steps == ["supervisor", "supervisor_retry", "supervisor"]
 
 
 def test_build_brain_adds_a_fallback_copy_on_the_other_provider(tmp_path):

@@ -4,6 +4,7 @@ layer (`CallTools`), a fake gateway and a fake brain."""
 import asyncio
 import base64
 import dataclasses
+import hashlib
 import json
 
 from google.adk.agents import LiveRequestQueue
@@ -53,7 +54,8 @@ def sara_script(sent):
 class Call:
     """One call on the fake model; the test speaks as the customer and waits for Sara."""
 
-    def __init__(self, tmp_path, brain=None, limits=LIMITS, clock=None, respond=sara_script, correct=False):
+    def __init__(self, tmp_path, brain=None, limits=LIMITS, clock=None, respond=sara_script, correct=False,
+                 recorded_greeting=False):  # fmt: skip
         self.gateway = FakeGateway()
         self.observer = Observer(EventBus(), tmp_path)
 
@@ -71,6 +73,7 @@ class Call:
             correct,
         )
         self.messages: list[dict] = []
+        self.recorded_greeting = recorded_greeting
 
     async def __aenter__(self):
         state = await self.store.start("call-1")
@@ -90,7 +93,7 @@ class Call:
 
         self.live = LiveCall(
             self.tools, runner, live_run_config(), "u", send, TranscriptMonitor(GATE), timer, tick_s=0.01,
-            goodbye_grace_s=0.5, correct_hard_flags=self.correct,
+            goodbye_grace_s=0.5, correct_hard_flags=self.correct, recorded_greeting=self.recorded_greeting,
         )  # fmt: skip
         self.queue = LiveRequestQueue()
         self.task = asyncio.create_task(self.live.run(self.queue))
@@ -116,6 +119,28 @@ class Call:
         await self.until(lambda: sara_says in self.said())
 
 
+async def test_recorded_greeting_plays_once_and_keeps_the_recording_notice_on_barge_in(tmp_path):
+    async with Call(tmp_path, recorded_greeting=True) as c:
+        await c.until(lambda: any(m["type"] == "audio" for m in c.messages))
+        assert c.said() == ["سَلَام عليكم، معاكم سارة من ShopEasy، هاد المكالمة مسجلة ومكتوبة."]
+        [opening] = [m for m in c.messages if m["type"] == "audio"]
+        assert hashlib.sha256(base64.b64decode(opening["data"])).hexdigest() == (
+            "8073cb65bbb5ab2ec60c64575ab38f0af1ac606951d11b336cf941dd9d1b7960"
+        )
+        await c.live.interrupt_greeting()
+        await c.until(lambda: any(m["type"] == "interrupted" for m in c.messages))
+        assert c.tools.greeting_cut
+        assert not any(m.text == GREETING_CUE for m in c.model.sent)
+
+
+async def test_unexpected_input_script_is_flagged_without_inventing_a_transcript(tmp_path):
+    async with Call(tmp_path) as c:
+        message = {"type": "input_transcript", "text": "सर वालेकुम", "partial": False}
+        c.live._on_message(message)
+        assert message["uncertain"] is True
+        assert c.tools.said[-1] == "customer: सर वालेकुम"
+
+
 async def test_sara_declares_tools_with_enums_and_runs_with_the_live_config(tmp_path):
     async with Call(tmp_path) as c:
         await c.until(lambda: c.said())
@@ -127,7 +152,10 @@ async def test_sara_declares_tools_with_enums_and_runs_with_the_live_config(tmp_
         "confirm_action",
         "ask_brain",
         "transfer_to_human",
+        "callback_status",
         "report_security_attempt",
+        "return_progress",
+        "recap_answer",
     }
     language = decls["ask_brain"].parameters_json_schema["properties"]["language"]
     reason = decls["transfer_to_human"].parameters_json_schema["properties"]["reason"]
@@ -151,7 +179,7 @@ async def test_greeting_identity_and_ask_brain_through_the_code_layer(tmp_path):
         await c.customer("yes", "Thank you, how can I help?")
         await c.customer("where is my order", "Order SE-1001 arrives on 3 December.")
     assert c.said()[0].startswith("Salam, bonjour!")
-    assert not any(m.get("kind") == "waiting_line" for m in c.messages)
+    assert not any(m["type"] == "waiting_caption" for m in c.messages)
     assert c.tools.state.customer_id == "C001" and brain.calls[0]["call_state"]["verified"] is True
     tools = [m["data"]["tool"] for m in c.messages if m["type"] == "call_event" and m["kind"] == "tool_call"]
     assert tools == ["verify_customer", "confirm_identity", "ask_brain"]
@@ -278,9 +306,10 @@ def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer
 
     from shopeasy.live.agent import _for_sara
 
-    call = SimpleNamespace(state=SimpleNamespace(language="darija"))
+    call = SimpleNamespace(state=SimpleNamespace(language="darija", customer_id=None))
     named = _for_sara(call, {"status": "confirm_name", "first_name": "Salma"})
     assert "wait for their answer" in named["next"] and named["caller_language"].startswith("Moroccan Darija")
+    assert "impersonal" in named["caller_language"]
     verified = _for_sara(call, {"status": "verified"})
     assert "call ask_brain with that question now" in verified["next"]
     followup = _for_sara(call, {"status": "answered", "next_action": "ask_customer"})
@@ -290,11 +319,14 @@ def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer
     offer = _for_sara(
         call, {"status": "answered", "say": "Shall I cancel it?", "next_action": "confirm_action"}
     )
-    assert "confirm_action" in offer["next"] and "never to ask_brain" in offer["next"]
+    assert "confirm_action" in offer["next"] and "before speaking" in offer["next"]
     early = _for_sara(call, {"status": "wait_for_answer"})
     assert "never say it was" in early["next"]
     lost = _for_sara(call, {"status": "unknown_proposal"})  # Sara was silent 30 s, then "technical problem"
     assert "ask_brain" in lost["next"] and "never say" in lost["next"]
+    unavailable = _for_sara(call, {"status": "provider_unavailable"})
+    assert "سمح ليا" in unavailable["next"] and "wait for a clear yes" in unavailable["next"].lower()
+    assert "سَلَام عليكم" in GREETING_CUE and "بونجور" not in GREETING_CUE
     call.state.language = None  # not known yet: no reminder
     assert _for_sara(call, {"status": "answered", "say": "ok"}) == {"status": "answered", "say": "ok"}
 
@@ -442,29 +474,22 @@ async def test_an_echo_of_saras_own_words_is_not_a_caller_turn_and_her_reply_to_
     ]
 
 
-async def test_while_the_brain_works_the_caller_hears_saras_recorded_line_not_her_fillers(tmp_path):
-    """Change D (2026-12-09 calls): Sara's own waiting lines sounded like answers ("ما عنديش معلومة") and came
-    twice per question. Code plays one recorded line if the brain is still working after a short delay."""
-    import base64
-
-    from shopeasy.live.waiting import waiting_line
-
-    slow = dataclasses.replace(LIMITS, ask_brain_progress_update_s=0.15)
-    brain = FakeBrain(BrainAnswer(say="Delivery is free."), delay=0.4)
-    async with Call(tmp_path, brain=brain, limits=slow) as c:
+async def test_lookup_reports_start_stage_and_end_without_waiting_audio(tmp_path):
+    brain = FakeBrain(BrainAnswer(say="Delivery is free."), delay=0.1)
+    async with Call(tmp_path, brain=brain) as c:
         await c.until(lambda: c.said())
         await c.customer("where is it", "Delivery is free.")
-    responses = [
-        m["function_response"]["response"]
-        for m in c.messages
-        if m["type"] == "function_response" and m["function_response"]["name"] == "ask_brain"
+        await c.until(lambda: any(m.get("phase") == "end" for m in c.messages))
+    progress = [m for m in c.messages if m["type"] == "work_progress"]
+    request = {"type": "work_progress", "request_id": progress[0]["request_id"]}
+    assert progress == [
+        request | {"phase": "start", "stage": "checking", "language": "en"},
+        request | {"phase": "update", "stage": "policy"},
+        request | {"phase": "end"},
     ]
-    assert [r["status"] for r in responses] == ["answered"]
-    lines = [m["data"] for m in c.messages if m["type"] == "audio"]
-    assert lines == [waiting_line("en", 1)]
-    assert base64.b64decode(lines[0])  # a real recording
-    stages = [m["data"]["stage"] for m in c.messages if m.get("kind") == "waiting_line"]
-    assert stages == [1]
+    assert not any(
+        m["type"] in {"waiting_caption", "audio"} or m.get("kind") == "waiting_line" for m in c.messages
+    )
 
 
 async def test_a_filler_sara_started_while_the_brain_worked_stays_muted_after_the_answer_arrives(tmp_path):

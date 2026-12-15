@@ -4,7 +4,11 @@
 export type ServerMessage =
   | { type: "text"; text: string; partial?: boolean; role?: string }
   | { type: "audio"; data: string; mime_type?: string }
-  | { type: "input_transcript" | "output_transcript"; text: string; partial?: boolean; repeated?: boolean }
+  | { type: "work_progress"; request_id: string; phase: "start"; stage: WorkStage; language: string }
+  | { type: "work_progress"; request_id: string; phase: "update"; stage: WorkStage }
+  | { type: "work_progress"; request_id: string; phase: "end" }
+  | { type: "connection_lost" }
+  | { type: "input_transcript" | "output_transcript"; text: string; partial?: boolean; repeated?: boolean; uncertain?: boolean }
   | { type: "function_call"; function_call: { name?: string } }
   | { type: "function_response"; function_response: { name?: string } }
   | { type: "turn_complete" }
@@ -15,6 +19,9 @@ export type ServerMessage =
   | { type: "call_ended"; reason?: string }
   | { type: "provenance" };
 
+export type WorkStage = "checking" | "order" | "return_or_refund" | "policy" | "product" | "refund" | "delayed";
+export type WorkProgress = { requestId: string; stage: WorkStage; language: string };
+
 export type Line = { id: number; role: "caller" | "sara" | "system"; text: string; final: boolean };
 export type CallEvent = { id: number; kind: string; data: Record<string, unknown>; at: number };
 
@@ -22,13 +29,13 @@ export type CallState = {
   lines: Line[];
   events: CallEvent[]; // newest first
   step: string | null; // the brain's current step (book H5: status messages → agent-brain screen)
-  thinking: boolean; // Sara is waiting on a tool
+  progress: WorkProgress | null;
   endedReason: string | null;
   error: string | null;
   callId: string | null; // for the caller's "was it solved?" after the call
 };
 
-export const initialCall: CallState = { lines: [], events: [], step: null, thinking: false, endedReason: null, error: null, callId: null };
+export const initialCall: CallState = { lines: [], events: [], step: null, progress: null, endedReason: null, error: null, callId: null };
 
 let nextId = 1;
 
@@ -70,28 +77,32 @@ export function reduce(state: CallState, msg: ServerMessage): CallState {
   switch (msg.type) {
     case "input_transcript": {
       // Live sent the caller's previous words again (backend live/call.py): Sara heard the new ones
-      const text = msg.repeated ? REPEATED_TEXT : msg.text;
+      const text = msg.uncertain ? "(Couldn’t transcribe this reliably.)" : msg.repeated ? REPEATED_TEXT : msg.text;
       return { ...state, lines: upsert(state.lines, "caller", text, !!msg.partial) };
     }
     case "output_transcript":
-      return { ...state, thinking: false, lines: upsert(state.lines, "sara", msg.text, !!msg.partial) };
+      return { ...state, progress: null, lines: upsert(state.lines, "sara", msg.text, !!msg.partial) };
     case "text":
-      return msg.role === "user" ? state : { ...state, lines: upsert(state.lines, "sara", msg.text, !!msg.partial) };
+      return msg.role === "user" ? state : { ...state, progress: null, lines: upsert(state.lines, "sara", msg.text, !!msg.partial) };
     case "audio":
-      return state.thinking ? { ...state, thinking: false } : state;
-    case "function_call":
-      return { ...state, thinking: true };
-    case "function_response":
-      return { ...state, thinking: false };
+      return state.progress ? { ...state, progress: null } : state;
+    case "work_progress":
+      if (msg.phase === "start") {
+        return { ...state, progress: { requestId: msg.request_id, stage: msg.stage, language: msg.language } };
+      }
+      if (state.progress?.requestId !== msg.request_id) return state;
+      return { ...state, progress: msg.phase === "end" ? null : { ...state.progress, stage: msg.stage } };
     case "turn_complete":
+      return { ...state, lines: finishAll(state.lines) };
     case "interrupted":
-      return { ...state, thinking: false, lines: finishAll(state.lines) };
+    case "connection_lost":
+      return { ...state, progress: null, lines: finishAll(state.lines) };
     case "error":
-      return { ...state, error: msg.message ?? "Live session error." };
+      return { ...state, progress: null, error: msg.message ?? "Live session error." };
     case "call_started":
       return { ...state, callId: msg.call_id };
     case "call_ended":
-      return { ...state, thinking: false, endedReason: msg.reason ?? "ended", lines: finishAll(state.lines) };
+      return { ...state, progress: null, endedReason: msg.reason ?? "ended", lines: finishAll(state.lines) };
     case "call_event": {
       const event = { id: nextId++, kind: msg.kind, data: msg.data ?? {}, at: Date.now() };
       const step = msg.kind === "brain_step" ? String(msg.data?.step ?? "") : state.step;

@@ -1,5 +1,4 @@
-"""`waiting_talk` (code, evals/rubrics/waiting_talk.md): more than one line with no answer for one lookup, a waiting
-line with no lookup, or a filler after the answer arrived."""
+"""Flag a single recorded waiting line or a recognized spoken progress phrase. UI loading events are silent."""
 
 from __future__ import annotations
 
@@ -14,29 +13,10 @@ WAITING = re.compile(r"كنقلب|خليك معايا|كنشوف|مازال كن
 
 
 def check(trace: dict) -> list[str]:
-    out, before, after, answered = [], [], 0, False
-
-    def no_lookup() -> None:  # the caller speaks again and no lookup came after Sara's waiting line
-        out.extend(f"turn {e['turn']}: a waiting line with no lookup: «{e['text'][:60]}»"
-                   for e in before if e["who"] == "waiting" or WAITING.search(e["text"]))  # fmt: skip
-
+    out = []
     for e in timeline(trace):
-        if e["who"] == "caller":
-            if not answered:
-                no_lookup()
-            before, after, answered = [], 0, False
-        elif e["who"] in ("sara", "waiting"):
-            if answered:
-                after += 1
-                if after == 2:  # the answer, then a filler
-                    out.append(f"turn {e['turn']}: a line after the answer: «{e['text'][:60]}»")
-            else:
-                before.append(e)
-        elif e["who"] == "tool" and e["data"].get("tool") == "ask_brain":
-            if e["data"].get("status") in ("already_asked", "retrying"):
-                continue
-            if len(before) >= 2:
-                said = " / ".join(x["text"][:50] for x in before)
-                out.append(f"turn {e['turn']}: {len(before)} lines before the answer: {said}")
-            before, after, answered = [], 0, True
+        if e["who"] == "waiting":
+            out.append(f"turn {e['turn']}: recorded waiting line sent")
+        elif e["who"] == "sara" and WAITING.search(e["text"]):
+            out.append(f"turn {e['turn']}: possible spoken waiting phrase: «{e['text'][:60]}»")
     return out

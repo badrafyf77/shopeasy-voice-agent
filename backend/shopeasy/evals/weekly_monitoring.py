@@ -127,6 +127,9 @@ def build(traces: list[dict], labels: dict[str, list[dict]], reviews: list[dict]
                 else name in (latest.get("modes") or [])
             )
             pairs.append((human, score["fail"]))
+        if len({h for h, _ in pairs}) < 2:
+            drift.append((name, model, len(pairs), "—", "—"))
+            continue
         tpr, tnr = tpr_tnr(pairs)
         drift.append((name, model, len(pairs), f"{tpr:.0%}" if any(not p[0] for p in pairs) else "—",
                       f"{tnr:.0%}" if any(p[0] for p in pairs) else "—"))  # fmt: skip

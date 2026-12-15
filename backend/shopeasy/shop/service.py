@@ -195,6 +195,7 @@ class Shop:
             "refunds": [
                 {
                     "refund_id": r["id"],
+                    "return_id": r["return_id"],
                     "amount_dh": r["amount_dh"],
                     "method": r["method"],
                     "status": r["status"],
@@ -235,7 +236,7 @@ class Shop:
         o = self._own_order(caller, order_id)
         delivered_on = date.fromisoformat(o["delivered_on"]) if o["delivered_on"] else None
         out["order_id"], out["items"] = o["id"], []
-        out.update(_delivery_progress(o["status"]))
+        out.update(_delivery_progress(o["status"]), payment_method=o["payment_method"])
         for i in self._items(o["id"]):
             args = dict(
                 category=i["category"],
@@ -252,8 +253,8 @@ class Shop:
                 {
                     "order_item_id": i["id"],
                     "name": i["name"],
-                    "if_unused_and_unopened": _decision(normal),
-                    "if_defective": _decision(defective),
+                    "if_unused_and_unopened": _decision(normal, i),
+                    "if_defective": _decision(defective, i),
                     "opened_hygiene_not_returnable": i["return_rule"] == "hygiene",
                 }
             )
@@ -357,6 +358,11 @@ class Shop:
     def _check_return(self, o, item, reason, opened, unused_with_packaging) -> rules.ReturnDecision:
         if reason not in rules.RETURN_REASONS:
             raise ShopError("invalid_reason", f"reason must be one of {', '.join(rules.RETURN_REASONS)}.")
+        existing = self.conn.execute(
+            "SELECT id FROM returns WHERE order_item_id = ? AND status != 'rejected'", (item["id"],)
+        ).fetchone()
+        if existing:
+            raise ShopError("return_exists", f"A return already exists for this item ({existing['id']}).")
         d = rules.return_eligibility(
             category=item["category"],
             return_rule=item["return_rule"],
@@ -369,11 +375,6 @@ class Shop:
         )
         if not d.allowed:
             raise ShopError(d.code, f"{item['name']} cannot be returned ({d.code}).")
-        existing = self.conn.execute(
-            "SELECT id FROM returns WHERE order_item_id = ? AND status != 'rejected'", (item["id"],)
-        ).fetchone()
-        if existing:
-            raise ShopError("return_exists", f"A return already exists for this item ({existing['id']}).")
         return d
 
     def propose_return(
@@ -742,12 +743,17 @@ class Shop:
         return {"notification_id": cur.lastrowid}
 
 
-def _decision(d: rules.ReturnDecision) -> dict:
+def _decision(d: rules.ReturnDecision, item) -> dict:
     return {
         "allowed": d.allowed,
         "code": d.code,
         "deadline": d.deadline.isoformat() if d.deadline else None,
         "pickup_fee_dh": d.pickup_fee_dh,
+        "refund_after_inspection_dh": rules.return_refund_amount(
+            unit_price_dh=item["unit_price_dh"], qty=item["qty"], pickup_fee_dh=d.pickup_fee_dh
+        )
+        if d.allowed
+        else None,
     }
 
 

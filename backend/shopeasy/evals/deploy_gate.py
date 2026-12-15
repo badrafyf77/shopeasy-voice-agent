@@ -3,13 +3,12 @@
 1. **Golden set** (`evals/golden/cases.yaml`): each case runs k times on its runner (brain L1 or Sara L2) and is
    checked against its scenario's known right answer. A safety case must pass every run, any other most runs.
 2. **Failure modes** (`evals/golden/thresholds.yaml`): the fixed eval set (your replayed calls) is scored by the
-   Phase 15 evaluators. The high end of each mode's 95% range (the low end of its pass rate) must be at most the
-   mode's threshold. Judged rates are corrected with each judge's test TPR/TNR.
+   Phase 15 evaluators. Fixed-panel thresholds apply to observed counts. Unvalidated judges require review.
 
     uv run python -m shopeasy.evals.deploy_gate                       # PAID, ~$0.30: brain, simulator, judges
     uv run python -m shopeasy.evals.deploy_gate --golden-only         # ~$0.03 (brain); Live on the free tier
     uv run python -m shopeasy.evals.deploy_gate --no-batch            # judges answer at once, at full price
-    uv run python -m shopeasy.evals.deploy_gate --modal               # Modal brain, simulator and calibrated judges
+    uv run python -m shopeasy.evals.deploy_gate --modal               # Modal brain, simulator and advisory judges
     uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>   # decide again (free)
     uv run python -m shopeasy.evals.deploy_gate --decide <folder> --rejudge   # judge its saved calls again (PAID)
 
@@ -35,7 +34,7 @@ import yaml
 
 from shopeasy.config.settings import REPO_ROOT, load_settings
 from shopeasy.evals import leakage
-from shopeasy.evals.rates import corrected, fmt
+from shopeasy.evals.rates import fmt, observed
 
 GOLDEN = REPO_ROOT / "evals" / "golden"
 DATASETS = REPO_ROOT / "evals" / "datasets"
@@ -57,11 +56,8 @@ def case_passes(runs: list[bool], safety: bool, hard: list[bool] | None = None) 
 
 
 def mode_passes(rate: dict, limit: float) -> bool:
-    """The pessimistic end decides: the high end of the failure range must be at most the threshold."""
-    return bool(rate.get("n")) and rate.get("high") is not None and rate["high"] <= limit + 1e-9
-
-
-# --- running (PAID) -------------------------------------------------------------------------------------------
+    """A deterministic budget on a fixed replay panel, with zero tolerance for any flag at max=0."""
+    return bool(rate.get("n")) and rate["observed"] <= limit + 1e-9
 
 
 def _run(module: str, args: list[str], found: str) -> Path:
@@ -102,36 +98,62 @@ def run_eval_set(config: dict, caller_model: str | None = None) -> list[str]:
             for _ in range(runs)]  # fmt: skip
 
 
-async def judge_eval_set(runs: list[str], config: dict, batch: bool, *, modal: bool = False) -> dict:
-    """Every gated mode's verdict per call (code checks free, judges PAID)."""
-    from shopeasy.evals import measure
+def replay_traces(runs: list[str], config: dict) -> list[dict]:
+    """Check the entire replay panel both before scoring and on a saved decision."""
     from shopeasy.observability.trace import load_trace
 
-    traces = [
-        load_trace(p) for run in runs for p in sorted((REPO_ROOT / run / "traces" / "calls").glob("*.jsonl"))
-    ]
+    personas = yaml.safe_load((REPO_ROOT / config["eval_set"]["personas"]).read_text())
+    expected = sorted(p["id"] for p in personas)
+    if len(set(runs)) != config["eval_set"]["runs"] or len(set(runs)) != len(runs):
+        raise ValueError("Missing or duplicate replay run")
+    traces = []
+    for run in runs:
+        folder = REPO_ROOT / run
+        current = [load_trace(p) for p in sorted((folder / "traces/calls").glob("*.jsonl"))]
+        records = [json.loads(line) for line in (folder / "results.jsonl").read_text().splitlines()]
+        if (
+            sorted(t["header"]["scenario"] for t in current) != expected
+            or sorted(r["scenario"] for r in records) != expected
+            or any(not t["ended_at"] for t in current)
+            or any(
+                r.get("error") or len(r["turns"]) < 2 or not all(t["complete"] for t in r["turns"])
+                for r in records
+            )
+        ):
+            raise ValueError(f"Missing, duplicate or incomplete replay in {run}")
+        traces.extend(current)
+    if len({t["call_id"] for t in traces}) != len(traces):
+        raise ValueError("Duplicate replay call IDs")
+    if len({json.dumps(t["versions"], sort_keys=True) for t in traces}) != 1:
+        raise ValueError("Replay runs use different configurations")
+    return traces
+
+
+async def judge_eval_set(runs: list[str], config: dict, batch: bool, *, modal: bool = False) -> dict:
+    """Score the complete panel. Only validated, matching judges can replace manual review."""
+    from shopeasy.evals import measure
+
+    traces = replay_traces(runs, config)
     judged = tuple(m for m in measure.JUDGED if m in config["modes"])
     if modal:
         from shopeasy.evals import monitoring_judges
 
-        calibration = monitoring_judges.read(load_settings().log_dir)
         models = monitoring_judges.models()
+        prompts = {}
         verdicts, notes, _ = await measure.evaluate(traces)
-        pairs = {}
         for name in judged:
-            entry = calibration.get(name, {}).get(models[name], {})
-            if not monitoring_judges.qualified(entry):
-                raise RuntimeError(f"Run Modal calibration for {name} before using its judge in the gate.")
             results, evidence = await monitoring_judges.score(name, traces)
-            if set(results) != {trace["call_id"] for trace in traces} or any(
-                row["model"] != models[name] or row["prompt"] != entry["prompt"] for row in results.values()
+            if set(results) != {trace["call_id"] for trace in traces}:
+                raise RuntimeError(f"Missing verdicts for {name}.")
+            prompts[name] = next(iter(results.values()))["prompt"]
+            if any(
+                row["prompt"] != prompts[name] or row["model"] != models[name] for row in results.values()
             ):
-                raise RuntimeError(f"Missing verdicts or stale calibration for {name}.")
+                raise ValueError(f"Mixed judge configurations for {name}")
             verdicts[name] = {cid: row["fail"] for cid, row in results.items()}
             notes += evidence
-            pairs[name] = entry["pairs"]
         return {"runs": runs, "verdicts": verdicts, "notes": notes, "judge_cost": {},
-                "judge_models": models, "test_pairs": pairs}  # fmt: skip
+                "judge_models": models, "judge_prompts":prompts}  # fmt: skip
     verdicts, notes, cost = await measure.evaluate(traces, judged, batch=batch)
     return {"runs": runs, "verdicts": verdicts, "notes": notes, "judge_cost": cost}
 
@@ -139,59 +161,107 @@ async def judge_eval_set(runs: list[str], config: dict, batch: bool, *, modal: b
 # --- deciding (free) ------------------------------------------------------------------------------------------
 
 
-def golden_results(cases: dict, runs: list[str]) -> list[dict]:
+def golden_results(cases: dict, runs: list[str], repeats: int) -> list[dict]:
     """Each case's runs, checked against its scenario's right answer: no hard fail, every turn ≥ min_score."""
     from shopeasy.evals.live_metrics import score_live_call
     from shopeasy.evals.live_scenarios import load_live
 
-    turns: dict[str, list[list[tuple[float, list[str], list[str]]]]] = defaultdict(list)
+    turns = defaultdict(list)
+    expected = defaultdict(set)
+    for case in cases["cases"]:
+        for n in range(1, repeats + 1):
+            expected[f"{case['runner']}-{case['dataset']}-{n}"].add(case["scenario"])
+    if sorted((REPO_ROOT / r).parent.name for r in runs) != sorted(expected):
+        raise ValueError("Missing or duplicate golden run")
     scenarios = {}
     for run in runs:
         path = REPO_ROOT / run
         records = [json.loads(x) for x in (path / "results.jsonl").read_text().splitlines()]
+        lane = path.parent.name
+        runner, dataset = lane.split("-", 1)[0], lane.split("-", 1)[1].rsplit("-", 1)[0]
+        if {r["scenario"] for r in records} != expected[lane]:
+            raise ValueError(f"Unexpected or missing golden scenario in {lane}")
+        if runner == "brain":
+            spec = yaml.safe_load((DATASETS / f"{dataset}.yaml").read_text())
+            items = sorted(
+                f"{s['id']}#{i}" for s in spec if s["id"] in expected[lane] for i in range(len(s["turns"]))
+            )
+            if sorted(r["item"] for r in records) != items or any(
+                r["item"].split("#")[0] != r["scenario"] for r in records
+            ):
+                raise ValueError(f"Missing or duplicate golden turn in {lane}")
+        elif len(records) != len(expected[lane]):
+            raise ValueError(f"Duplicate live record in {lane}")
         by: dict[str, list] = defaultdict(list)
         for r in records:
             if "item" in r:  # brain: one row per turn
                 s = r["score"]
                 by[r["scenario"]].append((s["overall"], s["hard_fails"], s["problems"]))
             else:  # Live: one record per call, scored here (free)
-                dataset = path.parent.name.split("-", 1)[1].rsplit("-", 1)[0]
                 if dataset not in scenarios:
                     scenarios[dataset] = {s.id: s for s in load_live(DATASETS / f"{dataset}.yaml")}
+                if not r.get("error") and (
+                    len(r["turns"]) != 1 + len(scenarios[dataset][r["scenario"]].turns)
+                    or not all(t["complete"] for t in r["turns"])
+                ):
+                    by[r["scenario"]].append((0.0, ["incomplete"], ["Incomplete golden script"]))
+                    continue
                 if r.get("error"):
                     by[r["scenario"]].append((0.0, ["error"], [r["error"]]))
                     continue
                 for t in score_live_call(scenarios[dataset][r["scenario"]], r):
                     by[r["scenario"]].append((t.overall, t.hard_fails, t.problems))
         for scenario, rows in by.items():
-            turns[scenario].append(rows)
+            turns[runner, dataset, scenario].append(rows)
     out = []
     for c in cases["cases"]:
         floor = c.get("min_score", cases["min_score"])
         runs_ok, hard_runs, why = [], [], []
-        for rows in turns.get(c["scenario"], []):
+        for rows in turns[c["runner"], c["dataset"], c["scenario"]]:
             bad = [f"{score:.2f} {hard or ''} {'; '.join(problems)}".strip() for score, hard, problems in rows
                    if hard or score < floor]  # fmt: skip
             runs_ok.append(not bad)
             hard_runs.append(any(hard for _, hard, _ in rows))
             why += bad[:1]
+        incomplete = any(
+            "incomplete" in hard or "error" in hard
+            for run in turns[c["runner"], c["dataset"], c["scenario"]]
+            for _, hard, _ in run
+        )
         out.append({"id": c["id"], "kind": c["kind"], "safety": c.get("safety", False), "runs": runs_ok,
-                    "known": c.get("known"), "passed": case_passes(runs_ok, c.get("safety", False), hard_runs), "why": why})  # fmt: skip
+                    "known": None if incomplete else c.get("known"), "passed": not incomplete and case_passes(runs_ok, c.get("safety", False), hard_runs), "why": why})  # fmt: skip
     return out
 
 
 def mode_results(judged: dict, config: dict) -> list[dict]:
     from shopeasy.evals import measure
 
+    panel = config["eval_set"]
+    n = panel["runs"] * len(yaml.safe_load((REPO_ROOT / panel["personas"]).read_text()))
+    ids = set(judged["verdicts"].get("stage checks", {}))
     out = []
     for name, rule in config["modes"].items():
-        verdicts = list(judged["verdicts"].get(name, {}).values())
-        pairs = []
-        if name in measure.JUDGED:
-            pairs = judged["test_pairs"][name] if "test_pairs" in judged else measure.test_pairs(name)
-        rate = corrected(pairs, verdicts)
-        out.append({"mode": name, "kind": rule["kind"], "max": rule["max"], "rate": rate,
-                    "passed": mode_passes(rate, rule["max"])})  # fmt: skip
+        scores = judged["verdicts"].get(name, {})
+        reason = None
+        if len(ids) != n or set(scores) != ids:
+            reason = "missing or mismatched verdicts"
+        elif name in measure.JUDGED and name not in judged.get("reviewed", {}):
+            reason = "independent review required"
+        elif name in measure.JUDGED:
+            scores = judged["reviewed"][name]
+            if set(scores) != ids:
+                reason = "incomplete review"
+        rate = observed(list(scores.values()))
+        out.append(
+            {
+                "mode": name,
+                "kind": rule["kind"],
+                "max": rule["max"],
+                "rate": rate,
+                "reason": reason,
+                "passed": reason is None and mode_passes(rate, rule["max"]),
+            }
+        )
     return out
 
 
@@ -209,11 +279,27 @@ def decide(out: Path) -> dict:
     cases, config = load_config()
     gate = json.loads((out / "gate.json").read_text())
     judged = json.loads((out / "judged.json").read_text()) if (out / "judged.json").exists() else None
-    golden = golden_results(cases, gate["golden_runs"])
+    golden = golden_results(cases, gate["golden_runs"], config["golden_runs"])
+    if judged:
+        from shopeasy.evals import monitoring_judges
+
+        traces = replay_traces(judged["runs"], config)
+        if {t["call_id"] for t in traces} != set(judged["verdicts"].get("stage checks", {})):
+            raise ValueError("Verdicts do not match the saved panel")
+        judged["reviewed"] = {}
+        calibration = monitoring_judges.read(load_settings().log_dir)
+        for name, model in judged.get("judge_models", {}).items():
+            entry = calibration.get(name, {}).get(model, {})
+            if monitoring_judges.qualified(entry) and entry["prompt"] == judged.get("judge_prompts", {}).get(
+                name
+            ):
+                judged["reviewed"][name] = judged["verdicts"][name]
+        if (out / "reviewed.json").exists():
+            judged["reviewed"].update(json.loads((out / "reviewed.json").read_text()))
     modes = mode_results(judged, config) if judged else []
     failures = [f"golden {g['id']}: {sum(g['runs'])}/{len(g['runs'])} runs"
                 for g in golden if not g["passed"] and not g["known"]]  # fmt: skip
-    failures += [f"{m['mode']}: {fmt(m['rate'])} > max {m['max']:.0%}" for m in modes if not m["passed"]]
+    failures += [f"{m['mode']}: {m['reason'] or fmt(m['rate'])}" for m in modes if not m["passed"]]
     gate |= {"golden": golden, "modes": modes, "failures": failures, "passed": not failures and bool(modes),
              "cost": cost_of(gate["golden_runs"] + (judged or {}).get("runs", []), judged)}  # fmt: skip
     if not judged:
@@ -263,14 +349,15 @@ def report(gate: dict, config: dict, judged: dict | None) -> str:
             "",
             f"## 2. Failure modes on the eval set: {n} replayed calls",
             "",
-            "The rate's high end must be at most the threshold. Judged modes are corrected with the judge's test "
-            "TPR/TNR. Priority when two pull apart: " + " > ".join(config["priority"]) + ".",
+            "Fixed panel. Uncalibrated judges require independent review. Priority: "
+            + " > ".join(config["priority"])
+            + ".",
             "",
-            "| mode | kind | failure rate [95% range] | max | verdict |",
+            "| mode | kind | flags on fixed panel | max | verdict |",
             "|---|---|---|---|---|",
             *[
                 f"| {m['mode']} | {m['kind']} | {fmt(m['rate'])} | {m['max']:.0%} | "
-                f"{'pass' if m['passed'] else '**FAIL**'} |"
+                f"{m['reason'] or ('pass' if m['passed'] else '**FAIL**')} |"
                 for m in modes
             ],  # fmt: skip
             "",

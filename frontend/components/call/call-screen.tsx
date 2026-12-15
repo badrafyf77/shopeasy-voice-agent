@@ -4,9 +4,11 @@ import { Mic, MicOff, Phone, PhoneOff, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { BidiText, textDir } from "@/components/bidi-text";
 import { BrainPanel } from "@/components/call/brain-panel";
 import { DemoCustomers } from "@/components/call/demo-customers";
 import { Inbox } from "@/components/call/inbox";
+import { WorkingIndicator } from "@/components/call/working-indicator";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,15 +19,25 @@ import { useCall } from "@/lib/use-call";
 import { cn } from "@/lib/utils";
 
 export function CallScreen() {
-  const { call, status, mic, start, end, toggleMute, say, levels } = useCall();
+  const { call, status, mic, callerSpeaking, start, end, toggleMute, say, levels } = useCall();
   const [customer, setCustomer] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [visibleRequest, setVisibleRequest] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const inCall = status === "live" || status === "connecting" || status === "reconnecting";
 
+  const requestId = status === "live" ? call.progress?.requestId : undefined;
+  const progress = requestId && visibleRequest === requestId ? call.progress : null;
+
+  useEffect(() => {
+    if (!requestId) return;
+    const show = setTimeout(() => setVisibleRequest(requestId), 300);
+    return () => clearTimeout(show);
+  }, [requestId]);
+
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "nearest" }); // returns a Promise in new Chrome: never the cleanup
-  }, [call.lines]);
+  }, [call.lines, progress]);
   useEffect(() => {
     if (mic === "blocked") toast.warning("Microphone blocked: you can still type to Sara.");
   }, [mic]);
@@ -38,7 +50,7 @@ export function CallScreen() {
       ? "connecting"
       : !inCall
         ? "idle"
-        : call.thinking
+        : progress
           ? "thinking"
           : "listening";
 
@@ -101,14 +113,13 @@ export function CallScreen() {
                 )}
               >
                 {l.role === "sara" && <span className="mb-0.5 block text-xs font-medium text-primary">Sara</span>}
-                {l.text}
+                <p dir={textDir(l.text)} className="break-words text-start">
+                  <BidiText text={l.text} />
+                </p>
               </div>
             ))}
-            <SpeakingBubble
-              active={status === "live" && mic === "on"}
-              levels={levels}
-              heard={call.lines.filter((l) => l.role === "caller").length}
-            />
+            {status === "live" && mic === "on" && callerSpeaking && <SpeakingBubble />}
+            {progress && <WorkingIndicator progress={progress} />}
             <div ref={bottom} />
           </div>
 
@@ -121,6 +132,7 @@ export function CallScreen() {
           >
             <Input
               value={draft}
+              dir={textDir(draft)}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={status === "live" ? "Type to Sara (e.g. your phone number)" : "Start a call to type"}
               disabled={status !== "live"}
@@ -135,7 +147,12 @@ export function CallScreen() {
       </Card>
 
       <div className="space-y-4">
-        <BrainPanel events={call.events} step={call.step} live={inCall} />
+        <details className="rounded-lg border bg-card p-3">
+          <summary className="cursor-pointer text-sm text-muted-foreground">Call diagnostics</summary>
+          <div className="mt-3">
+            <BrainPanel events={call.events} step={call.step} live={inCall} />
+          </div>
+        </details>
         <Inbox customerId={customer} refreshKey={inboxKey} />
       </div>
     </div>
@@ -153,27 +170,7 @@ function OrbFrame({ mode, levels }: { mode: OrbMode; levels: () => { mic: number
   return <VoiceOrb mode={mode === "listening" && speaking ? "speaking" : mode} levels={levels} />;
 }
 
-/** Live sends the caller's words only once they stop talking, so show "…" while they speak (from the mic
- * level; no second speech-to-text). Hidden as soon as their words arrive. */
-function SpeakingBubble({ active, levels, heard }: { active: boolean; levels: () => { mic: number }; heard: number }) {
-  const [speaking, setSpeaking] = useState(false);
-  const lastLoud = useRef(0);
-
-  useEffect(() => {
-    lastLoud.current = 0; // their words just arrived
-  }, [heard]);
-
-  useEffect(() => {
-    if (!active) return;
-    const t = setInterval(() => {
-      const now = Date.now();
-      if (levels().mic > 0.08) lastLoud.current = now;
-      setSpeaking(now - lastLoud.current < 1200); // bridge the short pauses inside a sentence
-    }, 100);
-    return () => clearInterval(t);
-  }, [active, levels]);
-
-  if (!active || !speaking) return null;
+function SpeakingBubble() {
   return (
     <div className="ml-auto w-fit rounded-2xl bg-primary/80 px-4 py-2 text-primary-foreground" role="status" aria-label="You are speaking">
       <span className="inline-flex gap-1" aria-hidden>

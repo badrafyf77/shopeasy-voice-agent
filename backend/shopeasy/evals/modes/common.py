@@ -10,7 +10,20 @@ import re
 
 from shopeasy.evals.live_metrics import _arabic
 
-HIDDEN = {"tool", "status", "ms", "say", "facts", "brief", "next_action", "proposal_id", "handoff_reason"}
+HIDDEN = {
+    "request_id",
+    "origin_turn",
+    "attempt",
+    "tool",
+    "status",
+    "ms",
+    "say",
+    "facts",
+    "brief",
+    "next_action",
+    "proposal_id",
+    "handoff_reason",
+}
 LATIN_WORD = re.compile(r"[A-Za-zÀ-ÿɛšħ'’]+")
 WORD = re.compile(r"[^\W\d_]+")
 FRENCH = set("le la les un une des de du et est je vous tu nous pour pas que qui avec votre vos mon ma mes "
@@ -28,11 +41,13 @@ def timeline(trace: dict) -> list[dict]:
     out = []
     for s in trace["steps"]:
         k, d, turn = s["kind"], s["data"], s["turn"]
+        if s.get("after_end") or k == "call_ended":
+            break
         if k == "transcript" and (d.get("text") or "").strip():
             out.append({"who": "caller" if d.get("role") == "customer" else "sara", "turn": turn,
                         "text": d["text"].strip()})  # fmt: skip
-        elif k == "waiting_line":
-            out.append({"who": "waiting", "turn": turn, "text": "(recorded waiting line)"})
+        elif k == "waiting_line" and d.get("delivery", "sent") == "sent" and d.get("sent") is not False:
+            out.append({"who": "waiting", "turn": turn, "text": d.get("text") or "(recorded waiting line)"})
         elif k == "brain_turn":
             a = d.get("answer") or {}
             text = " | ".join(x for x in (a.get("say"), "facts: " + "; ".join(a["facts"]) if a.get("facts") else "",
@@ -43,6 +58,8 @@ def timeline(trace: dict) -> list[dict]:
                 f"{k}: {v}" for k, v in d.items() if k not in HIDDEN
             )  # e.g. the callback promise
             text = f"{d.get('tool')} → {d.get('status')}" + (f" ({more})" if more else "")
+            if d.get("tool") == "recap_answer" and d.get("say"):
+                text += " | " + d["say"] + " | " + "; ".join(d.get("facts") or [])
             out.append({"who": "tool", "turn": turn, "text": text, "data": d})
     return out
 
@@ -89,7 +106,11 @@ def languages(entries: list[dict]) -> dict[int, str]:
     """The caller's language per turn: the brain's reading of it where the turn has one (the caller's text can be
     mis-transcribed), unless the caller asks for a language, else the caller's line (unless it is an identity turn, or 6 words or fewer with under 2 French or English function words), else the turn before's. Turn 0 (the greeting) gets the first one."""
     brain = {e["turn"]: norm(e["data"].get("language")) for e in entries if e["who"] == "brain"}
-    said = {e["turn"]: detect(e["text"]) for e in entries if e["who"] == "caller"}
+    said = {
+        e["turn"]: detect(e["text"].replace("the phone number on file", ""))
+        for e in entries
+        if e["who"] == "caller"
+    }
     ident = {
         e["turn"]
         for e in entries

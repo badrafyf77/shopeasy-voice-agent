@@ -1,8 +1,8 @@
 # Evaluators (Phase 15)
 
-One evaluator per failure mode of [`taxonomy.md`](taxonomy.md), each checked against labels before it is trusted
-(EVALS-DESIGN §6). Code first; a judge only where the rule needs reading. The numbers are in
-[`judges/report.md`](judges/report.md), rebuilt for free with `uv run python -m shopeasy.evals.measure report`.
+For the current procedure, read the [Measure audit and corrections](../docs/evals/measure.md). The command
+`uv run python -m shopeasy.evals.measure report` prints historical diagnostics. The material below describes
+the original Phase 15 process and its [archived results](judges/report.md). Current waiting checks use [v2](rubrics/waiting_talk.md).
 
 ## The map (15.1)
 

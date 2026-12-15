@@ -1,7 +1,8 @@
-"""Records Sara's waiting lines (change D, 2026-12-09) in her own Live voice, once: code plays them while the
-brain works, so Sara never makes up fillers. Rerun only to change the lines or the voice.
+"""Regenerate historical waiting audio fixtures in Sara's Live voice.
 
-    uv run python scripts/record_waiting_lines.py [darija-1 ...]   # all lines, or only those named
+Production calls use visual progress. This utility is for archived evaluation assets.
+
+    uv run python scripts/record_waiting_lines.py [darija-1 ...]
 """
 
 import asyncio

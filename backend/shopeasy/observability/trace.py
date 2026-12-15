@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -24,8 +25,9 @@ RUNNERS = ("real", "brain-text", "live-typed", "live-audio")
 CALLER_TYPES = ("person", "script", "simulator")
 SEARCH_TOOLS = {"search_faq": "faq_id", "search_products": "product_id", "search_docs": "source"}
 # kinds the browser's brain panel does not need (the trace only)
-TRACE_ONLY = {"transcript", "live_transcript", "live_served", "sara_turn", "brain_turn", "call_started",
-              "call_ended", "audio_saved", "caller_verdict", "monitor_score"}  # fmt: skip
+TRACE_ONLY = {"lookup_started", "lookup_attempt", "lookup_cancelled", "lookup_finished", "case_file",
+              "transcript", "live_transcript", "live_served", "sara_turn", "brain_turn", "call_started",
+              "call_ended", "greeting_sent", "greeting_interrupted", "caller_audio_started", "reply_audio_sent", "lookup_progress_sent", "audio_saved", "caller_verdict", "monitor_score"}  # fmt: skip
 
 
 def digest(*parts: str) -> str:
@@ -49,12 +51,24 @@ def brain_version(brain: Any) -> str:
     return digest(json.dumps(state, sort_keys=True, default=str))
 
 
+@lru_cache(maxsize=1)
+def source_version() -> str:
+    """Fingerprint the running tree once per process, including uncommitted backend changes."""
+    root = Path(__file__).resolve().parents[1]
+    h = hashlib.sha256()
+    for path in sorted(root.rglob("*.py")):
+        h.update(str(path.relative_to(root)).encode() + b"\0" + path.read_bytes() + b"\0")
+    return h.hexdigest()[:16]
+
+
 def call_started(tools: Any, *, runner: str, caller_type: str, models: dict, sara: str | None,
                  brain: str | None, **extra: Any) -> None:  # fmt: skip
     """The trace's header (12.2, 12.3): who, how, and the versions of everything that answered."""
     assert runner in RUNNERS and caller_type in CALLER_TYPES, (runner, caller_type)
     tools._emit("call_started", {"runner": runner, "caller_type": caller_type,
-                                 "versions": {"sara": sara, "brain": brain, **models}, **extra})  # fmt: skip
+                                 "schema": 2, "shop_date": str(tools.state.today),
+                                 "versions": {"sara": sara, "brain": brain, "backend": source_version(),
+                                              "limits": digest(repr(tools.limits)), **models}, **extra})  # fmt: skip
 
 
 def call_ended(tools: Any) -> None:
@@ -89,6 +103,10 @@ def state_of(event: dict) -> str | None:
             return "Hear" if data.get("dir") == "in" else "Speak"
         case "sara_turn" | "audio_saved":
             return "Speak"
+        case "lookup_started" | "lookup_attempt" | "lookup_cancelled" | "ask_brain_progress" | "waiting_line":
+            return "Delegate"
+        case "case_file":
+            return "Retrieve"
         case "tool_call":
             return "Delegate" if data.get("tool") == "ask_brain" else "Act"
         case "transcript_flag":
@@ -121,8 +139,11 @@ def load_trace(path: Path) -> dict:
     first = {e["kind"]: e for e in reversed(events)}  # the first event of each kind
     started, ended = first.get("call_started"), first.get("call_ended")
     turn, turns, steps, brain_turns, monitoring = 0, [], [], [], {}
-    for e in events:
+    after_end = False
+    for line, e in enumerate(events, 1):
         kind, data = e["kind"], e.get("data", {})
+        if kind == "call_ended":
+            after_end = True
         if kind == "monitor_score":
             for name, result in data["scores"].items():
                 monitoring[name] = {**result, "at": e["at"]}
@@ -134,15 +155,34 @@ def load_trace(path: Path) -> dict:
                           "repeated": bool(data.get("repeated"))})  # fmt: skip
         if kind in ("live_transcript", "call_started", "call_ended", "caller_verdict"):
             continue  # raw chunks stay in `raw`; the header and verdict are fields of their own
+        event_turn = data.get("origin_turn", turn)
         if kind == "brain_turn":
             brain_turns.append(
-                {"turn": turn, **data, "graph_steps": data.get("steps") or [], "steps": _brain_steps(data)}
+                {
+                    "turn": event_turn,
+                    "line": line,
+                    "after_end": after_end,
+                    **data,
+                    "graph_steps": data.get("steps") or [],
+                    "steps": _brain_steps(data),
+                }
             )
-        steps.append({"turn": turn, "state": state_of(e), "kind": kind, "at": e["at"], "data": data})
+        steps.append(
+            {
+                "turn": event_turn,
+                "line": line,
+                "after_end": after_end,
+                "state": state_of(e),
+                "kind": kind,
+                "at": e["at"],
+                "data": data,
+            }
+        )
     lm = [c for b in brain_turns for c in b.get("lm", [])]
     verdicts = [e for e in events if e["kind"] == "caller_verdict"]
     return {
         "call_id": events[0]["call_id"] if events else Path(path).stem,
+        "header": (started or {}).get("data", {}),
         "started_at": events[0]["at"] if events else None,
         "duration_s": _seconds(events[0]["at"], (ended or events[-1])["at"]) if events else 0.0,
         "ended_at": ended["at"] if ended else None,
@@ -157,7 +197,7 @@ def load_trace(path: Path) -> dict:
         "audio": (first.get("audio_saved") or {}).get("data"),
         "verdict": verdicts[-1]["data"] if verdicts else None,
         "flags": [
-            s["data"] | {"kind": s["kind"], "turn": s["turn"]}
+            s["data"] | {"kind": s["kind"], "reason": s["data"].get("kind"), "turn": s["turn"]}
             for s in steps
             if s["kind"] in ("gate_flag", "transcript_flag", "injection")
         ],  # fmt: skip
