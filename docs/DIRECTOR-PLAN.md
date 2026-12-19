@@ -236,3 +236,13 @@ The Director would not fix the garbled number, the script or the promise. It is 
 - `decline-darija-01` (locked test set) now names its product, a blender, and expects to hear it. Approved by the
   user. Live: 1.00 on every turn, 3 of 3. Only the lock's hash changed: `live_run --freeze` also reshuffles the
   train, val and test lists when scenarios were added since the last freeze, so it was not used.
+
+**Full gate `deploy-20261219-194227`** on the fixes (`03cf0c9`): failed. Golden 24/25, conversations 10/10. Every
+transcript read by the author: no wrong city, date, amount or deadline, no promised follow-up, no order number.
+
+- `refund-approval-timeline` 2/3 is a false alarm: Live put `<mrk segid="1">` in the text of "Are you Nadia?" and the
+  `1` counted as an invented number. Such tags are in about 8 of 14,256 saved replies. They are now removed from
+  Sara's text and the words kept. The backend changed, so this gate cannot be reused.
+- `answers_alone` (review open): asked whether a ticket is open, Sara answers, then checks, then answers again.
+  Both gates today flagged it. The second answer is odd: «حيت سألتي غير على الحالة، غادي نحبس هنا».
+- Advisory: Sara opened in Darija in 4 of 5 French and English calls.

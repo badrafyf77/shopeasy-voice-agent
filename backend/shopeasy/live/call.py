@@ -62,6 +62,7 @@ PROGRESS_STAGES = {
 # ~58,800 saved chunks speech arrives in pieces under 60 characters, and only the 7 leaks match both conditions.
 LEAK_MIN_CHARS = 80
 _LEAK_MARKUP = re.compile(r"[\n`*<>]")
+_TAG = re.compile(r"</?[a-zA-Z][^<>]{0,60}>")  # <mrk segid="1">, <no_speech>: 8 of 14,256 saved replies
 _DEVANAGARI = re.compile(r"[\u0900-\u097f]")
 _ACTION_CONFIRMATION_QUESTION = re.compile(
     r"[?؟]|\b(?:shall i|should i|do you want me to|voulez-vous|souhaitez-vous|واش)\b",
@@ -423,7 +424,8 @@ class LiveCall:
         text = message["text"]
         if message["partial"]:
             if len(text) < LEAK_MIN_CHARS or not _LEAK_MARKUP.search(text):
-                return False
+                message["text"] = _TAG.sub("", text)  # the words stay: the monitor must still read them
+                return bool(text.strip()) and not message["text"].strip()
             self._leaks.append(text)
             self.tools._emit("transcript_flag", {"kind": "reasoning_leak", "hard": False})
             message["text"] = ""
@@ -431,8 +433,8 @@ class LiveCall:
         leaks, self._leaks = self._leaks, []
         for leak in leaks:
             text = text.replace(leak, "")
-        message["text"] = text
-        return bool(leaks) and not text.strip()
+        message["text"] = _TAG.sub("", text)
+        return (bool(leaks) or message["text"] != text) and not message["text"].strip()
 
     def _resume_caller_reply(self, turn: int) -> None:
         self._answer_reminder = None
