@@ -1386,7 +1386,7 @@ async def named_with_request(tools, reply, request="Cancel my last order."):
 
 
 async def test_the_brain_starts_at_the_name_confirmation_and_its_answer_is_used_once(setup):
-    """Director plan, step 1: the caller waited for Sara's introduction before the brain even started."""
+    """The caller waited for Sara's introduction before the brain even started."""
     brain = FakeBrain(BrainAnswer(say="Shall I cancel it?", next_action="confirm_action"), proposal=REF)
     tools = tools_with(setup, brain)
     assert (await named_with_request(tools, "Yes, I'm Yasmine."))["status"] == "verified"
