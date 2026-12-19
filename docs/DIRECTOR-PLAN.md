@@ -209,3 +209,17 @@ updates Sara cannot give, and one called a cancellation a "procédure de retour"
 - If Live sent speech with no text right after the name question, up to 1.5 s of it could be heard before the hold.
 - One answer was said twice: Live sent 10 s of speech with 5 words of text, so the silence check asked again. The
   saved gate calls show such text stalls in 5 of 3,431 calls.
+
+**Full gate `deploy-20261219-190302`** on step 1 (`3e13e94`): failed. Golden 24/25, conversations 9/10, no action
+without consent. The independent review of `answers_alone` and `contradicts_itself` is still open.
+
+- `conditional-yes` 2/3: all three runs refused the conditional yes and returned nothing. One run's text garbled the
+  order number (`SE-100008.8" ... 8`), which counts as an invented number. The gate before failed the same way
+  (`SE-1300006`). These are the only 2 malformed numbers in 308 saved gate lines that contain one.
+- `return-bank-details-callback`: the scripted caller gave the bank-transfer line when Sara had already asked for the
+  RIB, then had no line left to ask for the callback. Sara never received the request.
+- Changed meaning: "24 heures ouvrables" (24 working hours) for "within 24 hours on business days".
+- Promise Sara cannot keep: "I will keep an eye on your delivery update" (3 of the 7 declined callbacks today).
+- Waits, median: name question after the phone number 1.3 s, shop answer after the name 4.9 s.
+
+The Director would not fix the garbled number, the script or the promise. It is not needed for this gate.
