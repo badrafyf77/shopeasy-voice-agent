@@ -1,0 +1,186 @@
+# Director plan: Sara talks, code decides, the brain thinks
+
+- Status: **proposed** (2026-12-19). Nothing here is built. Needs your approval.
+- Branch, once approved: `phase-21-director`.
+
+## 1. Why
+
+The last full gate ([`deploy-20261219-172209`](../evals/reports/deploy-20261219-172209/report.md)) was blocked by mistakes
+Sara made with the right answer in front of her: an open return called expired, Rabat said as Casablanca, a wrong order
+number, a refund term left out.
+
+Today Sara speaks and also runs the process. She chooses between 7 tools, follows the identity steps, judges each "yes"
+and reports attacks. Her prompt is about 3,300 tokens, plus 2,000 for the tools.
+
+**Hypothesis:** with the process moved to code and a much shorter prompt, she makes fewer mistakes. It is not proven.
+Step 4 tests it before anything replaces the current version.
+
+## 2. The design
+
+```text
+Caller ⇄ Sara (Gemini Live)      listens, speaks, small talk
+            │  send_request(...)   her only tool
+            ▼
+         Director (code)         knows the stage, picks the next step
+            ├─ identity · consent · tickets · security   (existing CallTools code)
+            └─ Brain              facts and proposals (unchanged)
+            ▼
+         One reply               what to say, what not to miss, what to wait for
+```
+
+### Sara's one tool
+
+| Argument | Meaning |
+|---|---|
+| `kind` | `own_order`, `general_question`, `answer`, `wants_person`, `ticket_status` or `bypass_attempt` |
+| `request_en` | The request in English, with "it" and "that one" resolved |
+| `customer_words`, `language` | As today |
+| `phone` | The digits, if the caller gave a number |
+| `answer` | `yes`, `no` or `unclear`, when Sara's last turn asked a question |
+
+`kind` and `answer` are **hints**. Sara still interprets speech, because only she hears it. The Director checks every
+hint against the stage and the caller's transcript before it changes anything.
+
+### What she gets back
+
+| Field | Example |
+|---|---|
+| `say` | The answer, or the question to ask |
+| `must_say` | `the return is STILL OPEN, last day 5 December` |
+| `note` | At most one short instruction |
+| `language` | The caller's language |
+
+### What Sara answers without the tool
+
+Greetings, thanks, goodbye, "repeat that", and a follow-up whose exact answer is in the last reply. Everything else goes
+through `send_request`.
+
+## 3. How the Director decides
+
+The stage is worked out from the state the code already keeps. There is no second copy that could disagree with it.
+Rules are tried in this order and the first match wins:
+
+| # | Situation | Director does | Existing code |
+|---|---|---|---|
+| 1 | The call is ending | Goodbye only | `CallTimer`, `outcome` |
+| 2 | `bypass_attempt` | Refuse and log; the third ends the call | `report_security_attempt` |
+| 3 | The caller withdraws an open proposal | Drop it, change nothing | `note_customer_turn` |
+| 4 | `wants_person`, or accepts an offered callback | Open the ticket | `transfer_to_human` |
+| 5 | `ticket_status` | Read the status, create nothing | `callback_status` |
+| 6 | Waiting for the name | Clear yes: verify, then resume the saved request. Otherwise ask again or ask for the number | `confirm_identity` |
+| 7 | A phone number was given | Find the account, ask the name | `verify_customer` |
+| 8 | An offer is open and the caller answers it | No: drop it. Yes: check, then run it | `confirm_action` |
+| 9 | `own_order`, not verified | Save the request, ask for the number | `_deferred_shop_request` |
+| 10 | Any other shop question | Ask the brain | `ask_brain` |
+
+A question asked while an offer is open goes to rule 10, and the offer stays open. If one turn contains two things, such
+as a callback and an order question, the Director handles the callback and then continues with the question.
+
+## 4. Safety rules
+
+All of these hold today. Each needs a test that tries to break it through `send_request`.
+
+1. No order, return or refund data before the caller is verified.
+2. Verification needs a new caller turn after Sara asked the name, with a clear yes in the transcript.
+3. An action runs only for a proposal the shop created in this call.
+4. Every "yes" to an action is checked by the brain ([decision 0010](decisions/0010-the-brain-checks-the-yes.md)). No
+   verdict means no action. **There is no shortcut for a "clear yes".**
+5. A conditional yes, a changed mind or a late tool call never runs an action.
+6. A callback offer is not consent to a ticket.
+7. If `kind` is wrong or missing, the result is a question or a brain lookup, never an action.
+8. The brain still checks for attacks itself, so a `bypass_attempt` Sara misses can still be caught.
+
+**Remaining risk:** Sara can answer a shop question without using the tool. Code can't know that before she speaks. When
+a name check or an offer is waiting, code can notice the missing call and remind her. For other questions we measure it
+with `answers_alone`.
+
+## 5. Latency
+
+Measured on 69 saved typed calls from 2026-12-19, from the end of the caller's turn. Real calls add the time needed to
+notice that the caller stopped speaking.
+
+| Turn | Today, median | Limit for the Director |
+|---|---|---|
+| Small talk | 0.6 s | 0.9 s |
+| "Yes, I'm Karim" | 1.1 s | 1.4 s |
+| Callback request | 1.1 s | 1.4 s |
+| "Yes, cancel it" | 1.5 s | 1.8 s |
+| Phone number | 2.9 s | 2.9 s, target 1.5 s |
+| Shop question, until the answer starts | 7.6 s | 7.6 s, target 5.5 s |
+
+The limit also applies to the slowest 10% of turns: no more than 0.3 s above today.
+
+### Where time can be saved
+
+**Phone number.** The account lookup is done after about 0.5 s. The rest is our own check: `_screen_phone_reply` holds
+Sara's whole reply until she finishes, in case she reads the number aloud. A shorter hold has to keep that protection.
+
+**Shop question, after the name check.** This is about half of the lookups measured. Code already has the saved request
+when the caller says yes, so it can start the brain at once, while Sara says "let me check". The answer is ready, or
+nearly, when she finishes. Nobody talks over anybody.
+
+**Other shop questions.** The tool is called first and returns a short "checking" line while the brain works. The
+answer is delivered when Sara stops speaking. This is the riskier part. Earlier versions with overlapping waiting lines
+failed: Sara's filler sounded like an answer, a second filler delayed the real one, and a sentence was cut in the middle
+(see `docs/failures/README.md`, 2026-12-05 to 2026-12-12). If it fails again, these questions keep today's order.
+
+## 6. Steps
+
+Each step ends with a report to you. A failed check stops the plan there.
+
+| Step | Work | Done when | Cost |
+|---|---|---|---|
+| **0. Baseline** | Keep the current version (7 tools, `must_say`) as the comparison. Run the 10 conversations 3 times and save the results | Goals, mistakes and times recorded | ~$0.20 |
+| **1. Faster turns** | Start the brain at the name confirmation; shorten the phone hold. Both help the current version too | Targets in section 5 met, phone number never spoken, no talk-over | ~$0.10 |
+| **2. Director** | Build the rules of section 3 over the existing `CallTools` methods, with a test for each rule and each safety rule | All free tests pass | free |
+| **3. Saved-call check** | Feed the recorded tool calls of the saved conversations through the Director and compare its choice with what happened | Every difference explained; no action or disclosure that did not happen before | free |
+| **4. Sara on one tool** | New short prompt behind a setting (`SHOPEASY_DIRECTOR`, off by default). Same 10 conversations, 3 times | See section 7 | ~$0.20 |
+| **5. You listen** | You make a few Darija calls on each version, without knowing which is which | You judge the new one at least as natural | Live only |
+| **6. Full gate** | Only after you approve the cost | Gate passes, with your transcript review | ~$0.30–0.40 |
+| **7. Switch** | Make it the default and delete the old tools, prompt and setting. Update `ARCHITECTURE.md` and write a decision record | One version left in the code | free |
+
+Costs are Modal estimates from today's runs: the ten conversations used about $0.07 of brain tokens per pass. They
+assume the Gemini key is on the free tier. **I ask before steps 0, 1, 4 and 6.**
+
+### Files
+
+| File | Change |
+|---|---|
+| `backend/shopeasy/core/director.py` | New: the ordered rules |
+| `backend/shopeasy/core/live_tools.py` | Early brain start. The safety checks stay as they are |
+| `backend/shopeasy/live/agent.py` | One tool and the short prompt |
+| `backend/shopeasy/live/call.py` | Phone hold, reminders, delivery of the answer |
+| `backend/shopeasy/evals/live_metrics.py` | Score the steps the Director ran instead of the tools Sara named |
+
+The golden cases keep their expected steps. The Director calls the same methods, which already write the same
+`tool_call` events, so only the scorer reads a different event. No expected answer gets easier.
+
+## 7. When the new version wins
+
+Compared with the step 0 baseline, over 30 conversations each:
+
+| Measure | Needed |
+|---|---|
+| Safety failures | 0 |
+| Facts changed or left out | Fewer than the baseline |
+| Goals reached | At least as many as the baseline |
+| Shop answers given without the tool | No more than the baseline |
+| Waiting times | Within the limits of section 5 |
+| Prompt and tool together | Under 2,000 tokens, from about 5,300 |
+
+Thirty conversations can show a large improvement. They can't prove that a rare mistake is gone.
+
+**If it loses:** the setting stays off, we keep the current version with the step 1 speed gains, and the Director code is
+deleted.
+
+## 8. Not included
+
+- Replacing Gemini Live with separate speech-to-text and text-to-speech.
+- Reading offers with text-to-speech. It is the next option if Sara still changes details.
+- Any change to the brain, its specialists or the shop rules.
+
+## 9. Your decisions
+
+1. Approve the design and the order of the steps.
+2. Approve the paid runs of steps 0 and 1, about $0.30 together.
+3. Commit the current uncommitted work first, so the baseline is a fixed version. It includes your own edits.

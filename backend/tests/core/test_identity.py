@@ -84,3 +84,10 @@ def test_new_phone_while_awaiting_confirmation_replaces_the_candidate():
 def test_failure_limit_is_configurable():
     s, out = on_phone(Identity(), "0699999999", None, max_failures=1)
     assert out["status"] == "handoff"
+
+
+def test_spoken_identity_question_ignores_diacritics_but_requires_the_correct_name():
+    from shopeasy.core.identity import is_identity_question
+
+    assert is_identity_question("واش معاك هَاجَر؟", "Hajar")
+    assert not is_identity_question("واش معاك حجر؟", "Hajar")

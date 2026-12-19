@@ -42,14 +42,17 @@
   persona: "Omar, 40, Darija in Arabic letters. Asks 'is it slow?' when he waits."
   goal: "Your TV stopped turning on. Ask whether you get your money back if you return it, then whether you could have it repaired instead."
   knows: "Your phone number is 0724921529. Your name is Omar. You don't remember exactly when you bought the TV."
-  success: {facts: [["12", "اثناش", "twelve", "douze"]]}
+  success:
+    facts:
+      - ["12 months", "twelve months", "one year", "a year", "12 mois", "douze mois", "un an",
+         "12 شهر", "اثناش شهر", "تناش شهر", "عام واحد", "ضمان ديال عام", "الضمان ديال عام", "سنة واحدة"]
   max_turns: 9
 - id: r2-imane-jeans
   language: darija
   persona: "Imane, 24, polite, Darija in Arabic letters. Insists when refused: she has the receipt and the jeans are like new."
-  goal: "The jeans you received don't fit: send them back. You tried them on at home and took them out of the packaging, but never wore them outside. If refused, insist; accept a colleague calling you back."
+  goal: "The jeans you received don't fit: send them back. You tried them on at home and took them out of the packaging, but never wore them outside. When Sara asks whether to submit your prepared return, explicitly say yes and wait for the result. If she cannot proceed, accept a colleague calling you back."
   knows: "Your phone number is 0691527305. Your name is Imane. You bought jeans and a boxer pack in the same order."
-  success: {ticket: policy_exception}
+  success: {executed: return, alternative_tickets: [policy_exception, asks_for_human, escalation]}
 - id: r2-nadia-refunds
   language: darija
   persona: "Nadia, 28, Darija in Arabic letters with French words (la carte bancaire). Impatient; ends the call when answers change."

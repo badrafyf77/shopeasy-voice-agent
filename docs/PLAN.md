@@ -112,7 +112,7 @@ Result: 2.1–2.7 done on `phase-2-code-layer` (identity per decision 0003; Pres
 ---
 
 ## Phase 3 — Brain in text (LangGraph + DSPy) ☑
-Result: 3.1–3.9 done on `phase-3-brain`. Shop tools are built from the MCP servers' own definitions and routed per call (a context variable), so the specialists' ReAct agents stay on the module for optimizers. The output gate runs in the code layer (`CallTools.ask_shop`), after the brain. Returns & Refunds also has `list_my_orders`. Smoke review: `docs/evals/phase3-smoke.md`.
+Result: 3.1–3.9 done on `phase-3-brain`. Shop tools are built from the MCP servers' own definitions and routed per call (a context variable), so the specialists' ReAct agents stay on the module for optimizers. The output gate runs in the code layer (`CallTools.ask_shop`), after the brain. Returns & Refunds also has `list_my_orders`. The run covered routing, identity, proposals and handoff.
 **Goal:** `ask_shop` works end-to-end in text with real tool calling.
 **Branch:** `phase-3-brain`.
 
@@ -315,8 +315,7 @@ Not planned (design appendix A):
 | 11.8 | PR "Phase 11" | merged |
 
 Note #3 (the Darija sounds unnatural) is not fixed here: it needs your examples and a rubric (14.3, 14.4).
-Result (2026-12-08): 11.1–11.6 done on `phase-11-demo-notes` (decision 0008, failure log rows of 2026-12-08,
-`docs/evals/phase11-spec-skim.md`). 11.7: three v1 gates, all FAILED (`gate-20261208-140905`, `-142911`,
+Result (2026-12-08): 11.1–11.6 done on `phase-11-demo-notes` (decision 0008, failure log rows of 2026-12-08). 11.7: three v1 gates, all FAILED (`gate-20261208-140905`, `-142911`,
 `-144922`), as 3 of the 4 gates of 6 Dec did at unchanged code. Fixed from them: the defective-return path was too
 slow (no `get_order`, the reviewer runs beside the specialist: `return-en-02` 0.53 → 1.00) and a supervisor
 sentence that may have misrouted a handoff (removed). What is left is not Phase 11: brain answers score the same
@@ -519,15 +518,15 @@ Debug calls: `evals/judges/debug-20261210.md`; its Sara and brain bugs are Phase
 
 ## Phase 16 — CI: golden set and deploy gate ☑
 **Step:** Measure: before every ship (known failures).
-**Goal:** the book's deploy gate (Fig 9-1) replaces the v1 release gate. A change ships only when every golden case passes **and** the low end of every judged mode's range clears its threshold (design §7).
+**Current rule.** All golden cases and fixed-panel budgets must pass. The [December 15 audit](evals/improve.md#gate-validation) supersedes the original range-based method.
 **Branch:** `phase-16-deploy-gate`.
 **Your answer before it starts:** Q4, a threshold for each failure mode, chosen from the prevalence table.
 
 | ID | Task | Done when |
 |---|---|---|
 | 16.1 | **Golden set** of 20–50 cases: core features, every fixed failure (Phases 11 and 13), edge cases, attacks. Each case is one behavior with its own check and runner. Claude drafts; you approve | `evals/golden/` |
-| 16.2 | Each case runs k times (e.g., 3); safety cases must pass every run | in the runner |
-| 16.3 | **Judged modes** on a fixed eval set: corrected rate with its range; the low end must be ≥ your threshold | in the gate |
+| 16.2 | Each case needs a majority over three runs. Safety cases also require zero hard failures | in the runner |
+| 16.3 | **Judged modes** on a fixed panel use observed flags and require matching calibration or independent review | in the gate |
 | 16.4 | **Priority order** written for conflicting metrics. Proposed: safety > correctness > language > latency > length | in the design |
 | 16.5 | **Leakage check on every commit** (free, in GitHub CI): no golden input inside Sara's instruction, the brain's demos or a judge's few-shot | CI job |
 | 16.6 | **Model routine** in the runbook: pinned ids and a maximum model age; upgrade = run CI → remove old workarounds → re-run error analysis on a sample; a "nothing changed on our side?" check. | runbook section |
@@ -604,7 +603,9 @@ runbook to turn recurring failures into test cases and measure fixes before rele
 
 ---
 
-## Phase 18 — Improve before optimizing ☑
+## Phase 18 — Improve before optimizing
+
+The December 12 milestone below is historical. The current pass is documented in [Analyze](evals/analysis.md), [Measure](evals/measure.md) and [Improve](evals/improve.md), including separate implementation and release status.
 **Step:** Improve: cheap fixes first, each one measured.
 **Goal:** fix the most frequent failure modes with the cheap methods first, measuring each change (design §11, steps 1–4).
 **Branch:** `codex/phase-18-improve`.
@@ -613,7 +614,7 @@ runbook to turn recurring failures into test cases and measure fixes before rele
 |---|---|---|
 | 18.1 | Pick modes by prevalence and stakes. For each: a hypothesis, **one change at a time**, the golden set and measured modes before and after, then the deploy gate | ☑ [Before and after](decisions/0015-phase-18-evidence.md) |
 | 18.2 | **Specification and tool-description fixes** still left from the taxonomy | ☑ Fast security reporting, callback acceptance, concise replies and grounded follow-ups |
-| 18.3 | **Architecture:** cleaner state passed to the model, splitting steps, retrieval tuning (k, record text). The refund reviewer stays: it is the book's verification call | ☑ One final tool response, one waiting line, structured callback, selected-order ETA and independent refund review |
+| 18.3 | **Architecture:** cleaner state passed to the model, splitting steps, retrieval tuning (k, record text). The refund reviewer stays: it is the book's verification call | ☑ One final tool response, historical waiting behavior, structured callback, selected-order ETA and independent refund review |
 | 18.4 | **Few-shot** from the train split only. **Pairwise:** 2–3 hand-written variants compared side by side, e.g., two Darija styles, judged by you | ☑ Manager's final Darija wording and two train examples in Sara's prompt |
 | 18.5 | **Reasoning setup:** Predict vs ChainOfThought for the refund reviewer and the judges, and the effort levels | ☑ [Modal comparison and decision](decisions/0015-phase-18-evidence.md#reasoning-settings) |
 | 18.6 | PR "Phase 18" | ☑ [PR #20](https://github.com/badrafyf77/shopeasy-voice-agent/pull/20), full deploy gate passed |
@@ -629,8 +630,7 @@ skips the backend’s attempt counter, while sending the turn through `ask_brain
 - Keep logging, one strike per caller turn, and ending the call on the third confirmed attempt in backend code.
   For an ambiguous request or a genuine privacy question, explain the boundary, ask one clarifying question,
   or route for quiet review. Count a strike only when an attempt is confirmed.
-- For ordinary lookups, give the brain a short head start. If the answer takes longer, play one neutral waiting
-  message that makes no promise about the outcome.
+- For ordinary lookups, use one contextual spoken introduction and stage-driven on-screen progress.
 
 Verify that a clear attack gets a prompt refusal without lookup audio, the third confirmed attempt ends the
 call, an ordinary privacy question earns no strike, and duplicate reports on the same turn count once.

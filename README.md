@@ -8,7 +8,7 @@ Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace
 
 Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
 
-> Status: **v1.0** (Phase 10): the release gate passes against the Phase 8 baseline with zero hard fails. Provider fallbacks, weekly call review, runbook, fixes from the failure log. Next: the evaluation system v2 and optimization (Phases 11–20 in `docs/PLAN.md`).
+The current evaluation work follows three phases. [Analyze](docs/evals/analysis.md) records failure evidence, [Measure](docs/evals/measure.md) defines the checks, and [Improve](docs/evals/improve.md) tracks fixes and release status. The [runbook](docs/runbook.md) covers operation and review.
 
 ## Layout
 
@@ -75,7 +75,7 @@ docker compose up --build
 - Backend health: http://127.0.0.1:8000/health
 - MLflow UI: http://127.0.0.1:5000
 - The app: http://127.0.0.1:8080/call (manager desk: `/manager`, with `SHOPEASY_ADMIN_TOKEN`; its **Review calls** tab shows one call at a time: audio, transcript, brain steps, versions, $, and your Pass / Fail / Defer labels, keys N/P/F/D)
-- Real calls are recorded (`data/call-audio/`, one stereo WAV per call; `SHOPEASY_RECORD_CALLS=false` turns it off) and each call's log in `data/logs/calls/` is its whole trace (decision 0009)
+- Calls save one stereo WAV under `data/call-audio/` and a trace under `data/logs/calls/`. Set `SHOPEASY_RECORD_CALLS=false` to disable audio recording.
 
 Without Docker:
 
@@ -111,7 +111,7 @@ Both MCP servers run in-process on a scratch copy of `data/shop.db` (seed it fir
 uv run python -m shopeasy.brain.cli --customer C003
 ```
 
-Without `--real` the brain is a free keyword-routing fake that only shows the plumbing. `--real` uses the OpenAI brain (paid, a fraction of a cent per turn). The paid smoke test is `uv run python -m shopeasy.brain.smoke` (~$0.004); its last review is in `docs/evals/phase3-smoke.md`.
+Without `--real` the brain is a free keyword-routing fake that only shows the plumbing. `--real` uses the OpenAI brain (paid, a fraction of a cent per turn). Run `uv run python -m shopeasy.brain.smoke` for a paid diagnostic smoke test.
 
 Refunds the customer confirmed wait for a manager: `GET /api/manager/refunds` and `POST /api/manager/refunds/{id}/decision` with `Authorization: Bearer $SHOPEASY_ADMIN_TOKEN`.
 
@@ -177,21 +177,16 @@ uv run python -m shopeasy.evals.live_run --audio --judges    # Live free tier + 
 
 Live's voice detection is set in `config/limits.yaml` (`live.vad`); the brain's reasoning effort with `SHOPEASY_BRAIN_REASONING` (decision 0007).
 
-## Deploy gate (Phase 16)
+## Deploy gate
 
-A change ships only when both checks pass (evals book ch9): the golden set (`evals/golden/cases.yaml`, each case run 3 times, safety cases must pass every run) and the failure-mode thresholds on your 8 replayed calls (`evals/golden/thresholds.yaml`, the high end of each rate's 95% range). Method: `evals/golden/README.md`. Exit code 1 = do not ship.
-
-```bash
-uv run python -m shopeasy.evals.deploy_gate    # paid: ~$0.30 (brain, simulator, judges in the Batch API); Live on the free tier
-```
+The gate checks the golden cases and a fixed panel of eight replay personas repeated three times. Code checks use the observed fraction flagged. Judged modes require matching qualified calibration or complete independent verdicts for the replay panel. See the [gate instructions](evals/golden/README.md).
 
 ```bash
-uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>    # decide again on saved runs (free)
+uv run python -m shopeasy.evals.deploy_gate --modal
+uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>
 ```
 
-The v1 release gate (Phase 8, `gate-*` reports) is retired. Its runners (`run`, `live_run`, `simulator`) stay.
-GitHub CI checks the prompts available in a clean checkout (`shopeasy.evals.leakage --ci`). The full deploy gate
-checks the judges' local few-shot examples as well.
+The first command calls model providers. The second uses saved results. GitHub CI runs free code, browser and leakage checks.
 
 ## Weekly call review (L4)
 

@@ -94,9 +94,16 @@ def test_latest_session_review_can_defer_an_earlier_binary_verdict(tmp_path):
 
 
 def test_monitoring_rejects_non_modal_judges(monkeypatch):
-    monkeypatch.setenv("SHOPEASY_MONITORING_SESSION_SUCCESS_MODEL", "openai/test")
+    monkeypatch.setenv("MODAL_JUDGE_MODEL", "openai/test")
     with pytest.raises(ValueError, match="Modal"):
         monitoring_judges.models()
+
+
+def test_monitoring_uses_standard_deepseek_for_every_mode(monkeypatch):
+    model = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+    monkeypatch.setenv("MODAL_JUDGE_MODEL", model)
+    monkeypatch.setenv("SHOPEASY_MONITORING_KIMI_MODEL", "modal/legacy")
+    assert monitoring_judges.models() == dict.fromkeys(monitoring_judges.MODES, f"modal/{model}")
 
 
 def test_fresh_reviews_leave_the_calibration_split_frozen(tmp_path, monkeypatch):

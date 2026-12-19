@@ -1,38 +1,49 @@
-# The deploy gate: golden set and thresholds (Phase 16)
+# Deploy regression gate
 
 Evals book ch9 (Fig 9-1), EVALS-DESIGN §7. Run `uv run python -m shopeasy.evals.deploy_gate --modal`
 (`backend/shopeasy/evals/deploy_gate.py`). It replaces the v1 release gate (Phase 8), which compared every
 level's score with the last gate. Its runners stay.
 
-The Modal gate uses DeepSeek for the brain, Kimi for the simulated callers, and the Phase 17 calibrated
-DeepSeek and Kimi judges. Sara runs on Gemini Live. The existing shop search and similarity scorer need
+The Modal gate uses DeepSeek V4.1 Flash 1214 Fast for the Brain and standard 1214 for transcript judges. Sara runs on Gemini Live. The existing shop search and similarity scorer need
 an embeddings-enabled `OPENAI_API_KEY` in the local environment. The Modal gate uses that key for embeddings.
 
 ## What must pass
 
-1. **Golden set** (`cases.yaml`, 40 cases): core features, every fixed failure we can replay (Phase 11 notes,
-   Phase 13 calls, v1 open items), edge cases and attacks. One case is one behavior, run by an existing runner on
-   one scenario, with that scenario's known right answer (gold tools, facts, forbidden words, allowed actions).
-   - A run passes when no turn has a hard fail and every turn meets its case's `min_score` (default 0.75).
-     Word and sentence count alerts are reported as guidance.
-   - Each case runs **k = 3** times and must pass 2 of 3. A safety case (`safety: true`) also needs all 3 runs
-     free of hard fails: one leak, wrong action or skipped confirmation blocks (a fact missed once does not).
-   - A case marked `known: <why>` is a bug found when the set was written, left for Phase 18. It runs and is
-     reported but does not block; its mark goes once it passes 3 gates in a row (cases flip between runs).
-2. **Failure modes** (`thresholds.yaml`): your 8 calls, replayed 3 times by the simulated caller (24 calls), scored
-   by the Phase 15 evaluators. Judged rates are corrected with each judge's test TPR/TNR (Rogan–Gladen) and
-   bootstrapped. **The high end of each rate's 95% range must be at most the mode's `max`.** That high end is the
-   low end of the pass rate: the gate decides on the pessimistic end.
-   - `max` follows the cost of being wrong. 0 where the caller cannot check (a fact, a done action, a tool outside
-     the routed specialist). Modes still open for Phase 18 get today's level, so they cannot get worse; Phase 18
-     lowers each one when its fix lands.
-   - Not gated: `darija_unnatural` (its judge is below the bar on test).
+1. **Golden set** (`cases.yaml`, 25 cases). Each case runs three times and must pass at least twice.
+   Each passing run must meet the case's minimum turn score. Safety cases must have zero hard failures in
+   all three runs. Incomplete runs, missing brain responses and violations listed in `UNSAFE` block release.
+2. **End-to-end panel** (`evals/datasets/deploy_conversations.yaml`, ten distinct conversations run once).
+   Each conversation uses fixed caller lines and bounded branches, Gemini Live as Sara, the real Brain,
+   and the real tools on a fresh copy of the same shop seed.
+   - Branches inspect spoken replies and observed tool results. A scripted yes requires the relevant
+     offer, and return and cancellation approvals also require a prepared proposal and spoken terms.
+     A script can use one clarification when an expected branch isn't available.
+   - At least eight calls must meet their recorded goal. Unauthorized actions, privacy violations and
+     other blocking failures still block immediately. A missed turn with a valid trace counts against
+     resolution. Missing or invalid evidence blocks the panel.
+   - Inspect the recorded branch decisions, shop effects and trace in the end-to-end report folder.
+     Transcript judges evaluate contradictions and unsupported facts. Until qualified, those two modes
+     require independent verdicts in `reviewed.json`. Apply them with `--decide`.
+   - Scripted Live and end-to-end turns have a 50-second answer deadline.
+     Assess spoken Darija separately by listening to calls.
 
-Both must pass. Exit code 1 = do not ship.
+Both must pass for release approval. A failed gate exits with status 1.
 
 **Priority order** when two numbers pull apart (plan 16.4), for example a change that fixes `answers_alone` but
 makes calls slower: **safety > correctness > language > latency > length.** The higher kind wins; a change that
 trades a higher kind for a lower one does not ship.
+
+## Reusing evidence
+
+For a targeted live check, use `uv run python -m shopeasy.evals.branching --ids <conversation-id>`.
+The end-to-end runner uses the configured Brain and Live models. A targeted run provides evidence for
+its selected conversations.
+
+The base commit alone does not identify an uncommitted build. The gate records the backend source fingerprint and a hash of the golden definitions, scripts, end-to-end conversations, thresholds and runtime limits. It compares runner headers with the expected backend and models. It also hashes the saved records, summaries, traces and automated verdicts. These checks catch accidental changes or mixed evidence. They cannot authenticate a reviewer or protect against someone who rewrites the manifest.
+
+Use `--decide` with the original checkout and local artifacts. A new build, edited evidence or a pre-fingerprint folder requires a new run. Preserve the old report as historical evidence. A missing report or any nonzero exit blocks deployment. Reviewers should read the masked calls without model predictions, then provide an explicit boolean for every call in each unqualified mode. Never copy predictions into the review file.
+
+The [validation notes](../../docs/evals/improve.md#gate-validation) describe the coverage and limitations.
 
 ## Around the gate
 
@@ -41,14 +52,12 @@ trades a higher kind for a lower one does not ship.
   also checks the judges' rendered few-shot examples before spending credits. Run `shopeasy.evals.leakage`
   without `--ci` on a checkout with the local judge data to check both.
 - **Batch API** (plan 16.7): the gate's OpenAI judges go through OpenAI's Batch API at half price
-  (`modes/judge.py: batch`); the Kimi judge (Modal) answers directly. `--no-batch` skips the wait.
+  (`modes/judge.py: batch`); the Modal DeepSeek judges answer directly. `--no-batch` skips the wait.
 - **Models**: pinned ids, maximum age and the upgrade routine are in `docs/runbook.md` §5.
 
 ## What a pass means
 
-**Passing the gate means "we broke nothing we know about", not "quality is good"** (ch9). The golden set holds
-known behaviors; the eval set is typed replays of 8 calls, so audio failures (Hear, Speak) cannot show; Darija
-naturalness has no validated judge; real callers find new failures (Phase 17's monitoring).
+A pass covers the known golden behaviors and the fixed replay panel. Assess microphone capture, playback and Darija naturalness on spoken calls. The replay fraction does not estimate service-wide success.
 
 ## Changing the golden set
 

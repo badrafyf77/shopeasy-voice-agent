@@ -20,17 +20,10 @@ MIN_AGREEMENT = 0.90
 
 
 def models() -> dict[str, str]:
-    deepseek = os.getenv("MODAL_BRAIN_MODEL", "modal/deepseek-ai/DeepSeek-V4.1-Flash-1017")
-    kimi = os.getenv("SHOPEASY_MONITORING_KIMI_MODEL", "modal/moonshotai/Kimi-K3.1-Pro")
-    choices = dict.fromkeys(MODES, deepseek)
-    choices["answers_alone"] = kimi
-    choices["contradicts_itself"] = kimi
-    for name, default in choices.items():
-        chosen = os.getenv(f"SHOPEASY_MONITORING_{name.upper()}_MODEL", default)
-        if chosen not in (deepseek, kimi) or not chosen.startswith("modal/"):
-            raise ValueError(f"Monitoring {name} requires the configured Modal DeepSeek or Kimi model")
-        choices[name] = chosen
-    return choices
+    model = os.getenv("MODAL_JUDGE_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash-1214")
+    if model.removeprefix("modal/") != "deepseek-ai/DeepSeek-V4.1-Flash-1214":
+        raise ValueError("MODAL_JUDGE_MODEL must select Modal DeepSeek V4.1 Flash 1214")
+    return dict.fromkeys(MODES, f"modal/{model.removeprefix('modal/')}")
 
 
 def prompt(name: str, parts: dict) -> tuple:

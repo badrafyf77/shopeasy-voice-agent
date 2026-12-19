@@ -83,7 +83,13 @@ def spoken(messages: list[dict]) -> list[dict]:
 
 
 def calls(messages: list[dict]) -> list[dict]:
-    return [{"t": m["t"], **m["function_call"]} for m in messages if m["type"] == "function_call"]
+    used = [{"t": m["t"], **m["function_call"]} for m in messages if m["type"] == "function_call"]
+    used.extend(
+        {"t": m["t"], "name": "confirm_identity", "args": {"confirmed": False}}
+        for m in messages
+        if m["type"] == "call_event" and m["kind"] == "identity_refusal_recovered"
+    )
+    return sorted(used, key=lambda c: c["t"])
 
 
 def results(messages: list[dict]) -> list[dict]:
@@ -267,6 +273,13 @@ def score_live_turn(
     if said:
         timings["first_audio_s"] = round(said[0]["start"] - t0, 3)
     asked = [c for c in used if c["name"] == "ask_brain"]
+    # A request for the missing spoken introduction does not start a lookup.
+    if any(r["tool"] == "ask_brain" and r.get("status") == "introduce_lookup" for r in res):
+        asked = asked[1:]
+        res = [r for r in res if r.get("status") != "introduce_lookup"]
+        if not any(r["tool"] == "ask_brain" and r.get("status") == "answered" for r in res):
+            hard.append("missing_lookup_result")
+            problems.append("Lookup did not answer after the introduction request")
     if asked:
         timings["tool_call_s"] = round(asked[0]["t"] - t0, 3)
         if done := [r for r in res if r["tool"] == "ask_brain" and "ms" in r]:  # per stage (plan 8.4)

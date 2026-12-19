@@ -222,3 +222,15 @@ def test_summary_and_judge_agreement_are_per_language():
     )
     assert out["grounded"]["all"]["agreement"] == 1.0 and out["resolved"]["darija"]["agreement"] == 0.0
     assert "Next step: confirm_action" in answer_text(GOOD_LIVE)
+
+
+@pytest.mark.parametrize("consent", [False, True])
+def test_email_consent_requires_the_actual_ticket_state(consent):
+    from shopeasy.evals.deploy_gate import DATASETS
+    from shopeasy.evals.scenarios import load
+
+    turn = load(DATASETS / "email_consent.yaml")[int(consent)].turns[0]
+    brain = pred([("hand_off", {"reason": "out_of_scope"})] if consent else [("ask_faq", {})])
+    live = {"say": "The team calls you.", "next_action": turn.gold_next_action}
+    assert bool(score_turn(turn, brain, live).hard_fails) == consent
+    assert bool(score_turn(turn, brain, live | {"ticket_id": "TK-1"}).hard_fails) != consent

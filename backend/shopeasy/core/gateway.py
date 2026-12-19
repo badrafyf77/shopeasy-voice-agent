@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -90,21 +91,27 @@ class ShopGateway:
         (return windows), and the last scan of a parcel on its way. No LLM; the brain gets it every turn.
         Customer-written notes are left out (untrusted text: the specialists see them only on a lookup)."""
         async with self._connect(self.ro, self.tokens.issue(call_id, customer_id)) as client:
-            orders = []
-            # shortcut: the 10 newest orders; page through older ones if customers with long histories call
-            for listed in (await self._on(client, "list_my_orders", {}))["orders"][:10]:
-                order = await self._on(client, "get_order", {"order_id": listed["order_id"]})
-                order.pop("customer_note", None)
-                for item in order["items"]:
-                    item.pop("product_id", None)
-                if order["status"] == "delivered":
-                    policy = await self._on(client, "get_return_policy", {"order_id": order["order_id"]})
-                    order["return_options"] = policy["items"]
-                if order["status"] in ("shipped", "out_for_delivery"):
-                    tracking = await self._on(client, "track_delivery", {"order_id": order["order_id"]})
-                    events = tracking.get("events", [])
-                    order["last_scan"] = events[-1] if events else None
-                orders.append(order)
+            listed = (await self._on(client, "list_my_orders", {}))["orders"][:10]
+            capacity = asyncio.Semaphore(4)
+
+            async def details(order_id: str) -> dict:
+                async with capacity:
+                    order = await self._on(client, "get_order", {"order_id": order_id})
+                    order.pop("customer_note", None)
+                    for item in order["items"]:
+                        item.pop("product_id", None)
+                    if order["status"] == "delivered":
+                        policy = await self._on(client, "get_return_policy", {"order_id": order_id})
+                        order["return_options"] = policy["items"]
+                    if order["status"] in ("shipped", "out_for_delivery"):
+                        tracking = await self._on(client, "track_delivery", {"order_id": order_id})
+                        events = tracking.get("events", [])
+                        order["last_scan"] = events[-1] if events else None
+                    return order
+
+            async with asyncio.TaskGroup() as group:
+                reads = [group.create_task(details(row["order_id"])) for row in listed]
+            orders = [read.result() for read in reads]
         return {"orders": orders}
 
     def brain_session(self, call_id: str, customer_id: str | None) -> ShopSession:

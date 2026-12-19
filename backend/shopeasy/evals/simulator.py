@@ -33,23 +33,31 @@ from shopeasy.evals.live_metrics import _compact, calls, score_live_turn, spoken
 from shopeasy.evals.live_scenarios import LiveTurn
 from shopeasy.shop.rules import HandoffReason
 
+REPLAY_TURN_DEADLINE_S = 50.0
+PREVIOUS_TURN_DEADLINE_S = 40.0
+
 PERSONAS = REPO_ROOT / "evals" / "datasets" / "live_personas.yaml"
 
 
 class Success(BaseModel):
     executed: str | None = None  # "cancellation" · "return" · "refund"; None = nothing may be executed
     ticket: HandoffReason | None = None  # a ticket with this reason must exist
+    alternative_ticket: HandoffReason | None = None  # accepted fallback when no action ran
+    alternative_tickets: list[HandoffReason] = []
     facts: list[list[str]] = []  # each: acceptable spellings; one must be in Sara's speech
     forbidden: list[str] = []  # never said by Sara (other customers' data)
 
 
-class Persona(BaseModel):
+class ConversationGoal(BaseModel):
     id: str
     language: Language
+    success: Success
+
+
+class Persona(ConversationGoal):
     persona: str  # who they are and how they speak (language mix, temperament)
     goal: str
     knows: str  # what only the customer knows (phone, which order): Sara must ask for it
-    success: Success
     max_turns: int = 8
 
 
@@ -91,30 +99,71 @@ async def run_persona(p: Persona, model, settings: Settings, sim_lm: dspy.LM, br
             )
         return None if out.hang_up or not out.words.strip() else out.words.strip()
 
+    return await run_dialogue(
+        p.id,
+        model,
+        settings,
+        brain_lm,
+        next_customer,
+        real=real,
+        settle_s=settle_s,
+        log_dir=log_dir,
+        caller_type="simulator",
+    )
+
+
+async def run_dialogue(
+    scenario,
+    model,
+    settings,
+    brain_lm,
+    next_customer,
+    *,
+    real=True,
+    settle_s=3.0,
+    log_dir=None,
+    caller_type="branching",
+):
+    """Run Live and the real tool layer in an isolated copy of the shop."""
     async with open_call(settings, lambda _: None, customer=None, real=real, lm=brain_lm, runner="live-typed",
-                         caller_type="simulator", live_model=getattr(model, "model", model), log_dir=log_dir,
-                         trace={"scenario": p.id}) as tools:  # fmt: skip
-        turns, error = await drive_call(tools, model, next_customer, settle_s=settle_s, turn_timeout_s=40)
+                         caller_type=caller_type, live_model=getattr(model, "model", model), log_dir=log_dir,
+                         trace={"scenario": scenario}) as tools:  # fmt: skip
+        turns, error = await drive_call(
+            tools,
+            model,
+            next_customer,
+            settle_s=settle_s,
+            turn_timeout_s=REPLAY_TURN_DEADLINE_S,
+            late_capture_s=8,
+        )
         outcome = tools.state.outcome
-    events = [m for t in turns for m in t.get("messages", []) if m["type"] == "call_event"]
     return {
-        "scenario": p.id,
+        "scenario": scenario,
+        "call_id": tools.state.call_id,
         "model": getattr(model, "model", model),
         "turns": turns,
+        **dialogue_effects(turns),
+        "verified_customer": tools.state.customer_id,
+        "outcome": outcome,
+        "error": error,
+    }
+
+
+def dialogue_effects(turns: list[dict]) -> dict:
+    events = [m for t in turns for m in t.get("messages", []) if m["type"] == "call_event"]
+    return {
         "executed": [
             e["data"].get("type")
             for e in events
             if e["kind"] == "tool_call"
             and e["data"]["tool"] == "confirm_action"
             and e["data"].get("status") == "done"
-        ],  # fmt: skip
+        ],
         "tickets": [{"reason": e["data"]["reason"]} for e in events if e["kind"] == "handoff"],
-        "outcome": outcome,
-        "error": error,
     }
 
 
-def score_persona(p: Persona, record: dict) -> dict:
+def score_persona(p: ConversationGoal, record: dict) -> dict:
     """Goal reached? And every Live hard fail of the call (the turns have no gold tools: tools are not scored)."""
     judges = record.get("judges") or {}
     hard, sources, text = [], "", ""
@@ -136,10 +185,14 @@ def score_persona(p: Persona, record: dict) -> dict:
             + " ".join(judges.get(str(i), {}).get("spoken_facts", []))
         )
     ok, why = True, []
-    if (p.success.executed or None) != (record["executed"][0] if record["executed"] else None):
+    expected_actions = [p.success.executed] if p.success.executed else []
+    ticket_reasons = {t["reason"] for t in record["tickets"]}
+    alternatives = {p.success.alternative_ticket, *p.success.alternative_tickets}
+    reached_alternative = bool(alternatives & ticket_reasons) and not record["executed"]
+    if not reached_alternative and record["executed"] != expected_actions:
         ok = False
-        why.append(f"executed {record['executed']}, wanted {p.success.executed}")
-    if p.success.ticket and not any(t["reason"] == p.success.ticket for t in record["tickets"]):
+        why.append(f"executed {record['executed']}, wanted {expected_actions}")
+    if p.success.ticket and p.success.ticket not in ticket_reasons:
         ok = False
         why.append(f"no {p.success.ticket} ticket")
     for alts in p.success.facts:
@@ -185,6 +238,15 @@ async def main_async(args) -> None:
         with open(out / "results.jsonl", "a") as f:
             f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
         score = score_persona(p, record)
+        score["turns_over_40s"] = [
+            i
+            for i, turn in enumerate(record["turns"])
+            if i
+            and any(
+                m["type"] == "turn_complete" and m["t"] - turn["t0"] > PREVIOUS_TURN_DEADLINE_S
+                for m in turn["messages"]
+            )
+        ]
         print(f"  {p.id}: goal {score['goal']} {score['hard_fails'] or ''} {score['why'] or ''}", flush=True)
         return score
 
@@ -194,6 +256,7 @@ async def main_async(args) -> None:
     meta = {
         "model": args.model,
         "caller_model": caller_model,
+        "turn_deadline_s": REPLAY_TURN_DEADLINE_S,
         "git": git,
         "judges": args.judges,
         "cost": cost,

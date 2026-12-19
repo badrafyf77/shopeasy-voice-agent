@@ -1,5 +1,7 @@
 # 0015 · Phase 18 call behavior and evaluation
 
+> Historical evidence. See the [Improve summary](../evals/improve.md) for current waiting behavior and release status.
+
 ## Changes and measurements
 
 | Change | Before | What the test checks |

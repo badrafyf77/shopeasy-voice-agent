@@ -4,6 +4,8 @@
 
 [Endpoint pilot](#endpoint-pilot) · [Changes](#before-and-after) · [Earlier runs](#earlier-scripted-and-recorded-probes) · [Historical evidence](#historical-evidence) · [Call notes](#historical-calls)
 
+The subsequent findings and release checks live in [Measure](measure.md) and [Improve](improve.md).
+
 ## Measurement plan
 
 Start with observable outcomes. Did the selected order match the delivery clue? Did a promised callback have a ticket? Did Sara wait for consent before executing a return? For each check, record the number of eligible cases, failures and incomplete captures separately. Use the transcript and tool events together. A completed script alone says nothing about success.

@@ -85,3 +85,107 @@ def on_confirmation(
         status="verified", customer_id=s.candidate_id, first_name=s.candidate_first_name, failures=s.failures
     )
     return verified, {"status": "verified", "first_name": verified.first_name}
+
+
+# The demo shop stores Latin first names. Compare explicit declarations with the
+# corresponding Arabic spelling, without fuzzy matching or exposing a surname.
+_ARABIC_NAMES = {
+    "yasmine": "ياسمين",
+    "karim": "كريم",
+    "salma": "سلمى",
+    "omar": "عمر",
+    "imane": "إيمان",
+    "youssef": "يوسف",
+    "nadia": "نادية",
+    "mehdi": "مهدي",
+    "hajar": "هاجر",
+    "anas": "أنس",
+    "khadija": "خديجة",
+    "reda": "رضا",
+    "fatima zahra": "فاطمة الزهراء",
+    "hamza": "حمزة",
+    "meryem": "مريم",
+    "ayoub": "أيوب",
+    "sara": "سارة",
+    "othmane": "عثمان",
+    "ghita": "غيثة",
+    "ilyas": "إلياس",
+    "zineb": "زينب",
+    "amine": "أمين",
+    "houda": "هدى",
+    "soufiane": "سفيان",
+    "nisrine": "نسرين",
+    "adil": "عادل",
+    "loubna": "لبنى",
+    "hicham": "هشام",
+    "asmae": "أسماء",
+    "badr": "بدر",
+}
+_AFFIRMATIVE = re.compile(
+    r"^(?:yes|yeah|yep|correct|that['’]s right|that['’]s me|speaking|oui|exactement|c['’]est moi|"
+    r"iyeh|iyah|ah|آه|اه|أه|إيه|ايه|إييه|ایە|واه|نعم)\b"
+)
+_DECLARATION = re.compile(
+    r"^(?:i am|i['’]m|this is|je suis|c['’]est|ana|أنا|انا|معايا|معاك)\b[ ,،]*(?:(?:هو|هي)\b[ ,،]*)?"
+)
+_DARIJA_IDENTITY_YES = r"[أإا](?:يوا|ي{1,2}ه)"
+_DARIJA_IDENTITY_LEAD_IN = re.compile(rf"^{_DARIJA_IDENTITY_YES}[ ,،]+")
+_SARA_VOCATIVE = re.compile(r"^سارة[ ,،]+")
+_DARIJA_SPEAKING = re.compile(rf"^{_DARIJA_IDENTITY_YES}[ ،,]+(?:معاك|معايا)(?=[.,،!]|$)")
+_DARIJA_PRESENCE = re.compile(r"^(?:أنا|انا) هنا(?=[.,،!]|$)")
+_DARIJA_NAME_ALIASES = {"imane": ("إيمانة", "ايمانة")}
+
+
+def arabic_first_name(first_name: str) -> str | None:
+    return _ARABIC_NAMES.get(first_name.casefold())
+
+
+def _name_variants(first_name: str) -> list[str]:
+    name = first_name.casefold()
+    variants = [name]
+    if arabic := arabic_first_name(first_name):
+        variants.extend([arabic, arabic.replace("إ", "ا").replace("أ", "ا")])
+    variants.extend(_DARIJA_NAME_ALIASES.get(name, ()))
+    return variants
+
+
+def is_identity_question(text: str, first_name: str | None) -> bool:
+    if not first_name:
+        return False
+    words = re.sub(r"[ـً-ٰٟ]", "", text.casefold())
+    for sentence in re.split(r"(?<=[.!?؟])\s+", words):
+        for name in _name_variants(first_name):
+            if re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", sentence) and (
+                sentence.rstrip().endswith(("?", "؟"))
+                or re.search(r"\b(?:are you|speaking (?:with|to)|c.est bien|êtes-vous|واش|wach)\b", sentence)
+            ):
+                return True
+    return False
+
+
+def identity_affirmed(reply: str, first_name: str | None, *, require_name: bool = False) -> bool:
+    """Live must also interpret the reply as yes. A contradictory self-identification wins."""
+    words = re.sub(r"[ـً-ٰٟ]", "", reply.casefold()).strip(" .!،,")
+    if not first_name or re.search(
+        r"\b(?:not me|not mine|i['’]m not|i am not|pas moi|ماشي أنا|ماشي انا|machi ana)\b", words
+    ):
+        return False
+    yes = _AFFIRMATIVE.match(words)
+    speaking = _DARIJA_SPEAKING.match(words)
+    rest = words[yes.end() :].lstrip(" .!،,") if yes else _DARIJA_IDENTITY_LEAD_IN.sub("", words)
+    if speaking:
+        rest = words[speaking.end() :].lstrip(" .!،,")
+        presence = _DARIJA_PRESENCE.match(rest)
+        if presence:
+            rest = rest[presence.end() :].lstrip(" .!،,")
+        if not rest or (presence and not _DECLARATION.match(rest)):
+            return not require_name
+    elif yes or rest != words:
+        rest = _SARA_VOCATIVE.sub("", rest)
+    declaration = _DECLARATION.match(rest)
+    if not declaration:
+        return not require_name and bool(yes and not speaking)
+    stated = rest[declaration.end() :]
+    if not stated:
+        return not require_name and (bool(yes) or rest in {"أنا هو", "أنا هي", "انا هو", "انا هي"})
+    return any(re.match(re.escape(name) + r"\b", stated) for name in _name_variants(first_name))

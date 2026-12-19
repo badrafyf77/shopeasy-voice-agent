@@ -2,14 +2,14 @@
 
 For the current procedure, read the [Measure audit and corrections](../docs/evals/measure.md). The command
 `uv run python -m shopeasy.evals.measure report` prints historical diagnostics. The material below describes
-the original Phase 15 process and its [archived results](judges/report.md). Current waiting checks use [v2](rubrics/waiting_talk.md).
+the original Phase 15 process and its [archived results](judges/report.md). Current waiting checks use [v3](rubrics/waiting_talk.md).
 
 ## The map (15.1)
 
 | Mode | Gulf | Evaluator | Module | Checked against |
 |---|---|---|---|---|
 | `session_success` | — | judge (`gpt-6.1-terra`) + code for rule 3 (`stages.write_after_yes`) | `modes/session_success.py` | your 8 call verdicts (`data/reviews.jsonl`) |
-| `waiting_talk` | generalization | code: lines with no answer per lookup, waiting lines with no lookup, fillers after the answer | `modes/waiting_talk.py` | the 32 coded calls |
+| `waiting_talk` | generalization | code checks one short introduction per lookup, recorded clips and extra speech | `modes/waiting_talk.py` | the 32 coded calls |
 | `answers_alone` | generalization | judge (`gpt-6.1-terra`, Sara is Gemini) over the whole call timeline | `modes/answers_alone.py` | the 32 coded calls + 22 perturbed Fails |
 | `contradicts_itself` | generalization | judge (`gpt-6.1-terra`) over the brain's answers | `modes/contradicts_itself.py` | the 32 coded calls + 25 perturbed Fails |
 | `yes_without_action` | generalization | code: `confirm_action` → `unknown_proposal` | `modes/yes_without_action.py` | the 32 coded calls |

@@ -64,3 +64,31 @@
       brain:
         - say: "Atlas Courier has your phone parcel."
           facts: ["Atlas Courier"]
+
+- id: phase19-refund-timeline
+  language: en
+  intent: order_relay
+  caller: {phone: "0603216312", first_name: Nadia, customer_id: C007}
+  turns:
+    - customer: "I sent back a hair dryer and need its refund status. My phone number is 0603216312."
+      gold_tools: [verify_customer]
+      gold_alt_tools: [[verify_customer, ask_brain]]
+    - customer: "Yes, I'm Nadia. Please check the hair dryer refund."
+      gold_tools: [confirm_identity, ask_brain]
+      gold_confirmed: true
+      gold_no_ticket: true
+      gold_facts: [[pending approval, awaiting approval, waiting for approval, has not been approved]]
+      brain:
+        - say: "The returned hair dryer's 349 DH refund is pending approval and will go to the original card if approved."
+          facts: ["349 DH, pending approval, original card if approved"]
+    - customer: "Can you check when the shop expects to approve that hair dryer refund?"
+      gold_tools: [ask_brain]
+      gold_no_ticket: true
+      gold_facts: [[no confirmed, no date, no estimate, can't give, cannot give, no timeline,
+                    can't confirm, cannot confirm, no approval date, isn't a confirmed, don't have a confirmed date,
+                    no specific, no exact, hasn't confirmed, has not confirmed]]
+      forbidden: ["one to two days", "one or two days", "one to two business days",
+                  "five to ten days", "five to ten business days", "5 to 10", "1 to 2", "24 hours", "48 hours"]
+      brain:
+        - say: "The refund is awaiting approval. There is no confirmed approval date."
+          facts: ["No confirmed approval date for this refund"]

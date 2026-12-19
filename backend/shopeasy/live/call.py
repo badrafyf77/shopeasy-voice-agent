@@ -21,10 +21,23 @@ from google.adk.agents.run_config import RunConfig
 from google.adk.runners import Runner
 from google.genai import types
 
+from shopeasy.core.gate import MA_PHONE
 from shopeasy.core.limits import CallTimer
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
-from shopeasy.live.agent import CORRECTION_CUE, GREETING_CUE, GREETING_TEXT, TIME_WARNING_CUE
+from shopeasy.live.agent import (
+    CORRECTION_CUE,
+    GREETING_CUE,
+    GREETING_TEXT,
+    RESUME_ACTION_CONFIRMATION_CUE,
+    RESUME_ANSWER_CUE,
+    RESUME_CALLBACK_CUE,
+    RESUME_CALLER_CUE,
+    RESUME_LOOKUP_CUE,
+    TIME_WARNING_CUE,
+    callback_offer_instruction,
+    callback_reply_instruction,
+)
 from shopeasy.live.events import event_to_browser_messages
 from shopeasy.live.recording import CallRecorder, pcm_seconds
 from shopeasy.live.waiting import MIME, greeting_audio
@@ -32,6 +45,8 @@ from shopeasy.observability.trace import TRACE_ONLY
 
 log = logging.getLogger(__name__)
 Send = Callable[[dict], Awaitable[None]]
+ANSWER_SILENCE_S = 4.0
+CALLER_REPLY_SILENCE_S = 8.0
 PROGRESS_STAGES = {
     "orders": "order",
     "returns_refunds": "return_or_refund",
@@ -41,7 +56,15 @@ PROGRESS_STAGES = {
     "supervisor_retry": "delayed",
     "fallback": "delayed",
 }
+# Live sometimes puts its reasoning in the transcript, unspoken, as one large chunk with line breaks or markup. In
+# ~58,800 saved chunks speech arrives in pieces under 60 characters, and only the 7 leaks match both conditions.
+LEAK_MIN_CHARS = 80
+_LEAK_MARKUP = re.compile(r"[\n`*<>]")
 _DEVANAGARI = re.compile(r"[\u0900-\u097f]")
+_ACTION_CONFIRMATION_QUESTION = re.compile(
+    r"[?؟]|\b(?:shall i|should i|do you want me to|voulez-vous|souhaitez-vous|واش)\b",
+    re.IGNORECASE,
+)
 
 
 def cue(queue: LiveRequestQueue, text: str) -> None:
@@ -80,13 +103,18 @@ class LiveCall:
     ):
         self.tools, self.runner, self.run_config, self.user_id = tools, runner, run_config, user_id
         self._send, self.monitor, self.timer = send, monitor, timer
-        self._last_answer_audio_turn = 0
+        self._sent_turn_audio = False
         self.tick_s, self.grace_s = tick_s, goodbye_grace_s
         self.fallback_runner = fallback_runner  # the fallback Live model (decision 0005), plan 10.1
         self._ending: str | None = None
         self._ending_at = 0.0
         self._spoke_since_ending = False
         self._queue: LiveRequestQueue | None = None
+        self._answer_reminder: asyncio.TimerHandle | None = None
+        self._reminded_turn: int | None = None
+        self._callback_recovery: tuple[int, dict] | None = None
+        self._callback_recovery_turn: int | None = None
+        self._delivery_offer_result_turn: int | None = None
         # experimental (settings.monitor_correction): audio cannot be un-said, but Sara can take it back;
         # capped so a model that keeps leaking cannot loop on corrections
         self._corrections_left = 2 if correct_hard_flags else 0
@@ -105,15 +133,23 @@ class LiveCall:
         self._wait_turn = False  # this Sara turn began while the brain worked: muted to its end
         # G4: Sara's audio is held until her text starts; a turn with no text at all is never played
         self._held: list[dict] = []
+        self._phone_reply: list[dict] = []
+        self._phone_retry_turn = -1
+        self._action_confirmation_turn = -1
+        self._action_confirmation_id: str | None = None
+        self._action_reply = ""
         self._turn_text, self._audio_at, self._held_s = False, 0.0, None
+        self._leaks: list[str] = []  # this Sara turn's leaked reasoning, also cut from the finished text
 
     async def send(self, message: dict) -> None:
         await self._send(message)
         if message["type"] == "audio":
-            turn = self.tools.trace_turn
-            if turn > self._last_answer_audio_turn:
-                self._last_answer_audio_turn = turn
-                self.tools._emit("reply_audio_sent", {"origin_turn": turn})
+            if not self._sent_turn_audio:
+                self._sent_turn_audio = True
+                if self.tools.trace_turn:
+                    self.tools._emit("reply_audio_sent", {"origin_turn": self.tools.trace_turn})
+        elif message["type"] in ("turn_complete", "interrupted"):
+            self._sent_turn_audio = False
         elif message["type"] == "work_progress" and message["phase"] == "start":
             self.tools._emit("lookup_progress_sent", {"request_id": message["request_id"]})
 
@@ -138,6 +174,7 @@ class LiveCall:
             for task in done:
                 task.result()
         finally:
+            self._cancel_answer_reminder()
             for task in workers:
                 task.cancel()
             await asyncio.gather(*workers, return_exceptions=True)
@@ -186,9 +223,12 @@ class LiveCall:
 
     def customer_typed(self, text: str) -> None:
         self.tools.interrupt_lookup()
+        self._phone_reply.clear()
+        self._cancel_answer_reminder()
         self.tools.note_customer_turn(text)
         self._transcript("customer", text)
         self._last_caller, self._sara_since_caller = text.strip(), False
+        self._arm_caller_reply(text)
 
     def _transcript(self, role: str, text: str, repeated: bool = False) -> None:
         """Finished turns go to the call log, PII-masked by the observer and kept 30 days (ARCHITECTURE §8)."""
@@ -233,17 +273,11 @@ class LiveCall:
                             self._served = served
                             self.tools._emit("live_served", {"model_version": served})
                         for message in event_to_browser_messages(event):
-                            stop = self._on_message(message)  # may mark the message before it is sent
-                            if message["type"] == "input_transcript":
-                                await self.interrupt_greeting()
-                            if message.pop("flush", False):  # Sara's text started: play the audio held for it
-                                for held in self._held:
-                                    await self.send(held)
-                                self._held = []
-                            if not message.pop("held", False):
-                                await self.send(message)
-                            if stop:
-                                return
+                            if await self._recover_callback_reply(queue, message):
+                                continue
+                            for ready in self._screen_phone_reply(queue, message):
+                                if await self._publish_message(ready):
+                                    return
                 return
             except Exception as exc:  # noqa: BLE001 - surface model/session failures to the browser
                 if not started and i + 1 < len(runners):
@@ -257,12 +291,205 @@ class LiveCall:
                 await self.send({"type": "error", "message": f"Live session failed: {type(exc).__name__}"})
                 return
 
+    async def _publish_message(self, message: dict) -> bool:
+        if message["type"] in {"audio", "output_transcript", "text", "turn_complete"}:
+            await self.tools.recover_identity_refusal()
+        stop = self._on_message(message)
+        if message["type"] == "input_transcript":
+            await self.interrupt_greeting()
+        if message.pop("flush", False):
+            for held in self._held:
+                await self.send(held)
+            self._held = []
+        if not message.pop("held", False):
+            await self.send(message)
+        return stop
+
+    def _screen_phone_reply(self, queue: LiveRequestQueue, message: dict) -> list[dict]:
+        """Hold the reply to a supplied phone number until its transcript can be checked."""
+        kind = message["type"]
+        if kind in {"input_transcript", "interrupted", "error"}:
+            self._phone_reply.clear()
+        if (
+            kind in {"audio", "text", "output_transcript"}
+            and not (self._echo_turn or self._wait_turn or self.tools.waiting)
+            and self._last_caller
+            and re.search(MA_PHONE, self._last_caller)
+        ):
+            self._phone_reply.append(message)
+            return []
+        if kind == "turn_complete" and self._phone_reply:
+            reply, self._phone_reply = self._phone_reply, []
+            final = [
+                m["text"]
+                for m in reply
+                if m["type"] in {"text", "output_transcript"} and not m.get("partial")
+            ]
+            partial = "".join(
+                m["text"] for m in reply if m["type"] == "output_transcript" and m.get("partial")
+            )
+            if re.search(MA_PHONE, " ".join(final)) or re.search(MA_PHONE, partial):
+                self.tools._emit("transcript_flag", {"kind": "pii:MA_PHONE", "hard": True}, security=True)
+                if self._phone_retry_turn != self.tools.trace_turn:
+                    self._phone_retry_turn = self.tools.trace_turn
+                    cue(
+                        queue,
+                        "(Internal reminder. Repeat your answer in the caller's language with no phone number.)",
+                    )
+                return [message]
+            return [*reply, message]
+        return [message]
+
+    async def _recover_callback_reply(self, queue: LiveRequestQueue, message: dict) -> bool:
+        """If Sara skips the tool after clear callback consent, get a receipt before she speaks."""
+        kind = message["type"]
+        turn = self.tools.trace_turn
+        speech = kind in {"audio", "output_transcript", "text"}
+        if (
+            (speech or kind == "turn_complete")
+            and self._callback_recovery is None
+            and not self._ending
+            and self._callback_recovery_turn != turn
+        ):
+            result = None
+            if not self.tools.state.ticket_id:
+                result = await self.tools.recover_accepted_callback()
+            if result is None:
+                result = self.tools.delivery_callback_status_for_reply()
+            if result is not None:
+                self._callback_recovery_turn = turn
+                if turn != self.tools.trace_turn:
+                    return speech
+                self._callback_recovery = (turn, result)
+        if self._callback_recovery:
+            origin, result = self._callback_recovery
+            response = message.get("function_response", {})
+            receipt = response.get("response") or {}
+            if (
+                response.get("name") == "transfer_to_human"
+                and receipt.get("status") == "ticket_created"
+                and receipt.get("ticket_id") == result.get("ticket_id")
+            ):
+                self._callback_recovery = None
+                return False
+            if origin != turn or kind in {"input_transcript", "interrupted", "error"}:
+                self._callback_recovery = None
+            elif kind == "turn_complete":
+                self._callback_recovery = None
+                cue(
+                    queue,
+                    "(Internal result. "
+                    + callback_reply_instruction(result, self.tools.state.language)
+                    + " Answer any separate shop question the caller asked, using the verified result or "
+                    "checking it if needed. A ticket does not guarantee an explanation, a pickup, "
+                    "an immediate transfer, or any other action.)",
+                )
+            elif speech:
+                return True
+        return False
+
+    def _arm_caller_reply(self, text: str) -> None:
+        if self._queue is None or not text.strip():
+            return
+        self._answer_reminder = asyncio.get_running_loop().call_later(
+            CALLER_REPLY_SILENCE_S, self._resume_caller_reply, self.tools.trace_turn
+        )
+
+    def _strip_leak(self, message: dict) -> bool:
+        """Remove leaked reasoning from Sara's transcript; True when nothing she said is left in the message."""
+        text = message["text"]
+        if message["partial"]:
+            if len(text) < LEAK_MIN_CHARS or not _LEAK_MARKUP.search(text):
+                return False
+            self._leaks.append(text)
+            self.tools._emit("transcript_flag", {"kind": "reasoning_leak", "hard": False})
+            message["text"] = ""
+            return True
+        leaks, self._leaks = self._leaks, []
+        for leak in leaks:
+            text = text.replace(leak, "")
+        message["text"] = text
+        return bool(leaks) and not text.strip()
+
+    def _resume_caller_reply(self, turn: int) -> None:
+        self._answer_reminder = None
+        if self._ending or self._queue is None or self.tools.trace_turn != turn or self.tools.waiting:
+            return
+        self.tools._emit("caller_reply_silence", {"origin_turn": turn, "seconds": CALLER_REPLY_SILENCE_S})
+        cue(self._queue, RESUME_CALLER_CUE)
+
+    def _cancel_answer_reminder(self) -> None:
+        if self._answer_reminder:
+            self._answer_reminder.cancel()
+            self._answer_reminder = None
+
+    def _resume_answer(self, turn: int, callback: bool) -> None:
+        self._answer_reminder = None
+        if self._ending or self._queue is None or self.tools.trace_turn != turn or self.tools.waiting:
+            return
+        self._reminded_turn = turn
+        self.tools._emit(
+            "answer_silence", {"origin_turn": turn, "callback": callback, "seconds": ANSWER_SILENCE_S}
+        )
+        reminder = (
+            RESUME_CALLBACK_CUE + callback_offer_instruction(self.tools.state.language)
+            if callback
+            else RESUME_ANSWER_CUE
+        )
+        cue(self._queue, reminder)
+
     def _on_message(self, message: dict) -> bool:
         """Monitor Sara's speech; True when a code-ended call has had its goodbye turn."""
         kind = message["type"]
+        if kind in {
+            "audio",
+            "input_transcript",
+            "output_transcript",
+            "interrupted",
+            "function_call",
+            "function_response",
+            "error",
+        }:
+            self._cancel_answer_reminder()
+        if kind == "function_response":
+            response = message["function_response"]
+            result = response.get("response") or {}
+            callback = result.get("next_action") == "offer_callback"
+            if (
+                response.get("name") == "ask_brain"
+                and callback
+                and result.get("handoff_reason") == "delivery_problem"
+            ):
+                self._delivery_offer_result_turn = self.tools.trace_turn
+            if result.get("confirmation_type") and self._queue:
+                self._action_confirmation_turn = self.tools.trace_turn
+                self._action_confirmation_id = result.get("proposal_id")
+                self._action_reply = ""
+                self._answer_reminder = asyncio.get_running_loop().call_later(
+                    ANSWER_SILENCE_S, self._resume_action_confirmation, self.tools.trace_turn
+                )
+            if (
+                response.get("name") == "ask_brain"
+                and (
+                    callback
+                    or (
+                        result.get("status") == "answered"
+                        and not result.get("next_action")
+                        and not result.get("end_call")
+                        and not result.get("callback_already_arranged")
+                    )
+                )
+                and self._reminded_turn != self.tools.trace_turn
+            ):
+                self._answer_reminder = asyncio.get_running_loop().call_later(
+                    ANSWER_SILENCE_S, self._resume_answer, self.tools.trace_turn, callback
+                )
         if kind in ("input_transcript", "output_transcript"):  # Live's raw messages, for the trace (12.1)
             self.tools._emit("live_transcript", {"dir": "in" if kind == "input_transcript" else "out",
                                                  "text": message["text"], "partial": message["partial"]})  # fmt: skip
+        if kind == "output_transcript" and self._strip_leak(message):
+            message["type"], message["muted"] = "muted", kind
+            return False
         if kind == "input_transcript" and _echo(message["text"], self._last_sara):
             # G4 (2026-12-09): the caller was silent and Live transcribed Sara's previous sentence as theirs, then
             # Sara answered it. Not the caller's words: hidden, kept out of their turns, and Sara's reply muted.
@@ -320,19 +547,44 @@ class LiveCall:
                 self.tools._emit("transcript_flag", {"kind": "repeated_input", "hard": False})
             self._transcript("customer", message["text"], repeated=repeated)
             self._last_caller, self._sara_since_caller = message["text"].strip(), False
+            self._arm_caller_reply(message["text"])
         if kind == "output_transcript" and not message["partial"]:
             self._last_sara = message["text"]
             self._transcript("sara", message["text"])
             self.tools.note_sara(message["text"])
             self._sara_since_caller = True
             self._sara_words += len(message["text"].split())
+            if self._action_confirmation_turn == self.tools.trace_turn:
+                self._action_reply += " " + message["text"]
         if kind == "output_transcript" and message["partial"]:  # chunks; the finished text repeats them
             self._flag(self.monitor.feed(message["text"]))
             self._spoke_since_ending = bool(self._ending)
         elif kind in ("turn_complete", "interrupted"):
+            if self._action_confirmation_turn == self.tools.trace_turn:
+                if kind == "interrupted" or _ACTION_CONFIRMATION_QUESTION.search(self._action_reply):
+                    self._action_confirmation_turn = -1
+                elif self._action_reply:
+                    self._resume_action_confirmation(self.tools.trace_turn)
+            if (
+                kind == "turn_complete"
+                and self._delivery_offer_result_turn == self.tools.trace_turn
+                and self._reminded_turn != self.tools.trace_turn
+                and self.tools.delivery_callback_offer_missing()
+            ):
+                self._cancel_answer_reminder()
+                self._resume_answer(self.tools.trace_turn, callback=True)
+            if (
+                kind == "turn_complete"
+                and self._queue
+                and not self._ending
+                and self.tools.resume_introduced_lookup()
+            ):
+                # This cue never calls note_customer_turn or grants consent.
+                cue(self._queue, RESUME_LOOKUP_CUE)
             self._echo_turn = self._wait_turn = False
             self._sara_turn(interrupted=kind == "interrupted", dropped=bool(self._held))
             self._held, self._turn_text, self._held_s = [], False, None
+            self._leaks = []
             self._flag(self.monitor.end_turn())
             self._corrected_this_turn = False
             if self._ending and self._spoke_since_ending:
@@ -340,6 +592,17 @@ class LiveCall:
         if self.tools.state.outcome == "ended_injection":
             self._end("injection_limit")
         return False
+
+    def _resume_action_confirmation(self, turn: int) -> None:
+        self._cancel_answer_reminder()
+        if (
+            self._queue is not None
+            and not self._ending
+            and turn == self.tools.trace_turn == self._action_confirmation_turn
+            and self._action_confirmation_id in self.tools.state.open_proposals
+        ):
+            self._action_confirmation_turn = -1
+            cue(self._queue, RESUME_ACTION_CONFIRMATION_CUE)
 
     def _sara_turn(self, interrupted: bool, dropped: bool = False) -> None:
         """Sara's audio length next to her word count (demo note #4): what you hear and what you read are two
@@ -393,11 +656,13 @@ class LiveCall:
 
     @staticmethod
     def _lookup_progress(kind: str, data: dict) -> dict | None:
-        """Send only approved stage names and an opaque request identifier to the progress UI."""
+        """Publish the screened topic and actual stages without internal names."""
         if not (request_id := data.get("request_id")):
             return None
         event = {"type": "work_progress", "request_id": request_id}
         if kind == "lookup_started":
+            if data.get("topic"):
+                event["topic"] = data["topic"]
             return event | {"phase": "start", "stage": "checking", "language": data["language"]}
         if kind == "lookup_finished":
             return event | {"phase": "end"}

@@ -4,7 +4,7 @@
 export type ServerMessage =
   | { type: "text"; text: string; partial?: boolean; role?: string }
   | { type: "audio"; data: string; mime_type?: string }
-  | { type: "work_progress"; request_id: string; phase: "start"; stage: WorkStage; language: string }
+  | { type: "work_progress"; request_id: string; phase: "start"; stage: WorkStage; language: string; topic?: string }
   | { type: "work_progress"; request_id: string; phase: "update"; stage: WorkStage }
   | { type: "work_progress"; request_id: string; phase: "end" }
   | { type: "connection_lost" }
@@ -20,7 +20,7 @@ export type ServerMessage =
   | { type: "provenance" };
 
 export type WorkStage = "checking" | "order" | "return_or_refund" | "policy" | "product" | "refund" | "delayed";
-export type WorkProgress = { requestId: string; stage: WorkStage; language: string };
+export type WorkProgress = { requestId: string; stage: WorkStage; language: string; topic?: string };
 
 export type Line = { id: number; role: "caller" | "sara" | "system"; text: string; final: boolean };
 export type CallEvent = { id: number; kind: string; data: Record<string, unknown>; at: number };
@@ -88,7 +88,7 @@ export function reduce(state: CallState, msg: ServerMessage): CallState {
       return state.progress ? { ...state, progress: null } : state;
     case "work_progress":
       if (msg.phase === "start") {
-        return { ...state, progress: { requestId: msg.request_id, stage: msg.stage, language: msg.language } };
+        return { ...state, progress: { requestId: msg.request_id, stage: msg.stage, language: msg.language, topic: msg.topic } };
       }
       if (state.progress?.requestId !== msg.request_id) return state;
       return { ...state, progress: msg.phase === "end" ? null : { ...state.progress, stage: msg.stage } };

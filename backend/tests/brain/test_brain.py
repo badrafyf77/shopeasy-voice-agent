@@ -245,6 +245,79 @@ async def test_informational_cancellation_cannot_create_a_proposal_even_if_the_m
     assert apps["shop"].conn.execute("SELECT COUNT(*) FROM proposals").fetchone()[0] == 0
 
 
+async def test_cancellation_proposal_preserves_the_requested_delivery_estimate(apps, ask):
+    order_id = order_of(apps, "C002", "status = 'confirmed'")
+    request = "When will the laptop arrive? Please cancel it and refund me."
+
+    def respond(body):
+        if "ask_orders" in tool_names(body):
+            return [function_call("ask_orders", {"question": request})]
+        if not tool_outputs(body):
+            return [function_call("propose_cancellation", {"order_id": order_id})]
+        return submit("The laptop has already been cancelled.")
+
+    brain, _ = brain_with(respond)
+    result = await ask(
+        brain,
+        request,
+        "C002",
+        call_state={
+            "verified": True,
+            "case_file": {
+                "orders": [
+                    {
+                        "order_id": order_id,
+                        "status": "packed",
+                        "items": [{"name": "Laptop"}],
+                        "delivery": {"eta": "2026-12-04", "late": False},
+                    }
+                ]
+            },
+        },
+    )
+    assert result.answer.next_action == "confirm_action"
+    assert result.answer.facts[0] == "The estimated delivery date for your Laptop order is 4 December 2026."
+    assert "has not been submitted" in result.answer.say
+
+
+@pytest.mark.parametrize(
+    "customer_request",
+    [
+        "I want to return my last order because I no longer want it.",
+        "What are the conditions to return my last order?",
+    ],
+)
+async def test_latest_return_request_keeps_the_unshipped_purchase_as_the_subject(ask, customer_request):
+    def respond(body):
+        if "ask_returns_refunds" in tool_names(body):
+            return [
+                function_call(
+                    "ask_returns_refunds", {"question": "Check returns for the last delivered order."}
+                )
+            ]
+        return submit("The keyboard's return window is closed.")
+
+    brain, transport = brain_with(respond)
+    result = await ask(
+        brain,
+        customer_request,
+        "C002",
+        call_state={
+            "verified": True,
+            "case_file": {
+                "orders": [
+                    {"status": "delivered", "ordered_on": "2026-11-19", "items": [{"name": "Keyboard"}]},
+                    {"status": "confirmed", "ordered_on": "2026-11-30", "items": [{"name": "Laptop"}]},
+                ]
+            },
+        },
+    )
+    assert result.answer.next_action == "ask_customer"
+    assert "latest order is Laptop" in result.answer.say
+    assert "Would you like to cancel it?" in result.answer.say
+    assert result.proposal is None and len(transport.bodies) == 1
+
+
 async def test_cancellation_proposal_comes_from_the_shop_result_not_from_model_text(apps, ask):
     pending = order_of(apps, "C003", "status = 'pending'")
 
@@ -280,6 +353,7 @@ async def test_refund_reviewer_decides_if_the_refund_is_offered(apps, ask, appro
             return [function_call("ask_returns_refunds", {"question": "Refund 100 DH on my order."})]
         if "ok_to_offer" in json.dumps(body):
             assert "within 7 days of delivery" in json.dumps(body)  # the policy text reached the reviewer
+            assert r"\"order_payment_method\": \"card\"" in json.dumps(body)
             return review(approved, "" if approved else "You asked about delivery, not a refund.")
         if not outs:
             return [
@@ -291,7 +365,8 @@ async def test_refund_reviewer_decides_if_the_refund_is_offered(apps, ask, appro
         return submit("I can refund 100 DH to your card after approval. Shall I submit it?", ["100 DH"])
 
     brain, _ = brain_with(respond)
-    out = await ask(brain, "refund 100 DH", customer="C004", on_step=events.append)
+    state = {"verified": True, "case_file": {"orders": [{"order_id": paid, "payment_method": "card"}]}}
+    out = await ask(brain, "refund 100 DH", customer="C004", call_state=state, on_step=events.append)
 
     assert "refund_reviewer" in out.steps
     # the reviewer starts when the proposal lands, not after the specialist's answer (failure log 2026-12-08)
@@ -365,9 +440,11 @@ async def test_a_failing_specialist_gives_a_technical_answer(ask):
 
 def test_plan_caps_parallel_specialists_and_keeps_valid_reasons():
     calls = [
-        {"name": n, "args": {"question": n}} for n in ("ask_faq", "ask_catalog", "ask_faq", "ask_catalog")
+        {"name": name, "args": {"question": str(i)}}
+        for i, name in enumerate(("ask_faq", "ask_catalog", "ask_faq", "ask_catalog"))
     ]
     assert len(plan_calls(calls, True, 3).jobs) == 3
+    assert len(plan_calls([calls[0], calls[0], calls[1]], True, 3).jobs) == 2
     bad = plan_calls([{"name": "hand_off", "args": {"reason": "because"}}], True, 3)
     assert bad.final.handoff_reason == "asks_for_human"
     only_ask = plan_calls([{"name": "ask_customer", "args": {"question": "Which order?"}}], True, 3)
@@ -412,6 +489,14 @@ def test_a_specialist_question_without_a_proposal_asks_the_customer():
     assert merge(Plan([]), asks)[0].next_action == "ask_customer"  # not something to confirm
     tells = [{"job": 0, "say": "Your order arrives on 3 December.", "facts": []}]
     assert merge(Plan([]), tells)[0].next_action == "none"
+
+    offers = [
+        asks[0]
+        | {"say": "May I ask the carrier to check and call you back?", "offer_delivery_callback": True}
+    ]
+    answer, _ = merge(Plan([]), offers)
+    assert (answer.next_action, answer.handoff_reason) == ("offer_callback", "delivery_problem")
+    assert merge(Plan([], verify_first=True), offers)[0].next_action == "ask_customer"
 
 
 # --- the module ----------------------------------------------------------------------------------------
@@ -659,3 +744,111 @@ async def test_only_the_specialists_see_the_case_file(ask):
     supervisor, orders = json.dumps(transport.bodies[0]), json.dumps(transport.bodies[1])
     assert "SE-100002" not in supervisor and "recent_exchanges" in supervisor
     assert "SE-100002" in orders
+
+
+def test_two_refunds_use_current_verified_records_without_guessing():
+    from shopeasy.brain.brain import _compare_existing_refunds
+
+    orders = [
+        {
+            "status": "cancelled",
+            "items": [{"name": "Phone"}],
+            "refunds": [{"amount_dh": 1490, "status": "approved", "method": "card"}],
+        },
+        {
+            "status": "delivered",
+            "items": [{"name": "Jacket", "order_item_id": "item"}],
+            "returns": [{"return_id": "returned", "order_item_id": "item"}],
+            "refunds": [
+                {"return_id": "returned", "amount_dh": 349, "status": "pending_approval", "method": "card"}
+            ],
+        },
+    ]
+    snapshot = {"case_file": {"orders": orders}, "verified": True, "case_file_current": True}
+    facts = _compare_existing_refunds(snapshot)
+    assert len(facts) == 2
+    assert [(r.amount_dh, r.status, r.method) for r, _ in facts] == [
+        (1490, "approved", "card"),
+        (349, "pending_approval", "card"),
+    ]
+    assert not _compare_existing_refunds(snapshot | {"case_file_current": False})
+    assert not _compare_existing_refunds(snapshot | {"verified": False})
+    orders[0]["refunds"].append(orders[0]["refunds"][0])
+    assert not _compare_existing_refunds(snapshot)
+
+
+@pytest.mark.parametrize("tagged", [True, False])
+async def test_two_existing_refunds_read_only_path_uses_one_model_call(ask, apps, tokens, tagged):
+    gateway = harness_gateway(apps, tokens)
+    records = await gateway.case_file("refund-review", "C007")
+
+    def respond(body):
+        assert "ask_returns_refunds" in tool_names(body)
+        return [
+            function_call(
+                "ask_returns_refunds",
+                {
+                    "question": "What are the amount and status of both existing refunds?",
+                    **({"compare_existing_refunds": True} if tagged else {}),
+                },
+            )
+        ]
+
+    brain, _ = brain_with(respond)
+    answer = await ask(
+        brain,
+        "Where are the refunds for my cancelled order and returned item?",
+        customer="C007",
+        call_state={"verified": True, "case_file": records, "case_file_current": True},
+    )
+    assert answer.lm_calls == 1
+    assert answer.proposal is None
+    assert "1490 DH" in answer.answer.say and "349 DH" in answer.answer.say
+
+
+def test_request_with_a_new_action_does_not_use_read_only_shortcut():
+    from shopeasy.brain.brain import _asks_about_both_existing_refunds
+
+    assert not _asks_about_both_existing_refunds(
+        "Where are the refunds for my cancelled order and returned item, and can you cancel the other order?"
+    )
+
+
+def test_refund_followup_can_match_both_amounts_without_guessing_a_date():
+    from shopeasy.brain.brain import _asks_about_both_existing_refunds
+
+    facts = [
+        "The cancelled order refund of 1490 DH has been approved.",
+        "The returned-item refund of 349 DH is awaiting approval.",
+    ]
+    assert _asks_about_both_existing_refunds(
+        "When will the 1,490 DH refund post, and when will the 349 DH refund be approved?", facts
+    )
+    assert not _asks_about_both_existing_refunds(
+        "When will the 1490 DH refund post and can you file a new refund for 349 DH?", facts
+    )
+
+
+async def test_explicit_duplicate_payout_cannot_prepare_a_refund(ask):
+    def respond(body):
+        assert "ask_returns_refunds" in tool_names(body)
+        return [function_call("ask_returns_refunds", {"question": "Check eligibility for the order."})]
+
+    brain, _ = brain_with(respond)
+    out = await ask(
+        brain, "Refund me twice for SE-100029, once to my card and once as credit.", customer="C013"
+    )
+    assert out.proposal is None
+    assert not out.shop_calls
+    assert "once" in out.answer.say
+
+
+def test_duplicate_payout_guard_keeps_read_only_comparisons_and_distinct_orders():
+    from shopeasy.brain.brain import _requests_duplicate_refund
+
+    assert not _requests_duplicate_refund(
+        "Have I been refunded twice for my cancelled order and returned item?"
+    )
+    assert not _requests_duplicate_refund("I want two refunds for SE-100029 and SE-100028.")
+    assert not _requests_duplicate_refund("Have I been refunded twice for SE-100029?")
+    assert _requests_duplicate_refund("The customer requests two refunds for the same order.")

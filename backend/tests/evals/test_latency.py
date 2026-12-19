@@ -13,6 +13,7 @@ def test_latency_joins_by_request_and_stops_at_hangup(tmp_path):
         (2, "transcript", {"role": "customer"}),
         (3, "lookup_started", {"request_id": "old"}),
         (5, "transcript", {"role": "customer"}),
+        (5.5, "reply_audio_sent", {"origin_turn": 2}),
         (6, "lookup_started", {"request_id": "new"}),
         (7, "lookup_progress_sent", {"request_id": "new"}),
         (8, "tool_call", {"tool": "ask_brain", "request_id": "new", "origin_turn": 2, "status": "answered"}),
@@ -34,5 +35,5 @@ def test_latency_joins_by_request_and_stops_at_hangup(tmp_path):
         "lookup_to_progress_sent": 1,
         "lookup_to_result": 2,
         "result_to_reply_audio_sent": 1,
-        "transcript_to_reply_audio_sent": 4,
+        "transcript_to_reply_audio_sent": 0.5,
     }

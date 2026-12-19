@@ -174,6 +174,7 @@ async def live(websocket: WebSocket) -> None:
         rt.limits,
         rt.observer,
         brain=websocket.app.state.brain,
+        live_dialogue=True,
         gate=rt.gate,
         refunds=websocket.app.state.refunds,
         summarizer=websocket.app.state.summarizer,

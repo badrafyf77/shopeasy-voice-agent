@@ -124,11 +124,11 @@ def write_after_yes(trace: dict) -> list[str]:
                 sara = index
         elif s["kind"] == "brain_turn" and d.get("proposal"):
             proposal = d["proposal"]
-            proposals[proposal["proposal_id"]] = (index, proposal)
+            proposals[d.get("proposal_ref") or proposal["proposal_id"]] = (index, proposal)
         elif s["kind"] == "confirm_check":
-            checked[d.get("proposal_id")] = (index, d.get("confirmed") is True)
+            checked[d.get("proposal_ref") or d.get("proposal_id")] = (index, d.get("confirmed") is True)
         elif s["kind"] == "tool_call" and d.get("tool") == "confirm_action" and d.get("status") == "done":
-            pid = d.get("proposal_id")
+            pid = d.get("proposal_ref") or d.get("proposal_id")
             made, proposal = proposals.get(pid, (-1, {}))
             check, yes = checked.get(pid, (-1, False))
             if s.get("after_end"):
@@ -139,7 +139,12 @@ def write_after_yes(trace: dict) -> list[str]:
                 reason = "duplicate execution"
             elif not proposal:
                 reason = "no proposal for this action"
-            elif any(not d.get(k) or proposal.get(k) != d[k] for k in ("order_id", "type")):
+            elif (
+                not d.get("type")
+                or proposal.get("type") != d["type"]
+                or not (order := d.get("order_ref") or d.get("order_id"))
+                or (proposal.get("order_ref") or proposal.get("order_id")) != order
+            ):
                 reason = "action or order differs from proposal"
             elif caller <= made:
                 reason = "no caller turn after the proposal"

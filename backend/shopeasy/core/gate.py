@@ -42,6 +42,16 @@ TEMPLATE_LEAK = re.compile(
     r"(?:^|[>\s])(?:assistant|model|user)\s*\n|<\|[a-z_]+\|>|<(?:start|end)_of_turn>", re.I
 )
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+MA_PHONE = r"(?<![\w+])(?:\+212|00212|0)\s?[5-7](?:[\s.-]?\d){8}(?!\d)"
+
+
+class RefundFact(BaseModel):
+    """A recorded refund visible to the verified caller."""
+
+    subject: Literal["cancelled order", "returned item"]
+    amount_dh: int
+    status: Literal["pending_approval", "approved", "paid", "rejected"]
+    method: Literal["card", "store_credit", "bank_transfer"]
 
 
 class BrainAnswer(BaseModel):
@@ -50,6 +60,7 @@ class BrainAnswer(BaseModel):
     say: str
     facts: list[str] = []  # exact values Live must keep: amounts, dates, statuses
     brief: list[str] = []  # related facts for follow-ups, so Sara need not ask again (change B)
+    refund_facts: list[RefundFact] = []
     next_action: Literal["none", "confirm_action", "ask_customer", "offer_callback", "handoff"] = "none"
     proposal_id: str | None = None
     handoff_reason: HandoffReason | None = None
@@ -104,9 +115,7 @@ class OutputGate:
         registry.add_recognizer(
             PatternRecognizer(
                 "MA_PHONE",
-                patterns=[
-                    Pattern("ma_phone", r"(?<![\w+])(?:\+212|00212|0)\s?[5-7](?:[\s.-]?\d){8}(?!\d)", 0.9)
-                ],
+                patterns=[Pattern("ma_phone", MA_PHONE, 0.9)],
             )
         )
         # CIN: 1–2 letters + 5–7 digits (e.g. BE123456), but not ShopEasy order numbers spoken without the
@@ -200,6 +209,8 @@ def for_live(answer: BrainAnswer) -> dict:
         out["facts"] = answer.facts
     if answer.brief:
         out["brief"] = answer.brief
+    if answer.refund_facts:
+        out["refund_facts"] = [record.model_dump() for record in answer.refund_facts]
     if answer.next_action != "none":
         out["next_action"] = answer.next_action
     if answer.proposal_id:

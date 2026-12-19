@@ -15,7 +15,9 @@ live:
 ask_brain:
   progress_update_s: 12   # "still working" update to Live after this (5 s made Sara repeat "I'm looking" on real
                           # calls; 3 s made answers wait, plan 8.4)
-  timeout_s: 30           # a brain turn took 17–20 s on 2026-12-08 (4 LM calls at 4–7 s); then one retry, then a ticket
+  timeout_s: 20           # per attempt; a retry must fit within the same caller-turn budget
+  turn_budget_s: 28       # includes spoken lead-in and tool execution, leaving time to speak
+  min_retry_s: 5          # skip a retry when too little of the budget remains
 call:
   warning_min: 13
   end_min: 15

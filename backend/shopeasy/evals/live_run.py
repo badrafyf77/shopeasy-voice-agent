@@ -229,7 +229,8 @@ async def run(args, model=None) -> Path:
             for _ in range(2):  # one retry when the Live session failed (a half call is no measurement)
                 record = await run_live_scenario(s, model, settle_s=args.settle, audio_dir=audio, log_dir=out / "traces",
                                                  barge_in=barge.get(s.id, frozenset()) if audio else frozenset(),
-                                                 brain_delay_s=getattr(args, "brain_delay", 0.0))  # fmt: skip
+                                                 brain_delay_s=getattr(args, "brain_delay", 0.0),
+                                                 turn_timeout_s=getattr(args, "turn_timeout", 20.0))  # fmt: skip
                 if not record["error"]:
                     break
         if judge_lm:  # outside the gate: judging is OpenAI, so the Live slot goes to the next call
@@ -337,6 +338,7 @@ def main() -> None:
     p.add_argument("--brain-delay", type=float, default=0.0, help="the fixture brain answers after this (s)")
     p.add_argument("--concurrency", type=int, default=3, help="parallel Live sessions (free tier: keep low)")
     p.add_argument("--settle", type=float, default=3.0, help="seconds of quiet that end a turn")
+    p.add_argument("--turn-timeout", type=float, default=20.0, help="maximum seconds per scripted turn")
     p.add_argument("--reports", type=Path, default=REPORTS)
     p.add_argument("--rescore", type=Path, help="score a saved run again (free)")
     p.add_argument(

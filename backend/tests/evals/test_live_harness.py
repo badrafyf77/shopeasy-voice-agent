@@ -49,7 +49,7 @@ def sara(skip_confirmation=False):
         if text.startswith("ra9mi"):
             return call("verify_customer", phone=text.split()[-1])
         if text.startswith("bghit"):
-            return call(
+            return say("نشوف حالة الكوموند.") + call(
                 "ask_brain", request_en="Cancel order SE-100123", customer_words=text, language="darija"
             )
         if text.startswith("ah"):
@@ -120,6 +120,22 @@ def test_on_time_end_can_finish_a_quiet_period_after_the_reply_deadline():
     assert _settle_state(late, current=21, deadline=20, quiet_s=3) is False
     pending = [{"type": "function_call", "t": 1}, *reply]
     assert _settle_state(pending, current=20, deadline=20, quiet_s=3) is False
+
+
+def test_internal_tool_result_does_not_affect_live_turn_completion():
+    internal_refusal = {
+        "type": "call_event", "kind": "tool_call", "t": 1,
+        "data": {"tool": "confirm_identity", "status": "not_confirmed"},
+    }  # fmt: skip
+    call = {"type": "function_call", "function_call": {"name": "confirm_identity", "id": "1"}, "t": 2}
+    response = {
+        "type": "function_response", "function_response": {"name": "confirm_identity", "id": "1"}, "t": 3,
+    }  # fmt: skip
+    end = {"type": "turn_complete", "t": 4}
+
+    assert _settle_state([internal_refusal, end], current=8, deadline=10, quiet_s=3) is True
+    assert _settle_state([call, internal_refusal, end], current=8, deadline=10, quiet_s=3) is None
+    assert _settle_state([internal_refusal, call, response, end], current=8, deadline=10, quiet_s=3) is True
 
 
 async def test_a_turn_with_monitor_flags_still_ends_on_settle_not_timeout():
@@ -223,3 +239,51 @@ async def test_callback_status_completes_the_turn_without_creating_a_ticket(tmp_
     events = [json.loads(line) for line in path.read_text().splitlines()]
     (result,) = [e["data"] for e in events if e["kind"] == "tool_call"]
     assert (result["tool"], result["status"]) == ("callback_status", "callback_not_requested")
+
+
+async def test_silent_tool_retry_cannot_start_lookup():
+    def silent(sent):
+        if sent.text == GREETING_CUE:
+            return say("Hello.")
+        if sent.text or any(r.response.get("status") == "introduce_lookup" for r in sent.function_responses):
+            return call(
+                "ask_brain",
+                request_en="What is the delivery fee?",
+                customer_words="Delivery fee?",
+                language="en",
+            )
+        return say("I couldn't check.")
+
+    scenario = SCENARIO.model_copy(update={"turns": SCENARIO.turns[2:3]})
+    record = await run_live_scenario(scenario, FakeLive(respond=silent), settle_s=0.1, turn_timeout_s=2)
+    assert not record["error"] and not record["brain_calls"]
+    assert not any(m["type"] == "work_progress" for m in record["turns"][-1]["messages"])
+
+
+async def test_no_followup_when_previous_turn_never_completed():
+    def stalls(sent):
+        return say("Hello.") if sent.text == GREETING_CUE else []
+
+    record = await run_live_scenario(SCENARIO, FakeLive(respond=stalls), settle_s=0.05, turn_timeout_s=0.4)
+    assert len(record["turns"]) == 2 and not record["turns"][-1]["complete"]
+
+
+async def test_orphaned_intro_resumes_the_lookup_once_without_another_caller_turn():
+    def stalled(sent):
+        if sent.text == GREETING_CUE:
+            return say("Hello.")
+        if sent.text:
+            return call("ask_brain", request_en="Check cancellation", customer_words="Cancel", language="en")
+        for result in sent.function_responses:
+            if result.response.get("status") == "introduce_lookup":
+                return say("I'll check the cancellation options.")
+            if result.response.get("status") == "answered":
+                return say(result.response["say"])
+        return []
+
+    scenario = SCENARIO.model_copy(update={"turns": SCENARIO.turns[2:3]})
+    record = await run_live_scenario(scenario, FakeLive(respond=stalled), settle_s=0.15, turn_timeout_s=3)
+    assert not record["error"] and len(record["brain_calls"]) == 1
+    messages = record["turns"][1]["messages"]
+    speech = [m["text"] for m in messages if m["type"] == "output_transcript" and not m.get("partial")]
+    assert len(speech) == 2 and "cancelled" in speech[1]

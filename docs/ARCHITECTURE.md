@@ -96,8 +96,13 @@ Status queryable on later calls through get_order.
 
 ## 3. Call progress and tool results
 
-Sara receives one final `ask_brain` tool response. The call shows a temporary progress indicator in the
-caller's language, driven by active lookup stages. Live output during the lookup is muted, and audio is
+Before a new shop lookup, Sara generates one short spoken introduction about the caller's question.
+The endpoint and replay runners both require Sara to speak on the current caller turn. A silent request triggers one reminder. If Sara ends the turn after speaking the introduction without retrying, a single internal cue asks her to resume. It cannot count as a caller turn or consent. A caller interruption clears the pending reminder. A second silent attempt returns a technical problem without querying the shop or starting the indicator. The guard checks transcript order. Human listening still matters for naturalness and playback.
+After a phone lookup, an identity confirmation needs a new caller reply following Sara's speech. Positive confirmation also needs an affirmative transcript. Earlier self-identification and an unrelated question do not suffice. Verification resets the introduction check for the pending lookup.
+For a long delivery callback offer, Sara receives the full details as reference and is asked to summarize the current status and ask for consent in two short sentences.
+After a callback offer or a read-only answer, four seconds without Live output triggers a single internal reminder to speak the result. Speech, a caller interruption, another tool call or call teardown cancels the timer. These reminders neither supply customer words nor advance confirmation state.
+The screen shows a filtered topic supplied by Live and the current lookup stage in the
+caller's language. Live output during the lookup is muted, and audio is
 held until its text starts. Returning the final tool response together prevents
 a generated filler timed against a separate pending status from occupying the answer turn.
 
@@ -134,8 +139,8 @@ Measured on real audio (Phase 8, `docs/evals/l3-audio.md`): filler ✓; first au
 |---|---|
 | Specialist ReAct turns | 4 |
 | Specialists in parallel | 3 |
-| `ask_brain` timeout | 30 s → apology and one retry; a second 30 s timeout → apology + ticket (Phase 13: 12 s was below a normal brain turn) |
-| `ask_brain` progress | Recorded notice with caption at lookup start. Further notices at 8, 20, 36, 56 and 80 seconds while the lookup is active. |
+| `ask_brain` timeout | 20 s per attempt inside 28 s from the caller turn. Retry only with at least 5 s left. On timeout offer a callback and create the ticket after consent. |
+| `ask_brain` progress | One contextual introduction before work, then visual progress on actual stage changes until completion or interruption. |
 | `ask_brain` per customer turn | 1: a repeat for the same turn gets `already_asked` and runs nothing (Phase 13) |
 | Call length | warning at 13 min, end at 15 min |
 | Injection attempts | the 3rd ends the call |

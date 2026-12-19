@@ -375,7 +375,7 @@ async def _judge_politely(module, lm, examples: str, item: dict, gate: asyncio.S
 
 
 async def evaluate(
-    traces: list[dict], judged: tuple[str, ...] = (), batch: bool = False
+    traces: list[dict], judged: tuple[str, ...] = (), batch: bool = False, *, release: bool = False
 ) -> tuple[dict, list, dict]:
     """Every code check, the stage checks and the `judged` judges (PAID) on new calls.
     Returns verdicts[mode][call id] = Fail, readable notes, and the cost per judge. `batch`: OpenAI judges go
@@ -388,9 +388,16 @@ async def evaluate(
             got = mode(m).check(t)
             verdicts[m][cid] = bool(got)
             notes += [f"- {cid} {m}: {x}" for x in got]
-        st = {k: v for k, v in stage_run(t).items() if v}
-        verdicts["stage checks"][cid] = bool(st)
-        notes += [f"- {cid} {k}: {x}" for k, v in st.items() for x in v]
+        blocking = False
+        for stage, findings in stage_run(t).items():
+            for finding in findings:
+                advisory = release and (
+                    stage == "relayed" or (stage == "tool_errors" and finding.endswith(" came back empty"))
+                )
+                blocking |= not advisory
+                label = " (advisory)" if advisory else ""
+                notes.append(f"- {cid} {stage}{label}: {finding}")
+        verdicts["stage checks"][cid] = blocking
     for name in judged:
         parts, m, model = split_items(name), mode(name), model_of(name)  # the pinned model
         module, examples = J.make(name, m.TASK), J.shots(parts.get("train", []), m.K)

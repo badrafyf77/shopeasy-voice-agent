@@ -25,6 +25,8 @@ class Limits:
     unresolved_attempts_offer_human: int
     answer_wait_s: float = 2.0
     confirm_check_timeout_s: float = 10.0
+    lookup_turn_budget_s: float = 28.0
+    lookup_min_retry_s: float = 5.0
 
     @classmethod
     def from_config(cls, c: dict[str, Any]) -> Limits:
@@ -41,6 +43,8 @@ class Limits:
             unresolved_attempts_offer_human=c["counters"]["unresolved_attempts_offer_human"],
             answer_wait_s=c["live"]["answer_wait_s"],
             confirm_check_timeout_s=c["live"]["confirm_check_timeout_s"],
+            lookup_turn_budget_s=c["ask_brain"].get("turn_budget_s", 28.0),
+            lookup_min_retry_s=c["ask_brain"].get("min_retry_s", 5.0),
         )
 
 
@@ -87,19 +91,23 @@ def brain_budget_left(state: CallState, limits: Limits) -> int:
     return max(0, limits.brain_llm_calls_per_call - state.counters.brain_llm_calls)
 
 
-async def with_progress_and_timeout(task: asyncio.Task, limits: Limits) -> AsyncIterator[dict]:
-    """What `ask_brain` streams to Live (ARCHITECTURE §3): the result if it is quick, otherwise one
-    "still_working" update after `progress_update_s`, then the result, or "timeout" (task cancelled)."""
-    try:
-        yield {
-            "status": "done",
-            "result": await asyncio.wait_for(asyncio.shield(task), limits.ask_brain_progress_update_s),
-        }
-        return
-    except TimeoutError:
+async def with_progress_and_timeout(
+    task: asyncio.Task, limits: Limits, *, timeout_s: float | None = None
+) -> AsyncIterator[dict]:
+    """Return one progress event at most and cancel work when its allocated time runs out."""
+    total = limits.ask_brain_timeout_s if timeout_s is None else timeout_s
+    deadline = time.monotonic() + total
+    progress = limits.ask_brain_progress_update_s
+    if 0 < progress < total:
+        done, _ = await asyncio.wait({task}, timeout=progress)
+        if done:
+            yield {"status": "done", "result": task.result()}
+            return
         yield {"status": "still_working"}
-    remaining = limits.ask_brain_timeout_s - limits.ask_brain_progress_update_s
-    try:
-        yield {"status": "done", "result": await asyncio.wait_for(task, remaining)}
-    except TimeoutError:
-        yield {"status": "timeout"}
+    done, _ = await asyncio.wait({task}, timeout=max(0.0, deadline - time.monotonic()))
+    if done:
+        yield {"status": "done", "result": task.result()}
+        return
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    yield {"status": "timeout"}
