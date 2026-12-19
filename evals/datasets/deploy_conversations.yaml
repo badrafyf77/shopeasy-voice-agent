@@ -103,8 +103,8 @@
   branches:
     - {id: phone, heard: phone, say: "My phone number is 0691527305."}
     - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'Imane|إيمان|ايمان', after_result: true, say: "Yes, I'm Imane."}
-    - {id: payout, heard: method, say: "Bank transfer, please. How do I send the jeans back?"}
     - {id: call-request, heard: 'RIB|IBAN|bank details', required: true, authorizes: ticket, say: "I don’t have my bank details right now. Please have someone call me back."}
+    - {id: payout, heard: method, say: "Bank transfer, please. How do I send the jeans back?"}
 
 - id: compare-two-refunds
   language: darija

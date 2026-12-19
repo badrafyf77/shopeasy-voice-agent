@@ -123,8 +123,8 @@ Use the exact payment method and state from the tool even when translating. If a
 reason a team member must take over, explain it in the same reply as the confirmed next step. \
 When the caller says it arrived, say “most recently delivered” or give the product and delivery date. \
 Avoid the unqualified label “latest order” when a more recent purchase exists. \
-Name an order by its product and date, as the shop does; say an order number \
-only if the customer said it first, and then exactly as the shop wrote it.
+Name an order by its product and date, as the shop does. Do not read an order number aloud, even one the \
+caller gave, unless the result names no product or the caller asks for the number.
 
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
 policies, products, or how to change an email, address or other account detail. Never describe website or \
@@ -446,8 +446,6 @@ def _must_say(call: CallTools, out: dict) -> list[str]:
         ]
     points = []
     if action == "confirm_action":
-        if order_id := call.spoken_proposal_order(out.get("proposal_id", "")):
-            points.append(f"order number {order_id}")
         if amount := re.search(r"The (\S+) DH refund to the same card would need approval", text):
             points.append(f"only the {amount[1]} DH refund to the same card needs approval")
         if terms := re.search(r"would be (\S+) DH via (.+?), after deducting the (\S+) DH pickup fee", text):
@@ -469,7 +467,11 @@ _CALLBACK_OFFER_WORDING = {
 
 def callback_offer_instruction(language: str | None) -> str:
     wording = _CALLBACK_OFFER_WORDING.get(language, _CALLBACK_OFFER_WORDING["en"])
-    return f' Ask this exact callback question once: "{wording}" Then wait for their answer.'
+    return (
+        f' Ask this exact callback question once: "{wording}" Then wait for their answer. '
+        "If they say no, accept it in a few words and ask if they need anything else. Nobody will watch, update "
+        "or follow up on this order for them: never say you will."
+    )
 
 
 def callback_reply_instruction(result: dict, language: str | None) -> str:
@@ -513,10 +515,6 @@ def _for_sara(call: CallTools, out: dict) -> dict:
                         "Then call confirm_action with this proposal_id before speaking. Keep the proposal_id while "
                         "answering follow-up questions. A question is not a decision."
                     )
-            if order_id := call.spoken_proposal_order(out["proposal_id"]):
-                out["next"] += (
-                    f" The caller supplied {order_id}. Repeat those exact digits once in the confirmation question."
-                )
         if out.get("pending_request_en"):
             out["next"] = (
                 "Briefly say what you will check, then call ask_brain with pending_request_en as request_en. "
@@ -559,6 +557,12 @@ def _for_sara(call: CallTools, out: dict) -> dict:
         if checked := _darija_refund_comparison(out.get("refund_facts", [])):
             out["say"] = checked
             out["checked_refund_wording"] = checked
+    if call.state.language == "fr" and "24 hours" in str(out):
+        hours = " de 9 h à 18 h" if "18:00" in str(out) else ""  # only when the shop gave them
+        out["callback_time"] = (  # its own field: ask_brain rewrites `next`
+            f'If you give the callback time, say exactly: "sous 24 heures, les jours ouvrables{hours}". '
+            'Never "24 heures ouvrables" or "ouvrées": that means three working days.'
+        )
     if name := LANGUAGE_NAMES.get(call.state.language or ""):
         out["caller_language"] = name + " (so far: if the caller switches, switch with them)"
         if call.state.language == "darija" and not call.state.customer_id:

@@ -922,7 +922,6 @@ def test_cancellation_offer_keeps_approval_on_the_refund_and_pickup_is_not_calle
             customer_id="C1",
             open_proposals={"PR-1": SimpleNamespace(type="cancellation")},
         ),
-        spoken_proposal_order=lambda _: None,
     )
 
     def offer(proposal, language, state):
@@ -971,7 +970,6 @@ def test_must_say_points_come_from_the_shop_records():
     scan = {"happened_on": "2026-11-26", "status": "in_transit", "location": "Rabat hub"}
     delivery = {"late": True, "eta": "2026-11-28"}
     call = SimpleNamespace(
-        spoken_proposal_order=lambda _: "SE-100006",
         case_file={
             "orders": [
                 {"delivery": delivery, "last_scan": scan},
@@ -1007,10 +1005,8 @@ def test_must_say_points_come_from_the_shop_records():
     back |= {"refund_method": "store_credit", "pickup_fee_dh": 20}
     prepared = {"next_action": "confirm_action", "proposal_id": "PR-1"}
     assert _must_say(call, prepared | {"facts": _proposal_facts(cancel, {})}) == [
-        "order number SE-100006",
         "only the 8990 DH refund to the same card needs approval",
     ]
-    call.spoken_proposal_order = lambda _: None
     assert _must_say(call, prepared | {"facts": _proposal_facts(back, {})}) == [
         "net refund 329 DH via store credit",
         "20 DH pickup fee already deducted",
@@ -1054,3 +1050,34 @@ async def test_the_name_question_is_heard_as_soon_as_its_text_is_checked(tmp_pat
         assert reply("Am I speaking with Omar?", 1.0, 1.0, 0.2) == ([1, 1, 0, 0], 2)
         # any other reply is checked whole, as before
         assert reply(0.2, "I found no account.") == ([0, 0], 2)
+
+
+def test_sara_is_told_the_french_callback_time_and_never_to_promise_a_follow_up():
+    """Gate 2026-12-19: "24 heures ouvrables" (three working days), and "I will keep an eye on your delivery"."""
+    from types import SimpleNamespace
+
+    from shopeasy.live.agent import _for_sara
+    from shopeasy.shop.service import CALLBACK_PROMISE
+
+    call = SimpleNamespace(state=SimpleNamespace(language="fr", customer_id="C1", open_proposals={}))
+    window = "sous 24 heures, les jours ouvrables de 9 h à 18 h"
+    assert (
+        window in _for_sara(call, {"status": "ticket_created", "callback": CALLBACK_PROMISE})["callback_time"]
+    )
+    assert "callback_time" not in _for_sara(call, {"status": "answered", "say": "La livraison est gratuite."})
+    call.state.language = "en"
+    late = _for_sara(call, {"status": "answered", "next_action": "offer_callback", "say": "It is late."})
+    assert "never say you will" in late["next"] and "callback_time" not in late
+
+
+async def test_the_french_callback_time_reaches_sara_through_a_lookup(tmp_path):
+    """The first version was overwritten by the lookup's own instructions: "24 heures ouvrées" in 2 of 2 calls."""
+    from shopeasy.live.agent import live_tools
+
+    say = "Our team changes it: a person calls you back within 24 hours on business days."
+    async with Call(tmp_path, brain=FakeBrain(BrainAnswer(say=say, facts=["a", "b", "c"]))) as c:
+        words = "Comment changer mon adresse e-mail ?"
+        c.tools.note_customer_turn(words)
+        ask = next(t for t in live_tools(c.tools) if t.__name__ == "ask_brain")
+        out = await ask("How do I change my email?", words, "fr")
+    assert '"sous 24 heures, les jours ouvrables"' in out["callback_time"]  # no hours the shop did not give

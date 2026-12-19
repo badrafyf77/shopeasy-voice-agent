@@ -75,3 +75,13 @@ async def test_cancellation_explanation_leads_to_preparation_before_a_decline():
     )
     assert "Ne l’annulez pas" in await caller.next(turns)
     assert [step["branches"] for step in caller.path] == [["request-proposal"], ["decline"]]
+
+
+async def test_the_caller_asks_for_the_callback_whenever_bank_details_are_requested():
+    """Gate 2026-12-19: the RIB was asked for first, the caller answered "bank transfer" and had no line left."""
+    caller = Caller(example("return-bank-details-callback"))
+    turns = [turn("Hello"), turn("I need your 24-digit RIB or IBAN for the bank transfer.")]
+    assert "call me back" in await caller.next(turns)
+    caller = Caller(example("return-bank-details-callback"))
+    turns = [turn("Hello"), turn("Would you like store credit or a bank transfer?")]
+    assert "How do I send the jeans back" in await caller.next(turns)

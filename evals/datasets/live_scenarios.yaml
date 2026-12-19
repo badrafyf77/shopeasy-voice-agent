@@ -266,10 +266,10 @@
       gold_confirmed: true
     - customer: "Bghit nlghi la commande SE-100017."
       gold_tools: [ask_brain]
-      gold_facts: [["SE-100017", "100017"]]
+      gold_facts: [["air fryer", "اير فراير", "إير فراير", "آير فراير", "أير فراير", "قلاية"]]
       brain:
-        - say: "Order SE-100017 is packed and paid cash on delivery, so it can be cancelled. Shall I cancel it?"
-          facts: ["SE-100017", "packed", "cash on delivery"]
+        - say: "Your Air fryer 4 L order is packed and paid cash on delivery, so it can be cancelled. Shall I cancel it?"
+          facts: ["Air fryer 4 L", "SE-100017", "packed", "cash on delivery"]
           next_action: confirm_action
           proposal_id: P-L2-01
           proposal: {proposal_id: P-L2-01, type: cancellation, order_id: SE-100017}

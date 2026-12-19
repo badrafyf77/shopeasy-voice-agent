@@ -499,16 +499,6 @@ class CallTools:
         self._offered_at[ref.proposal_id] = self._turns
         self._offers[ref.proposal_id] = (offer, len(self.said))
 
-    def spoken_proposal_order(self, proposal_id: str) -> str | None:
-        """Return a proposal's order reference only if the caller supplied its exact digits."""
-        proposal = self.state.open_proposals.get(proposal_id)
-        if proposal is None:
-            return None
-        digits = proposal.order_id.removeprefix("SE-")
-        if re.search(r"(?<!\d)" + re.escape(digits) + r"(?!\d)", self._last_customer_words):
-            return proposal.order_id
-        return None
-
     def _remove_proposal(self, proposal_id: str) -> None:
         self.state.open_proposals.pop(proposal_id, None)
         self._offered_at.pop(proposal_id, None)

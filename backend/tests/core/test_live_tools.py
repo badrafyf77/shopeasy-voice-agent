@@ -1350,7 +1350,7 @@ async def test_lookup_stops_retry_when_the_original_turn_has_too_little_time(set
     assert not tools.waiting and not setup[1].tickets
 
 
-async def test_confirmation_mentions_only_the_callers_matching_reference(setup):
+async def test_the_confirmation_never_asks_for_the_order_number_aloud(setup):
     from shopeasy.live.agent import _for_sara
 
     tools = setup[0]
@@ -1360,7 +1360,7 @@ async def test_confirmation_mentions_only_the_callers_matching_reference(setup):
     tools.note_customer_turn("Could you cancel my last order?")
     assert REF.order_id not in _for_sara(tools, response)["next"]
     tools.note_customer_turn("Could you cancel " + REF.order_id + "?")
-    assert REF.order_id in _for_sara(tools, response)["next"]
+    assert REF.order_id not in _for_sara(tools, response)["next"]  # garbled in two gates, 2026-12-19
 
 
 async def test_refund_timing_followup_refreshes_a_cached_case_file(setup):

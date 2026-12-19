@@ -223,3 +223,15 @@ without consent. The independent review of `answers_alone` and `contradicts_itse
 - Waits, median: name question after the phone number 1.3 s, shop answer after the name 4.9 s.
 
 The Director would not fix the garbled number, the script or the promise. It is not needed for this gate.
+
+**Fixes after that gate** (no full gate run yet; checked on single conversations, `evals/reports/fixes-20261219`):
+
+- Orders are named by product. The two instructions that made Sara repeat the caller's order number are gone. Live:
+  the number was read in 1 of 9 calls where the caller gave it, correctly. `cancel-darija-01` now names its product
+  (air fryer) and expects to hear it.
+- After a declined callback Sara accepts and stops: no promised follow-up in 2 of 2 calls.
+- French callback time: "sous 24 heures, les jours ouvrables", with the hours only when the shop gave them. 4 of 4.
+  A first version was overwritten by the lookup's own instructions, a second added hours the shop had not given.
+- `return-bank-details-callback`: the caller asks for the callback as soon as the bank details are requested.
+- Open: `decline-darija-01` is in the locked test set and still expects the order number aloud, so golden case
+  `decline-no-action` scores 0.50 and will fail the next gate until that expectation is changed.
