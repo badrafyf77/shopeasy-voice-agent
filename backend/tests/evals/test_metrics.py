@@ -1,4 +1,4 @@
-"""Metric self-tests (plan 4.8, book D11): every metric on a clearly good output, a clearly bad one, and a
+"""Metric self-tests: every metric on a clearly good output, a clearly bad one, and a
 shortcut that looks right without doing the work."""
 
 import dspy

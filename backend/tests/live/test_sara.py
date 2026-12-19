@@ -339,7 +339,7 @@ def test_tool_results_remind_sara_of_the_language_and_what_to_do_with_the_answer
 
 
 async def test_a_greeting_cut_off_by_the_caller_makes_sara_say_the_call_is_recorded(tmp_path):
-    """Local voice calls (Phase 13): a caller who talks over the greeting never heard that the call is
+    """Local voice calls: a caller who talks over the greeting never heard that the call is
     recorded. The next tool result asks Sara to say it, once."""
     from google.adk.models.llm_response import LlmResponse
     from shopeasy.live.agent import _for_sara
@@ -421,7 +421,7 @@ async def test_saras_audio_length_is_logged_per_turn_and_speech_without_text_is_
         await c.until(lambda: any(m.get("kind") == "transcript_flag" for m in c.messages))
     log = [json.loads(line) for line in (tmp_path / "calls" / "call-1.jsonl").read_text().splitlines()]
     turns = [e["data"] for e in log if e["kind"] == "sara_turn"]
-    assert all(t.pop("held_s") >= 0 for t in turns)  # how long her audio waited for her text (G4)
+    assert all(t.pop("held_s") >= 0 for t in turns)  # how long her audio waited for her text
     assert turns == [
         {"audio_s": 1.0, "words": 3, "interrupted": False},
         {"audio_s": 4.0, "words": 1, "interrupted": False},

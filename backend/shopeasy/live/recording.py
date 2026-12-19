@@ -1,4 +1,4 @@
-"""The audio of a real call (plan 12.5, EVALS-DESIGN §14 Q1 = yes): one stereo WAV per call, the caller on the
+"""The audio of a real call: one stereo WAV per call, the caller on the
 left and Sara on the right, so a reviewer hears the call and an ASR mistake (`Hear`) can be told from a missing
 transcript (`Speak`). Saved in data/ (gitignored), deleted with the call log after the retention days.
 

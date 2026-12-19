@@ -40,8 +40,8 @@ from shopeasy.live.agent import (
     callback_reply_instruction,
 )
 from shopeasy.live.events import event_to_browser_messages
+from shopeasy.live.greeting import MIME, greeting_audio
 from shopeasy.live.recording import CallRecorder, pcm_seconds
-from shopeasy.live.waiting import MIME, greeting_audio
 from shopeasy.observability.trace import TRACE_ONLY
 
 log = logging.getLogger(__name__)
@@ -108,7 +108,7 @@ class LiveCall:
         self._send, self.monitor, self.timer = send, monitor, timer
         self._sent_turn_audio = False
         self.tick_s, self.grace_s = tick_s, goodbye_grace_s
-        self.fallback_runner = fallback_runner  # the fallback Live model (decision 0005), plan 10.1
+        self.fallback_runner = fallback_runner  # the fallback Live model (decision 0005)
         self._ending: str | None = None
         self._ending_at = 0.0
         self._spoke_since_ending = False
@@ -124,14 +124,14 @@ class LiveCall:
         self._corrected_this_turn = False
         self._last_caller: str | None = None  # the caller's last finished turn, and whether Sara spoke since
         self._sara_since_caller = False
-        self.recorder = recorder  # the call's audio (plan 12.5, Q1 = yes); None: not recorded
+        self.recorder = recorder  # the call's audio; None: not recorded
         self.recorded_greeting = recorded_greeting
         self._greeting_until = 0.0
         self._first_caller_frame = False
-        self._served: str | None = None  # the Live model version the provider served (plan 12.2)
+        self._served: str | None = None  # the Live model version the provider served
         self._sara_audio_s, self._sara_words = 0.0, 0  # this Sara turn (demo note #4)
         self._sara_turns = 0
-        self._last_sara = ""  # Sara's last finished line, and whether this turn answers an echo of it (G4)
+        self._last_sara = ""  # Sara's last finished line, and whether this turn answers an echo of it
         self._echo_turn = False
         self._wait_turn = False  # this Sara turn began while the brain worked: muted to its end
         # G4: Sara's audio is held until her text starts; a turn with no text at all is never played
@@ -563,7 +563,7 @@ class LiveCall:
                 # The supported languages use Arabic or Latin script. Keep Gemini's raw evidence in the trace.
                 message["uncertain"] = True
                 self.tools._emit("transcript_flag", {"kind": "unexpected_input_script", "hard": False})
-            # Live sometimes sends the caller's previous turn again for a new one (demo note #2, failure log
+            # Live sometimes sends the caller's previous turn again for a new one (seen
             # 2026-12-08): Sara heard the new words, only the transcript is stale. Text alone cannot tell it
             # from a real repeat, so the line is marked, not dropped.
             repeated = message["text"].strip() == self._last_caller and self._sara_since_caller

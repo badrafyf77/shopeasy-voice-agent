@@ -1,7 +1,7 @@
 # Independent audit overlay, never human gold. Keys resolve against mode_labels.yaml.
 # first = earliest observed symptom line, cause = [state, line] for the incident in focus.
 # add/remove change historical tags only in this review. uncertain supersedes a binary tag.
-# Secondary symptoms, alternative explanations and human verdicts are in docs/evals/analysis.md#historical-calls.
+# Secondary symptoms, alternative explanations and human verdicts were in docs/evals/analysis.md (git history, up to b7c1d8c).
 8d7fd100: {first: 73, cause: [Act, 81], focus: gives_up_early, recovery: partial, uncertain: [no_next_step]}
 91d98539: {first: 9, cause: [Delegate, 59], focus: constraint_drift, add: [constraint_drift, duplicate_lookup], recovery: partial}
 0d5d4d25: {first: 41, cause: [Relay, 83], focus: unsupported_commitment, add: [unsupported_commitment], recovery: none}

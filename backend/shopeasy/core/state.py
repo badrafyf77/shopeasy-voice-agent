@@ -1,4 +1,4 @@
-"""Per-call state (book A7/A9/A10): structured facts kept outside the conversation history.
+"""Per-call state: structured facts kept outside the conversation history.
 
 Only code writes it, from tool results (identity lookups, MCP results, the brain's checked answers):
 never from what an LLM merely said.

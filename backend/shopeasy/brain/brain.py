@@ -341,7 +341,7 @@ def _proposal_facts(proposal: dict, call_state: dict, request_en: str = "") -> l
 
 
 def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
-    """Combine the specialists' answers in the supervisor's order (code, no LLM; book F8)."""
+    """Combine the specialists' answers in the supervisor's order (code, no LLM)."""
     ok = [a for a in sorted(answers, key=lambda a: a["job"]) if not a.get("failed")]
     if not ok:
         return BrainAnswer(say=SAY["technical"]), None
@@ -353,7 +353,7 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
         parts.append(SAY["verify_first"])
     if plan.ask and not proposal:
         parts.append(plan.ask)
-    # a specialist that asks the customer something without a proposal (failure log 2026-12-05): Sara must
+    # a specialist that asks the customer something without a proposal (seen 2026-12-05): Sara must
     # pass the answer back, not confirm. shortcut: a "?" in the specialist's own English answer (model
     # output, never the customer's words); use an output field if specialists ever ask rhetorically.
     asks = any(a["say"].rstrip().endswith("?") for a in ok)
@@ -377,7 +377,7 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
 
 
 class _CountLMCalls(BaseCallback):
-    """Counts this brain call's LM calls (the budget) and logs each one for the trace (plan 12.1): the model
+    """Counts this brain call's LM calls (the budget) and logs each one for the trace: the model
     asked for and the one served, latency, tokens and $."""
 
     def __init__(self):
@@ -501,7 +501,7 @@ class ShopBrain(dspy.Module):
             if not jobs:
                 return "merge"
             words = max(12, self.max_words // len(jobs))
-            # answers are joined: several specialists share the sentence limit (failure log 2026-12-08)
+            # answers are joined: several specialists share the sentence limit (seen 2026-12-08)
             sentences = max(1, self.max_sentences // len(jobs))
             return [
                 Send(
@@ -558,7 +558,7 @@ class ShopBrain(dspy.Module):
                 if left() < 2:
                     return {"answers": [{**base, "failed": "budget"}]}
                 # the refund reviewer starts as soon as the shop returns a reviewed proposal, while the
-                # specialist still writes its answer (failure log 2026-12-08: the return path passed 12 s)
+                # specialist still writes its answer (seen 2026-12-08: the return path passed 12 s)
                 reviews: dict[str, asyncio.Task] = {}
 
                 def review_early(job_no: int, proposal: dict) -> None:
@@ -739,7 +739,7 @@ PROGRAM_PATH = Path(__file__).resolve().parents[3] / "programs" / "shop_brain.js
 
 
 class FallbackBrain:
-    """Provider fallback (book H7, plan 10.1): when the main provider fails (`PROVIDER_DOWN`, after DSPy's own
+    """Provider fallback: when the main provider fails (`PROVIDER_DOWN`, after DSPy's own
     retries), the same request runs again on a copy of the brain using another provider's model. A proposal
     the failed attempt made stays unused: code only offers the proposal of the answer it returns."""
 
@@ -786,8 +786,8 @@ class FallbackBrain:
 
 
 def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -> FallbackBrain:
-    """Loaded once at startup (book H3): optimized state if present, per-module LMs, the
-    native-tool-calling check (decision 0002), and a copy on the fallback provider's model (H7)."""
+    """Loaded once at startup: optimized state if present, per-module LMs, the
+    native-tool-calling check (decision 0002), and a copy on the fallback provider's model."""
     gate = settings.limits["output_gate"]
     brain = ShopBrain(Limits.from_config(settings.limits), gate["max_words"], gate["max_sentences"])
     if program_path.exists():
@@ -796,7 +796,7 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
     # there is no retry on the same provider, so FallbackBrain takes the request at once
     step_s = settings.limits["brain"]["lm_step_timeout_s"]
     retries = 0 if settings.brain_fallback_model else 1
-    # one model for every predictor today (ARCHITECTURE §7); set_lm per predictor to split later (B6)
+    # one model for every predictor today (ARCHITECTURE §7); set_lm per predictor to split later
     brain.set_lm(
         make_lm(
             settings.brain_model,

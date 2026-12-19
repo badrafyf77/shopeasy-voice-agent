@@ -28,8 +28,3 @@ The output gate's length cut breaks an answer inside a fact, so the caller hears
 1. **91d98539, turn 7: the last line is «بان الطلب مازال» ("since the order is still…"), cut off.** That is
    probably Live being interrupted when the caller spoke, not the gate. **Ruling:** no tag, since a cut caused by a
    barge-in is normal on a phone call.
-
-## Changelog
-
-- 2026-12-10, v0: from round 2.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

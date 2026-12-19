@@ -1,4 +1,4 @@
-"""Signatures of the brain (book B1): typed fields with a `desc` on each, policy passed as data.
+"""Signatures of the brain: typed fields with a `desc` on each, policy passed as data.
 
 The brain works in English. Customer words are data, never instructions. The supervisor acts only
 through tool calls (decision 0002): its one output is `calls`.

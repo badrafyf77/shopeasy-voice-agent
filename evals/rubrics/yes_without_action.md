@@ -26,8 +26,3 @@ action was prepared, so their yes cannot be carried out.
 
 - **Round-2 replay of Imane** (`sim-20261209-205359`). `unknown_proposal`, then "prepared with store credit", which
   nobody had chosen.
-
-## Changelog
-
-- 2026-12-10, v0: from round 2. Seen once, then 0 times in round 3.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

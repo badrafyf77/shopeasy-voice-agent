@@ -1,4 +1,4 @@
-"""Phase 15 evaluators: code checks, stage checks, rate correction and the judge prompt (all free)."""
+"""Failure-mode evaluators: code checks, stage checks, rate correction and the judge prompt (all free)."""
 
 import json
 

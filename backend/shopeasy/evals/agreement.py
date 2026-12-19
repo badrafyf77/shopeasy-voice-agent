@@ -1,4 +1,4 @@
-"""Darija agreement, you against yourself (plan 14.4, decision 0013, evals book ch4), and the anchor set (14.6).
+"""Darija agreement, you against yourself (decision 0013), and the anchor set.
 
     uv run python -m shopeasy.evals.agreement pick --round 1            # Claude: choose the items (free)
     uv run python -m shopeasy.evals.agreement label --round 1 --pass 1  # you, ~20–30 min, no LLM help
@@ -35,7 +35,7 @@ WEEK = timedelta(days=7)
 # `pick` runs on this machine; the chosen items are copied into items.yaml, which is committed.
 SOURCES = (REPO_ROOT / "data" / "logs" / "calls",
            REPO_ROOT / "evals" / "reports" / "sim-20261209-210247-gemini-4-live" / "traces" / "calls")  # fmt: skip
-# Borderline on purpose (ch4): lines that mix scripts or languages, and waiting lines, are over-sampled. "v1":
+# Borderline on purpose: lines that mix scripts or languages, and waiting lines, are over-sampled. "v1":
 # Darija replies of the v1 Live evals (2026-12-05), which still mixed French and English, minus the ones you
 # already relabelled (you would remember them).
 STRATA = {"mixed": 12, "waiting": 6, "other": 12, "v1": 6}
@@ -45,7 +45,7 @@ WAITING = re.compile(r"كنقلب|خليك معايا|كنشوف|مازال كن
 
 
 def kappa(a: list[bool], b: list[bool]) -> float:
-    """Cohen's κ for two binary label lists of equal length (ch4). 1.0 when both are constant and equal."""
+    """Cohen's κ for two binary label lists of equal length. 1.0 when both are constant and equal."""
     n = len(a)
     p_o = sum(x == y for x, y in zip(a, b, strict=True)) / n
     pa, pb = sum(a) / n, sum(b) / n
@@ -54,7 +54,7 @@ def kappa(a: list[bool], b: list[bool]) -> float:
 
 
 def band(k: float) -> str:
-    """Landis & Koch, as the book quotes them."""
+    """Landis & Koch bands."""
     for top, name in ((0, "poor"), (0.2, "slight"), (0.4, "fair"), (0.6, "moderate"), (0.8, "substantial")):
         if k <= top:
             return name
@@ -189,7 +189,7 @@ def report(round_: int) -> str:
     items = {it["id"]: it for it in yaml.safe_load((folder / "items.yaml").read_text())["items"]}
     p1, p2 = labels_of(round_, 1), labels_of(round_, 2)
     lines = [f"# Agreement, round {round_}: you, pass 1 vs pass 2 (decision 0013)", "",
-             f"{len(p1)} items in pass 1, {len(p2)} in pass 2. Target: κ ≥ 0.6, ≥ 0.7 before GEPA (ch4). "
+             f"{len(p1)} items in pass 1, {len(p2)} in pass 2. Target: κ ≥ 0.6. "
              "κ is a ceiling for any judge of these criteria.", "",
              "| criterion | n | agree | κ | band | Fails pass 1 | Fails pass 2 |", "|---|---|---|---|---|---|---|"]  # fmt: skip
     for c in CRITERIA:
@@ -218,7 +218,7 @@ def report(round_: int) -> str:
     word = {True: "Fail", False: "Pass", None: "n/a"}
     lines += ["", f"## The sheet: {len(changed)} items whose label changed", "",
               "For each: which word of the rubric let you read it both ways, and what rule or example would make "
-              "you give the same label next time? Change the rubric (with a changelog line), not the labels. "
+              "you give the same label next time? Change the rubric, not the labels. "
               "About 5 minutes each.", ""]  # fmt: skip
     for i in changed:
         it = items[i]
@@ -233,7 +233,7 @@ def report(round_: int) -> str:
 
 
 def anchor(reviews: Path | None = None) -> str:
-    """Your label from the first sitting vs your latest one (at least a week later) on each anchor call (plan 14.6, ch4: drift)."""
+    """Your label from the first sitting vs your latest one (at least a week later) on each anchor call (drift)."""
     calls = yaml.safe_load(ANCHORS.read_text())["calls"]
     labels: dict[str, list[dict]] = {}
     for r in _rows(reviews or settings.reviews_path):
@@ -258,7 +258,7 @@ def anchor(reviews: Path | None = None) -> str:
         )
     lines += [
         "",
-        f"{changed} changed. A change is drift, or a rubric that moved: write which in the rubric's changelog.",
+        f"{changed} changed. A change is drift, or a rubric that moved: write which in the commit message.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -275,7 +275,7 @@ def main() -> None:
         if (folder / "items.yaml").exists():
             raise SystemExit(f"{folder / 'items.yaml'} exists: the items of a round never change")
         items = pick(seed=args.round)
-        head = (f"# Round {args.round} of plan 14.4: {len(items)} Sara lines, picked by "
+        head = (f"# Round {args.round}: {len(items)} Sara lines, picked by "
                 "`agreement pick` (fixed seed, borderline strata over-sampled). Never edit after pass 1 starts.\n")  # fmt: skip
         (folder / "items.yaml").write_text(
             head + yaml.safe_dump({"items": items}, allow_unicode=True, sort_keys=False, width=1000)

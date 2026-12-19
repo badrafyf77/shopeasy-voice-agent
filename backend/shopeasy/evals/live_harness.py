@@ -1,5 +1,5 @@
-"""Live harness (plan 5.4, ARCHITECTURE §5): drives Sara through `run_live`, turn by turn. L2 types the
-customer's turns; L3 (plan 8.3, `audio_dir`) speaks them: each turn's clip streams in real time through the
+"""Live harness (ARCHITECTURE §5): drives Sara through `run_live`, turn by turn. L2 types the
+customer's turns; L3 (`audio_dir`) speaks them: each turn's clip streams in real time through the
 same audio path as the browser, with silence between turns so Live's voice detection hears the caller stop.
 
 The code layer is real (identity state machine, proposals, output gate, transcript monitor, timer, call end);
@@ -197,7 +197,7 @@ async def drive_call(
 ) -> tuple[list[dict], str | None]:
     """Run one call through Sara, turn by turn. Turn 0 is the greeting (code's call-started cue). A spoken
     turn's t0 is the end of the caller's speech, so first audio is "end of speech → Sara speaks". A turn
-    number in `barge_in` (plan 8.5; 1 = the first customer turn) is spoken over Sara: it starts once she has
+    number in `barge_in` (1 = the first customer turn) is spoken over Sara: it starts once she has
     talked `barge_after_s` after the previous turn's last tool result. A turn ends
     when Sara has been quiet for `settle_s` after a completed turn with no ask_brain running (Live speaks the
     filler and the answer as two turns, ~0.5 s apart), or at the timeout. Returns the turns (customer text,
@@ -290,7 +290,7 @@ async def run_live_scenario(
     model: str | BaseLlm,
     *,
     settle_s: float = 3.0,
-    turn_timeout_s: float = 20.0,  # a turn Sara never answers; 40 s made L3 runs slow (plan 10.5)
+    turn_timeout_s: float = 20.0,  # a turn Sara never answers; 40 s made L3 runs slow
     limits: Limits | None = None,
     log_dir: Path | None = None,
     audio_dir: Path | None = None,

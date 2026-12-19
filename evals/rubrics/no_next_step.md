@@ -46,8 +46,3 @@ no concrete next step:
 
 1. **Overlap with `answers_alone`:** "I'll let you know" with no `ask_brain` is both. **Ruling:** tag both. This mode
    is about the call's outcome; the other is about where the words came from.
-
-## Changelog
-
-- 2026-12-10, v0: from your notes on Reda (Phase 12), G1 and G5.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

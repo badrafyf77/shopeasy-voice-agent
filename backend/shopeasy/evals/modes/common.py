@@ -1,4 +1,4 @@
-"""What every Phase 15 evaluator reads from a call trace: the call as one ordered timeline, and each turn's language.
+"""What every evaluator reads from a call trace: the call as one ordered timeline, and each turn's language.
 
 A timeline entry is a dict with `who` (caller, sara, waiting, brain, tool), `turn` and `text`; brain and tool entries
 also carry `data`. It is the one view of a call that the code checks read and the judges are shown (`render`).

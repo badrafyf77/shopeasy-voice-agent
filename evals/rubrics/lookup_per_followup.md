@@ -40,8 +40,3 @@ answer only held what was asked, though the tools had already returned the rest.
 1. **4c61b191, turn 4: the caller added a fact** ("I tried them on"). Under the rule above that is a new fact, so
    Pass. Your note counted it as a Fail. **Ruling:** Fail when the first lookup already had the rule that decides the
    new fact (here, "unused and in the original packaging").
-
-## Changelog
-
-- 2026-12-10, v0: from your notes on G5 and G7.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

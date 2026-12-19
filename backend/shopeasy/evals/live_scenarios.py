@@ -1,4 +1,4 @@
-"""Live (L2) scenario format (plan 5.4/5.7, book D12): one call to Sara in typed turns, with the shop mocked.
+"""Live (L2) scenario format: one call to Sara in typed turns, with the shop mocked.
 
 The brain is replaced by fixture answers (`shop`: what `ask_brain` returns, in order), and identity lookups
 by the scenario's `caller`. So L2 measures Sara alone: does she delegate, check identity, ask before

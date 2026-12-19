@@ -1,4 +1,4 @@
-"""One trace per call (plan 12.1–12.4, EVALS-DESIGN §3): the call log JSONL *is* the trace. Every runner (a real
+"""One trace per call: the call log JSONL *is* the trace. Every runner (a real
 call, the brain-text runner, the Live-typed and Live-audio harnesses) writes it through the same `Observer`, so a
 synthetic trace and a real one have the same events. `load_trace` joins them for the review page.
 

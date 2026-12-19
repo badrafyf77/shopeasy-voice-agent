@@ -15,7 +15,7 @@ import dspy
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.evals.modes.common import labelled_calls, render, timeline
 
-# The brain is OpenAI (gpt-6-luna). A Gemini judge was the plan (other family, EVALS-DESIGN §6), but the Gemini key is
+# The brain is OpenAI (gpt-6-luna). A Gemini judge was the plan (other family), but the Gemini key is
 # on the free tier: 20 requests a day, used up on 2026-12-10. So: another OpenAI model, a risk of self-preference.
 # shortcut: same family as the brain, switch to "brain_fallback_model" once the Gemini key is paid.
 MODEL, K = "judge_model", 2

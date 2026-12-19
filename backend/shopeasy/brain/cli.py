@@ -1,4 +1,4 @@
-"""Chat with the brain in text, as a demo customer, through Live's real code path (plan 3.6).
+"""Chat with the brain in text, as a demo customer, through Live's real code path.
 
     uv run python -m shopeasy.brain.cli                    # fake brain: free, shows the plumbing
     uv run python -m shopeasy.brain.cli --customer C003    # verified as a demo customer
@@ -104,7 +104,7 @@ async def open_call(
     trace: dict | None = None,  # extra header fields, e.g. the scenario id
 ) -> AsyncIterator[CallTools]:
     """One call on a scratch copy of the shop: in-process MCP servers, the brain, the code layer. The call log
-    is the same trace a real call writes (plan 12.3)."""
+    is the same trace a real call writes."""
     limits = Limits.from_config(settings.limits)
     with tempfile.TemporaryDirectory(prefix="shopeasy-cli-") as tmp:
         workdir = Path(tmp)

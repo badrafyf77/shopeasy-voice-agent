@@ -1,4 +1,4 @@
-"""Shop operations behind the MCP tools. Containment lives here (book G4):
+"""Shop operations behind the MCP tools. Containment lives here:
 
 - the caller (call, customer, scopes) comes from the verified JWT, never from tool arguments;
 - every order lookup is scoped to the caller's customer ("not found" otherwise: no existence leak);
@@ -26,7 +26,7 @@ CALLBACK_PROMISE = "A person will call you back within 24 hours, on business day
 
 def _order_key(order_id: str) -> str:
     """Reads "SE100017", "se 100017" or "S.E.-100017" as "SE-100017": Live transcribes order numbers without the
-    dash, and the brain passes them on as heard (Phase 13 voice calls)."""
+    dash, and the brain passes them on as heard (seen in real voice calls)."""
     key = re.sub(r"[\s.\-_]", "", order_id).upper()
     return f"SE-{key[2:]}" if re.fullmatch(r"SE\d+", key) else order_id.strip().upper()
 

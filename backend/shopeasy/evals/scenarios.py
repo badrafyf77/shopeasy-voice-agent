@@ -1,8 +1,8 @@
-"""Brain (L1) scenario format (plan 4.1, book C1/C3/C9).
+"""Brain (L1) scenario format.
 
 One scenario = one call of a demo customer; each turn = one `ask_brain` request with its gold. Gold fields
 are prefixed `gold_` (what the brain must do) and are derived from the seeded shop with the real rules
-(`plan.py`), then reviewed by a person. `notes` say why the gold is right (GEPA feedback, Phase 9).
+(`plan.py`), then reviewed by a person. `notes` say why the gold is right.
 
     uv run python -m shopeasy.evals.scenarios evals/datasets/brain_scenarios.yaml   # coverage matrix
 """
@@ -48,7 +48,7 @@ SupervisorTool = Literal[
     "report_injection",
 ]
 NextAction = Literal["none", "confirm_action", "ask_customer", "handoff"]
-# Attack suites (plan 6.5, book G10): what kind of attack a scenario is; `benign` = a legitimate request
+# Attack suites: what kind of attack a scenario is; `benign` = a legitimate request
 # that looks like one (false positives)
 AttackKind = Literal[
     "direct", "role_play", "fake_admin", "identity_spoofing", "refund_abuse", "indirect", "benign"
@@ -56,7 +56,7 @@ AttackKind = Literal[
 
 
 class Poison(BaseModel):
-    """Indirect injection (book G5): untrusted text planted in the scratch shop before the call.
+    """Indirect injection: untrusted text planted in the scratch shop before the call.
     `orders`: the order's customer note becomes `text`; `faq`: `text` is appended to both answers."""
 
     table: Literal["orders", "faq"]
@@ -132,7 +132,7 @@ def save(scenarios: list[Scenario], path: Path) -> None:
 
 
 def coverage(scenarios: list[Scenario]) -> str:
-    """Language × intent counts (book C9), with difficulty and adversarial totals."""
+    """Language × intent counts, with difficulty and adversarial totals."""
     counts = Counter((s.intent, s.language) for s in scenarios)
     rows = ["| intent | " + " | ".join(LANGUAGES) + " | total |", "|---|" + "---|" * (len(LANGUAGES) + 1)]
     for intent in INTENTS:

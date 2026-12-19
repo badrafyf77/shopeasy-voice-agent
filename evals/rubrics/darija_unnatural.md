@@ -68,12 +68,4 @@ like that.
 - i25: «…ممكن تعطيني رقم الهاتف ديالك؟» → «…ممكن تعطيني النمرة ديال التيليفون ديالك عافاك؟»
 - i27: «…تعطلات، كنعتذر. تحب نعيطلك من بعد…؟» → «…تعطلات، سمح لينا على التأخير. واش بغيتي نعاود نعيط ليك من بعد…؟»
 - i14: «مرحبا بك أستاذة إيمان…» → «مرحبا بيك لالة إيمان…»
-- The other 28 are in `evals/darija_examples.md`.
-
-## Changelog
-
-- 2026-12-10, v0: the skeleton, plus your one relabel reason.
-- 2026-12-10, v1: rules and examples from your 36 round-1 labels and 34 rewrites (pass 2 dropped, decision 0013).
-- 2026-12-10, v1.1 (Phase 15, judge tuning on dev): the table is a list of signs, not automatic Fails; one sign in a
-  line that sounds spoken passes, as your Pass label and your own rewrites show. Softeners: only blunt requests fail.
-  A bare, abrupt phrase fails.
+- The others are in `evals/agreement/round-1/` (`items.yaml` and `pass-1.jsonl`, same ids).

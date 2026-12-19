@@ -66,7 +66,7 @@ runtime: Runtime | None = None
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     global runtime
-    # The brain (book H3): loaded once. Tracing first: autolog must be on before any dspy.context.
+    # The brain: loaded once. Tracing first: autolog must be on before any dspy.context.
     try:
         enable_tracing(settings.mlflow_tracking_uri)
     except Exception as e:  # no MLflow (local dev without compose): run untraced
@@ -113,7 +113,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def _labelled_calls() -> frozenset[str]:
-    """Calls with a review label are kept past the retention days: the evals need them (your call, Phase 13)."""
+    """Calls with a review label are kept past the retention days: the evals need them."""
     path = settings.reviews_path
     if not path.exists():
         return frozenset()
@@ -184,7 +184,7 @@ async def live(websocket: WebSocket) -> None:
         agent=create_live_agent(tools, settings.live_model),
         session_service=rt.session_service,
     )
-    fallback = (  # used only if the main model fails before the call starts (plan 10.1)
+    fallback = (  # used only if the main model fails before the call starts
         Runner(app_name=APP_NAME, agent=create_live_agent(tools, settings.fallback_live_model),
                session_service=rt.session_service)
         if settings.fallback_live_model and settings.fallback_live_model != settings.live_model
@@ -265,7 +265,7 @@ CallId = Annotated[str, Path(pattern=r"^[0-9a-f-]{36}$")]
 
 @app.post("/api/calls/{call_id}/verdict")
 async def caller_verdict(call_id: CallId, verdict: Verdict, request: Request) -> dict:
-    """The caller's "was your problem solved?" after hanging up (plan 12.5, Q3: a button on the call page).
+    """The caller's "was your problem solved?" after hanging up (a button on the call page).
     Once per call; the call must exist."""
     log = settings.log_dir / "calls" / f"{call_id}.jsonl"
     if not log.is_file():
@@ -316,7 +316,7 @@ def _forward_browser_payload(
             live_request_queue.send_content(types.Content(role="user", parts=[types.Part(text=msg.text)]))
         case AudioMessage():  # also ImageMessage (subclass)
             data = msg.bytes
-            if on_audio and msg.type == "audio":  # the call's recording (plan 12.5)
+            if on_audio and msg.type == "audio":  # the call's recording
                 on_audio(data)
             live_request_queue.send_realtime(types.Blob(data=data, mime_type=msg.mime_type))
         case ControlMessage(type="close"):

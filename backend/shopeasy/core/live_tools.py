@@ -1,4 +1,4 @@
-"""Code side of Gemini Live's fast tools (ARCHITECTURE §2). Phase 5 declares them to ADK.
+"""Code side of Gemini Live's fast tools (ARCHITECTURE §2); `live/agent.py` declares them to ADK.
 
 Live only decides *when* to call them; every decision is made here: the identity state machine,
 which proposals exist, what gets executed, when a ticket is created. Results are small dicts with a
@@ -239,7 +239,7 @@ class CallTools:
         limits: Limits,
         observer: Observer | None = None,
         *,
-        brain=None,  # ShopBrain (Phase 3); optional so identity/action tools work without it
+        brain=None,  # ShopBrain; optional so identity/action tools work without it
         gate: OutputGate | None = None,
         refunds=None,  # RefundWorkflow
         live_dialogue: bool = False,
@@ -565,7 +565,7 @@ class CallTools:
         return self._done("confirm_action", started, out, executed_proposal=ref.proposal_id)
 
     async def _customer_agreed(self, ref: ProposalRef) -> bool:
-        """Sara's "confirmed" is not enough: she took "the djellaba one" for a yes (Phase 13 voice calls).
+        """Sara's "confirmed" is not enough: she took "the djellaba one" for a yes (seen in real voice calls).
         The brain reads the customer's words; no verdict means no action (decision 0010)."""
         if _CONDITIONAL_CONSENT.search(self._last_customer_words):
             # A condition changes the terms. Ask for a fresh, unconditional decision.
@@ -1333,7 +1333,7 @@ def _audit_reference(call_id: str, kind: str, identifier: str) -> str:
 
 
 def _brain_turn(pred, request_en: str, customer_words: str, language, checked, started: float) -> dict:
-    """One ask_brain for the trace (plan 12.1): route, shop calls with results and retrieved ids, the answer
+    """One ask_brain for the trace: route, shop calls with results and retrieved ids, the answer
     before and after the gate, every LM call (model served, latency, tokens, $). PII-masked by the observer."""
     lm = list(getattr(pred, "lm_log", None) or [])
     return {

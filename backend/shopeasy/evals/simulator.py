@@ -1,4 +1,4 @@
-"""Customer simulator (plan 5.5, book C6/C11): a DSPy customer with a persona, a goal and facts only they
+"""Customer simulator: a DSPy customer with a persona, a goal and facts only they
 know talks to Sara over several turns. Unlike the scripted L2 set, the shop is real here: the real brain and
 both MCP servers on a scratch copy of the seeded shop (`brain.cli.open_call`), so a run costs OpenAI calls
 (simulator + brain) and checks the whole path.

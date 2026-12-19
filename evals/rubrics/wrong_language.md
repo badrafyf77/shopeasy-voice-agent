@@ -64,10 +64,3 @@ a Darija line where the French or English carries the sentence.
 3. **A Darija waiting line during an English call** (taxonomy round 3). **Ruling:** Fail.
 4. **The caller mixes Darija and English in one sentence** (replay cli-fb68: "عافاك واش ممكن تهضري بالإنجليزية؟ I'd
    like a list…"). **Ruling:** follow the language they ask for.
-
-## Changelog
-
-- 2026-12-10, v0: drafted from your 7 Live relabels (2026-12-05/06) and your Phase 13 calls.
-- 2026-12-10, v0.1: your ruling. Code-switching inside Darija is normal, and sometimes needed. Only too much French
-  or English fails. Dropped the draft's "any English word fails" and "an English word where Darija has one fails".
-- 2026-12-10, v1: your 36 round-1 labels are the gold examples (pass 2 dropped, decision 0013); i26 added as a rule; the other questions settled with their proposals, to finish Phase 14.

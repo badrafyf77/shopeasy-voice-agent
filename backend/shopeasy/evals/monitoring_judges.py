@@ -1,4 +1,4 @@
-"""Phase 17 Modal judges and their held-out calibration, separate from the deploy gate."""
+"""Modal judges for after-call monitoring and their held-out calibration, separate from the deploy gate."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def holdout(log_dir: Path, name: str, parts: dict) -> list[dict]:
     """A separately adjudicated sample of previously unseen ordinary calls, one per family."""
     path = log_dir / "holdout" / f"{name}.jsonl"
     if not path.is_file():
-        raise ValueError(f"Missing independent calibration file {path}. See docs/evals/measure.md.")
+        raise ValueError(f"Missing independent calibration file {path}. See docs/evaluation.md.")
     archive = {g for data in json.loads(measure.ARCHIVE.read_text()).values() for g in data["groups"]}
     archive.update(g for data in json.loads(measure.SPLITS.read_text()).values() for g in data["groups"])
     seen, families, items, versions = set(), set(), [], set()

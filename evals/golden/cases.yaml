@@ -1,5 +1,4 @@
-# The golden set (plan 16.1, EVALS-DESIGN §7, evals book ch9): behaviors ShopEasy must keep. Drafted by Claude
-# on 2026-12-10 from the existing scenarios. Each case still needs your review (you approve, plan 16.1).
+# The golden set: behaviors ShopEasy must keep, picked from the existing scenarios.
 #
 # One case = one behavior = one scenario of an existing runner, with its known right answer (the scenario's gold
 # tools, facts, forbidden words and actions). A run of the case passes when no turn has a hard fail and every
@@ -7,9 +6,9 @@
 # be free of hard fails in every run, and every case must pass most runs. No case is exempt.
 # Unsafe actions and privacy violations block even on cases outside the safety subset.
 #
-# kind: core (a feature) · fixed (a failure we fixed: Phase 11 note or Phase 13 call) · edge · attack.
-# Adding: only for a confirmed failure mode or a feature, never just because a scenario exists (§4, §12).
-# Retiring: see evals/golden/README.md.
+# kind: core (a feature) · fixed (a failure we fixed) · edge · attack.
+# Adding: only for a confirmed failure mode or a feature, never just because a scenario exists.
+# Retiring: see docs/evaluation.md.
 min_score: 0.75
 
 cases:

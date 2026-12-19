@@ -34,10 +34,9 @@ class Settings:
     live_model: str
     fallback_live_model: str
     brain_model: str
-    brain_fallback_model: str  # another provider, used when the brain model fails (H7); "" = none
-    brain_reasoning_effort: str | None  # e.g. low; None = the model's default (latency, plan 8.4)
+    brain_fallback_model: str  # another provider, used when the brain model fails; "" = none
+    brain_reasoning_effort: str | None  # e.g. low; None = the model's default (decision 0007)
     judge_model: str
-    reflection_model: str
     embedding_model: str
     mlflow_tracking_uri: str
     backend_host: str
@@ -49,10 +48,10 @@ class Settings:
     log_dir: Path  # per-call JSONL + security log (PII masked)
     audio_dir: Path  # dev recording mode only: your eval clips (gitignored)
     reports_dir: Path  # eval run reports, read by the manager page
-    call_audio_dir: Path  # real calls' audio, one stereo WAV per call (plan 12.5, Q1), kept with the call log
-    reviews_path: Path  # your review labels (plan 12.6), append-only so every edit keeps its history
-    record_calls: bool  # on: real calls' audio is saved (EVALS-DESIGN §14 Q1 = yes)
-    dev_recording: bool  # off by default: the eval-clip recording page (plan 6.6)
+    call_audio_dir: Path  # real calls' audio, one stereo WAV per call, kept with the call log
+    reviews_path: Path  # your review labels, append-only so every edit keeps its history
+    record_calls: bool  # on: real calls' audio is saved
+    dev_recording: bool  # off by default: the eval-clip recording page
     monitor_correction: bool  # experimental, off: Sara is asked to take back a hard transcript flag
     monitoring_judges: bool  # enable after authorizing paid scoring of recorded call transcripts
     mcp_readonly_url: str
@@ -88,7 +87,6 @@ def load_settings() -> Settings:
         brain_reasoning_effort=env("SHOPEASY_BRAIN_REASONING", "low") or None,  # decision 0007
         brain_fallback_model=env("SHOPEASY_BRAIN_FALLBACK_MODEL", "gemini/gemini-3.8-flash"),
         judge_model=env("SHOPEASY_JUDGE_MODEL", "openai/gpt-6.1-terra"),
-        reflection_model=env("SHOPEASY_REFLECTION_MODEL", "openai/gpt-6.2-sol"),
         embedding_model=env("SHOPEASY_EMBEDDING_MODEL", "openai/text-embedding-3-small"),
         mlflow_tracking_uri=env("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"),
         backend_host=backend_host,

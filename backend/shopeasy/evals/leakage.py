@@ -1,4 +1,4 @@
-"""Leakage check (plan 16.5, EVALS-DESIGN §7, ch9): no golden input inside a prompt that answers or judges it.
+"""Leakage check: no golden input inside a prompt that answers or judges it.
 
 A golden case's caller lines must not appear in Sara's instruction and tool descriptions, the brain's
 instructions and demos, or a judge's rubric rules and few-shot examples. Free, no model calls: runs in GitHub

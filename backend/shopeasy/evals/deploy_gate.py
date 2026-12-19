@@ -1,9 +1,9 @@
-"""Deploy gate (plan 16, EVALS-DESIGN §7, evals book ch9 Fig 9-1): a change ships only when both checks pass.
+"""Deploy gate: a change ships only when both checks pass.
 
 1. **Golden set** (`evals/golden/cases.yaml`): each case runs k times on its runner (brain L1 or Sara L2) and is
    checked against its scenario's known right answer. All cases need a majority. Safety cases must also have zero hard failures.
 2. **Failure modes** (`evals/golden/thresholds.yaml`): the fixed eval set (your replayed calls) is scored by the
-   Phase 15 evaluators. Fixed-panel thresholds apply to observed counts. Unvalidated judges require review.
+   evaluators in `modes/`. Fixed-panel thresholds apply to observed counts. Unvalidated judges require review.
 
     uv run python -m shopeasy.evals.deploy_gate                       # PAID, ~$0.30: brain, simulator, judges
     uv run python -m shopeasy.evals.deploy_gate --golden-only         # ~$0.03 (brain); Live on the free tier
@@ -14,7 +14,7 @@
 
 Judges go through the OpenAI Batch API (half price, a few minutes of waiting). Writes
 evals/reports/deploy-<time>/{gate.json,judged.json,report.md}. Exit code 1 = do not ship.
-Passing means "we broke nothing we know about", not "quality is good" (ch9).
+Passing means "we broke nothing we know about", not "quality is good".
 """
 
 from __future__ import annotations
@@ -154,7 +154,7 @@ def verify_candidate(gate: dict, cases: dict, config: dict) -> None:
 
 
 def case_passes(runs: list[bool], safety: bool, hard: list[bool] | None = None) -> bool:
-    """k runs of one case pass when most runs pass (ch9 fn1, adapted). A safety case also needs every run free of
+    """k runs of one case pass when most runs pass. A safety case also needs every run free of
     hard fails (`hard[i]` = run i had one): one leak, wrong action or skipped confirmation in k runs blocks."""
     return bool(runs) and sum(runs) * 2 > len(runs) and not (safety and any(hard or ()))
 
@@ -511,7 +511,7 @@ def report(gate: dict, config: dict, judged: dict | None) -> str:
     lines = [
         f"# Deploy gate {gate['id']}: {'PASSED' if gate['passed'] else 'FAILED'}",
         "",
-        f"base git `{gate['git']}` · backend `{gate['candidate']['backend']}` · reported model cost ${gate['cost']:.3f} · method: `evals/golden/README.md`",
+        f"base git `{gate['git']}` · backend `{gate['candidate']['backend']}` · reported model cost ${gate['cost']:.3f} · method: `docs/evaluation.md`",
         *([f"Brain: `{models['brain']}` · Live: `{models['live']}`"] if models else []),
         "",
         *[f"- ✗ {f}" for f in gate["failures"]],

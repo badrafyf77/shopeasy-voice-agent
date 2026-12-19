@@ -1,4 +1,4 @@
-"""Demo page API (plan 7.3): who to call as, and that customer's inbox (the SMS/app messages the shop sent).
+"""Demo page API: who to call as, and that customer's inbox (the SMS/app messages the shop sent).
 
 shortcut: no auth: it shows fake seed data on a local-only v1 (ARCHITECTURE §8); put it behind a login
 or turn it off before anything holds real customers.

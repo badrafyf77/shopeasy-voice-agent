@@ -157,7 +157,7 @@ async def test_notifications_need_the_system_scope(apps, tokens):
     assert ok(await rw(apps, system, "add_notification", customer_id="C002", title="Refund", body="Approved"))
 
 
-# --- DSPy (book F4) ---------------------------------------------------------------------------------
+# --- DSPy ---------------------------------------------------------------------------------
 
 
 async def test_dspy_tools_from_our_mcp_server(apps, tokens):

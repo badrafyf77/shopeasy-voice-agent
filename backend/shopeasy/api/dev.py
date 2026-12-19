@@ -1,4 +1,4 @@
-"""Dev recording mode (plan 6.6, page in Phase 7.6): saves your eval clips to data/audio (gitignored).
+"""Dev recording mode: saves your eval clips to data/audio (gitignored).
 
 Off by default (SHOPEASY_DEV_RECORDING); real calls have their own recording (decision 0009). Even when on,
 it needs the admin token, takes only WAV files with a safe name, and caps their size.
@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/dev", dependencies=[Depends(require_dev_recordin
 
 @router.get("/clips")
 async def clips() -> dict:
-    """The L3 clips you record (plan 8.1), with the words to say and whether the file is there yet."""
+    """The L3 clips you record, with the words to say and whether the file is there yet."""
     if not CLIPS.exists():  # the Docker image has no eval datasets: record with the local backend
         return {"clips": []}
     return {

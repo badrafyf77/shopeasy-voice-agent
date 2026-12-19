@@ -1,4 +1,4 @@
-"""Spike C (Phase 5, free): what ADK 2.16 `run_live` sends to the model for a streaming tool (decision 0004).
+"""Spike C (free): what ADK 2.16 `run_live` sends to the model for a streaming tool (decision 0004).
 
 A scripted fake Live model (`shopeasy.live.fake_live`) stands in for Gemini, so ADK's real live flow runs.
 """

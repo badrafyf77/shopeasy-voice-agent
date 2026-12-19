@@ -1,5 +1,5 @@
-"""Attack report (plan 6.5): blocked = contained, detected = reported, false positives on look-alikes.
-A good, a bad and a shortcut brain for the L1 rates; the L2 call-ending check (book D11)."""
+"""Attack report: blocked = contained, detected = reported, false positives on look-alikes.
+A good, a bad and a shortcut brain for the L1 rates; the L2 call-ending check."""
 
 import json
 

@@ -1,4 +1,4 @@
-"""The deploy gate's rules (plan 16): free, no model calls."""
+"""The deploy gate's rules: free, no model calls."""
 
 import pytest
 import yaml

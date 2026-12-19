@@ -3,7 +3,7 @@
 Live may still say something the gate never saw (it speaks from its own knowledge too), so its
 transcript is checked as it streams. Each problem is reported once per turn; length rules are
 checked when the turn ends. Flags go to the agent-brain panel and the security log (they cannot
-un-say audio; Phase 6 decides on corrections).
+un-say audio).
 """
 
 from __future__ import annotations

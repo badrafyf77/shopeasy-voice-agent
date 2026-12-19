@@ -58,7 +58,7 @@ def test_one_call_per_connection_greets_and_is_recorded(tmp_path, monkeypatch):
     assert rt.store.active() == []
     assert rt.monitoring.wake.is_set()
 
-    # privacy (ARCHITECTURE §8): transcripts are logged masked; the audio goes to its own WAV only (plan 12.5)
+    # privacy (ARCHITECTURE §8): transcripts are logged masked; the audio goes to its own WAV only
     audio_dir = app_module.settings.call_audio_dir
     (wav,) = audio_dir.glob("*.wav")
     with wave.open(str(wav)) as w:

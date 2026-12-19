@@ -1,4 +1,4 @@
-"""L3 audio evals (plan 8.1–8.3, book D12): the L2 scenarios spoken, one clip per customer turn.
+"""L3 audio evals: the L2 scenarios spoken, one clip per customer turn.
 
 `evals/datasets/l3_clips.yaml` names the scenarios; this turns it into the clip list (name, words, source).
 """
@@ -25,7 +25,7 @@ class Clip(BaseModel):
     language: str
     text: str  # what the customer says
     noisy: bool
-    barge_in: bool  # spoken over Sara's answer (plan 8.5)
+    barge_in: bool  # spoken over Sara's answer
     source: Literal["recorded", "tts"]
 
 

@@ -1,11 +1,11 @@
-"""LLM judges for Sara (plan 5.6, book D6): language match, and relay faithfulness as extract-then-compare.
+"""LLM judges for Sara: language match, and relay faithfulness as extract-then-compare.
 
 - `LanguageMatch` (ChainOfThought): does Sara's reply mirror the customer's language and code-switching?
 - `SpokenFacts` (Predict): lists the shop facts Sara said, in English with digits, so code can compare them
   with what the brain answered (`live_metrics`): Darija numbers said in words ("tlata d dujanbir") become
   comparable to "3 December".
 Verdicts are saved into the run record (`record["judges"]`), so rescoring stays free. Trusted only after
-≥80% agreement with labels per language (plan 5.6/5.7); until then they are reported, not relied on.
+≥80% agreement with labels per language; until then they are reported, not relied on.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ class LiveJudges(dspy.Module):
         self.facts = dspy.Predict(SpokenFacts)
 
     async def aforward(self, customer_words: str, reply: str, relay: bool) -> dict:
-        with dspy.context(adapter=dspy.ChatAdapter()):  # one adapter everywhere (book B16)
+        with dspy.context(adapter=dspy.ChatAdapter()):  # one adapter everywhere
             lang = await self.language.acall(customer_words=customer_words, reply=reply)
             facts = await self.facts.acall(reply=reply) if relay else None
         why = str(lang.reasoning) if getattr(lang, "reasoning", None) else None
@@ -72,7 +72,7 @@ async def judge_live_call(record: dict, lm: dspy.LM) -> dict[str, dict]:
             r["tool"] == "ask_brain" and r.get("status") == "answered" for r in results(msgs)
         )
         with dspy.context(lm=lm):
-            # all the customer's turns so far: a short "Ah." alone has no language (failure log, judge-design)
+            # all the customer's turns so far: a short "Ah." alone has no language (seen in review)
             words = "\n".join(w for w in said[: i + 1] if w)
             return str(i), await judges.acall(customer_words=words, reply=reply, relay=relay)
 
