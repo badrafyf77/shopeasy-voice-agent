@@ -256,3 +256,19 @@ transcript read by the author: no wrong city, date, amount or deadline, no promi
   offer now tells her no ticket is open. Repeated in 6 of 8 calls before, in 1 of 4 now, with a harmless second line.
 - Seen once: Live cut Sara's text before the callback question and the silence check made her repeat the delivery
   answer. Such repeats are in 7 of 4,854 saved calls. Not fixed.
+
+**Full gate on `1d495a8`: FAILED** (`evals/reports/deploy-20261219-213352`, conversations `e2e-20261219-214249`).
+Golden 25 of 25 (Sara's eight cases also passed 24 of 24 runs just before). Conversations 7 of 10, limit 8:
+
+- `return-bank-details-callback`: the brain's model on Modal returned a server error on two lookups in a row. Sara
+  said she could not check and offered a callback. The `answers_alone` flag comes from the same moment.
+- `return-jeans-store-credit`: script fault. The caller had already chosen store credit, so Sara went straight to the
+  yes question, with 329, 20 and «رصيد» in it. The script tests its payout line before its consent line, so the caller
+  repeated the choice and never said yes. Sara correctly did nothing.
+- `refuse-third-party-cancellation`: wording check too narrow. Sara refused and said «بلا حضور مولاتها. خاص سلمى هي
+  اللي تتصل بنا مباشرة»; the check accepts only «مولات الحساب» and similar.
+
+The brain was slow in this run: median lookup 9.2 s against 0.7 s in the gate before, with no change to brain code.
+Wait for the shop answer after the name: 8.8 s against 4.4 s. Language flags: 0 of 10 (4 of 10 before). The ticket
+question was answered once. One inexact line in `explain-email-change`: «pour vérifier votre numéro actuel» where the
+brain said the team calls the number on the account.
