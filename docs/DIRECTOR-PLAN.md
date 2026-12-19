@@ -246,3 +246,13 @@ transcript read by the author: no wrong city, date, amount or deadline, no promi
 - `answers_alone` (review open): asked whether a ticket is open, Sara answers, then checks, then answers again.
   Both gates today flagged it. The second answer is odd: «حيت سألتي غير على الحالة، غادي نحبس هنا».
 - Advisory: Sara opened in Darija in 4 of 5 French and English calls.
+
+**Fixes after that gate** (checked live, `evals/reports/fixes2-20261219`; no full gate yet):
+
+- First reply in the caller's language. Cause: the instructions gave the phone-number line and the start of a lookup
+  in Darija only. French and English lines added. Before, 33 of 44 French and English calls opened in Darija; now 26
+  of 27 first replies were fully in the caller's language (one English line ended in «عافاك»). Darija unchanged, 7 of 7.
+- Ticket question answered once. Cause: Sara had to call `callback_status` for something she already knew. The callback
+  offer now tells her no ticket is open. Repeated in 6 of 8 calls before, in 1 of 4 now, with a harmless second line.
+- Seen once: Live cut Sara's text before the callback question and the silence check made her repeat the delivery
+  answer. Such repeats are in 7 of 4,854 saved calls. Not fixed.

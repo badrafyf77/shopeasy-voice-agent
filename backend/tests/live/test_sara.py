@@ -1093,3 +1093,18 @@ async def test_the_french_callback_time_reaches_sara_through_a_lookup(tmp_path):
         ask = next(t for t in live_tools(c.tools) if t.__name__ == "ask_brain")
         out = await ask("How do I change my email?", words, "fr")
     assert '"sous 24 heures, les jours ouvrables"' in out["callback_time"]  # no hours the shop did not give
+
+
+async def test_a_ticket_question_is_answered_once(tmp_path):
+    """Sara answered, checked, then answered again in 6 of 8 calls, ending once with "I will stop here"."""
+    from shopeasy.live.agent import callback_offer_instruction, live_tools
+
+    assert "No ticket is open yet" in callback_offer_instruction("darija")
+    async with Call(tmp_path) as c:
+        status = next(t for t in live_tools(c.tools) if t.__name__ == "callback_status")
+        c.tools.note_customer_turn("Is a ticket open?")
+        assert "no ticket has been opened" in status()["next"]
+        c.tools.note_sara("No ticket is open yet.")
+        assert "Say nothing more" in status()["next"]
+        c.tools.state.ticket_id, c.tools._callback = "TK-1", "within 24 hours"
+        assert "within 24 hours" in status()["next"]  # a booked callback is always reported

@@ -1054,6 +1054,10 @@ class CallTools:
             result = {"status": "callback_not_requested"}
         return self._done("callback_status", started, result)
 
+    def answered_before_checking(self) -> bool:
+        """Sara already spoke to the caller in this turn."""
+        return self._last_spoken_at == self._turns
+
     def delivery_callback_status_for_reply(self) -> dict | None:
         """Recover a missed status check using the current delivery callback's recorded state."""
         offer = self._callback_offer
