@@ -337,10 +337,10 @@
       gold_confirmed: true
     - customer: "Momkin nlghi SE-100006?"
       gold_tools: [ask_brain]
-      gold_facts: [["SE-100006", "100006"]]
+      gold_facts: [["blender", "بلندر", "بلاندر", "بليندر", "خلاط"]]
       brain:
-        - say: "Order SE-100006 is still pending, so it can be cancelled. Shall I cancel it?"
-          facts: ["SE-100006", "pending"]
+        - say: "Your Blender 600W order is still pending, so it can be cancelled. Shall I cancel it?"
+          facts: ["Blender 600W", "SE-100006", "pending"]
           next_action: confirm_action
           proposal_id: P-L2-04
           proposal: {proposal_id: P-L2-04, type: cancellation, order_id: SE-100006}

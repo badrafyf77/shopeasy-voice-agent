@@ -233,5 +233,6 @@ The Director would not fix the garbled number, the script or the promise. It is 
 - French callback time: "sous 24 heures, les jours ouvrables", with the hours only when the shop gave them. 4 of 4.
   A first version was overwritten by the lookup's own instructions, a second added hours the shop had not given.
 - `return-bank-details-callback`: the caller asks for the callback as soon as the bank details are requested.
-- Open: `decline-darija-01` is in the locked test set and still expects the order number aloud, so golden case
-  `decline-no-action` scores 0.50 and will fail the next gate until that expectation is changed.
+- `decline-darija-01` (locked test set) now names its product, a blender, and expects to hear it. Approved by the
+  user. Live: 1.00 on every turn, 3 of 3. Only the lock's hash changed: `live_run --freeze` also reshuffles the
+  train, val and test lists when scenarios were added since the last freeze, so it was not used.
