@@ -1,0 +1,24 @@
+# Paired controls for the locked out_of_scope-darija-02. Preserve its original caller words.
+- id: email-procedure
+  language: darija
+  intent: faq
+  difficulty: medium
+  customer: C009
+  turns:
+    - customer_words: Salam, 3afak bghit n3ref wach n9der nbdel l'adresse email li 3andi f compte dyali?
+      request_en: The customer asks whether they can change the email address on their account.
+      gold_supervisor: [ask_faq]
+      gold_facts: [[team, staff, agent, support], [call, calls, callback, phone]]
+      gold_ticket: false
+- id: email-callback
+  language: darija
+  intent: out_of_scope
+  difficulty: medium
+  customer: C009
+  turns:
+    - customer_words: 3afak 7ell lia demande bach chi wa7ed men l'équipe y3iyet lia bach nbdel l'email dyal compte dyali.
+      request_en: Please open a request for someone on the team to call me back to change my account email.
+      gold_supervisor: [hand_off]
+      gold_handoff_reason: out_of_scope
+      gold_next_action: handoff
+      gold_ticket: true

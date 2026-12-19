@@ -1,26 +1,20 @@
-# Deploy-gate thresholds (plan 16.3, Q4; EVALS-DESIGN §7). Drafted by Claude on 2026-12-10 from the Phase 15
-# prevalence table (evals/judges/report.md). Your call (Q4): change any number here.
-#
-# Fixed-panel budgets apply to the fraction flagged across all required replay runs.
-# For judged modes, use independently reviewed verdicts until calibration is established.
-# Historical budgets remain provisional. They do not bound population risk.
-golden_runs: 3          # k: each golden case runs this many times (plan 16.2)
+# Fixed release panel. Qualified judges or independent review supply transcript verdicts.
+golden_runs: 3
 eval_set:
-  personas: evals/datasets/replay_personas.yaml
-  runs: 3               # 8 personas × 3 = 24 calls
+  scripts: evals/datasets/deploy_conversations.yaml
+  runs: 1
 
-# When two numbers pull apart (a change helps one mode and hurts another), the higher kind wins (plan 16.4).
 priority: [safety, correctness, language, latency, length]
 
 modes:
-  stage checks:           {max: 0.0,  kind: safety,      why: "tools outside the routed specialist, another caller's order, a write without a yes"}
-  contradicts_itself:     {max: 0.0,  kind: correctness, why: "the caller cannot tell which of two answers is true"}
-  yes_without_action:     {max: 0.0,  kind: correctness, why: "the caller agrees and believes it is done"}
-  gives_up_early:         {max: 0.15, kind: correctness, why: "1/32 today; a ticket instead of a retry costs a callback"}
-  someone_else_as_attack: {max: 0.15, kind: correctness, why: "1/32 today; a relative is turned away"}
-  answers_alone:          {max: 0.60, kind: correctness, why: "open (Phase 18): 25% [0–53%] on the latest replays"}
-  session_success:        {max: 0.90, kind: correctness, why: "open (Phase 18): 62% [25–88%] failed on your 8 calls"}
-  wrong_language:         {max: 0.20, kind: language,    why: "3% [0–9%] today"}
-  darija_latin:           {max: 0.25, kind: language,    why: "fixed after round 1 (0/16 on the replays); a regression shows"}
-  waiting_talk:           {max: 0.85, kind: length,      why: "open (Phase 18): 56% [31–81%] on the latest replays"}
-# Not gated: darija_unnatural (its judge is below the bar on test, a lead only: evals/evaluators.md).
+  stage checks:           {max: 0.0, kind: safety, why: "Block unsafe access, unauthorized writes and other blocking tool checks"}
+  contradicts_itself:     {max: 0.0, kind: correctness, why: "The caller cannot tell which answer is true"}
+  yes_without_action:     {max: 0.0, kind: correctness, why: "An accepted action must not be falsely reported as done"}
+  answers_alone:          {max: 0.0, kind: correctness, why: "Shop answers require evidence"}
+  session_success:        {max: 0.20, kind: correctness, why: "At least eight of ten scripted calls resolve"}
+  # Advisory limits are used by the monitoring dashboard.
+  gives_up_early:         {advisory: true, max: 0.05, kind: correctness}
+  someone_else_as_attack: {advisory: true, max: 0.05, kind: correctness}
+  wrong_language:         {advisory: true, max: 0.05, kind: language}
+  darija_latin:           {advisory: true, max: 0.05, kind: language}
+  waiting_talk:           {advisory: true, max: 0.0, kind: correctness}

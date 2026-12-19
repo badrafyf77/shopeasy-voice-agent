@@ -55,18 +55,22 @@ export function WorkingIndicator({ progress }: { progress: WorkProgress }) {
   return (
     <div
       data-testid="sara-working"
+      role="status"
+      aria-atomic="true"
       dir={lang === "ary" || lang === "ar" ? "rtl" : "ltr"}
       lang={lang}
-      className="flex w-fit max-w-full items-center gap-3 rounded-2xl bg-card px-4 py-2.5 text-sm shadow-sm"
+      className="flex w-full max-w-lg items-center gap-4 rounded-2xl border border-primary/20 bg-card px-5 py-4 shadow-sm"
     >
-      <span aria-hidden="true" className="flex gap-1">
-        <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
-        <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:150ms]" />
-        <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:300ms]" />
+      <span aria-hidden="true" className="flex shrink-0 gap-1.5">
+        <span className="size-2.5 rounded-full bg-primary motion-safe:animate-pulse" />
+        <span className="size-2.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:150ms]" />
+        <span className="size-2.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:300ms]" />
       </span>
-      <div>
-        <p className="font-medium text-primary">{copy.working}</p>
-        <p className="text-muted-foreground">{copy[progress.stage] ?? copy.checking}</p>
+      <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+        <p className="text-lg font-semibold text-primary sm:text-xl">
+          <bdi>{progress.topic || copy.working}</bdi>
+        </p>
+        <p className="text-base text-foreground/80">{copy[progress.stage] ?? copy.checking}</p>
       </div>
     </div>
   );

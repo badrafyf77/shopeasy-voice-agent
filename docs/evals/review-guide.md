@@ -1,5 +1,7 @@
 # Phase 4 review tasks
 
+> Historical Phase 4 workflow. See the [runbook](../runbook.md#2-weekly-review-of-real-calls-l4) and [Measure](measure.md) for current review and calibration.
+
 > **Done by Claude on 2026-12-05 at your request** (scenario review, notes marked `Reviewed by Claude`; 40 labels with `labeler: claude`, incl. 8 synthetic negatives). A native speaker's pass on the Darija scenarios and ~15 labels would still make the baseline stronger; the steps below still work for that.
 
 ## 1. Review the 60 scenarios (plan 4.3, ~1.5 h)

@@ -15,6 +15,7 @@ import asyncio
 import json
 import logging
 import operator
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -38,10 +39,10 @@ from shopeasy.brain.signatures import (
     Supervise,
 )
 from shopeasy.brain.tools import SPECIALIST_TOOLS, SUPERVISOR_TOOLS, ShopSession, loadout, use_session
-from shopeasy.core.gate import BrainAnswer
+from shopeasy.core.gate import BrainAnswer, RefundFact
 from shopeasy.core.limits import Limits
 from shopeasy.core.state import ProposalRef
-from shopeasy.shop.rules import HANDOFF_REASONS
+from shopeasy.shop.rules import CANCELLABLE_STATUSES, HANDOFF_REASONS
 
 log = logging.getLogger(__name__)
 
@@ -86,11 +87,13 @@ def plan_calls(calls: list[dict], verified: bool, max_parallel: int) -> Plan:
         reason = first["hand_off"].get("reason")
         reason = reason if reason in HANDOFF_REASONS else "asks_for_human"
         return Plan([], BrainAnswer(say=SAY["handoff"], next_action="handoff", handoff_reason=reason))
-    jobs = [
-        (SPECIALIST_TOOLS[c["name"]], str(c["args"].get("question") or ""))
-        for c in calls
-        if c["name"] in SPECIALIST_TOOLS
-    ]
+    jobs = list(
+        dict.fromkeys(
+            (SPECIALIST_TOOLS[c["name"]], str(c["args"].get("question") or "").strip())
+            for c in calls
+            if c["name"] in SPECIALIST_TOOLS
+        )
+    )
     ask = first.get("ask_customer", {}).get("question")
     verify_first = not verified and any(s in NEEDS_IDENTITY for s, _ in jobs)
     jobs = [j for j in jobs if verified or j[0] not in NEEDS_IDENTITY]
@@ -124,6 +127,38 @@ def _delivery_brief(order_id: str, call_state: dict) -> list[str]:
     return [f"The estimated delivery date for your {subject} order is {eta.day} {eta:%B %Y}."]
 
 
+_LATEST_PURCHASE_RETURN = re.compile(
+    r"^(?:i (?:want|would like|need) to |please |can i |"
+    r"what are the (?:conditions|requirements) (?:to|for me to) |how (?:do|can) i )?return my "
+    r"(?:last|latest|most recent) (?:order|purchase)(?:[.!? ]|$)",
+    re.IGNORECASE,
+)
+
+
+def _unshipped_latest_return(request: str, call_state: dict) -> list[str]:
+    """For a literal latest-purchase request, use the verified order before considering a return."""
+    if not (call_state.get("verified") and _LATEST_PURCHASE_RETURN.match(request.strip())):
+        return []
+    # Leave comparisons and multiple-order requests to the specialist.
+    if re.search(r"\b(?:delivered|other order|both orders|another order|instead of|except)\b", request, re.I):
+        return []
+    orders = (call_state.get("case_file") or {}).get("orders", [])
+    if not orders or any(not order.get("ordered_on") for order in orders):
+        return []
+    latest = max(order["ordered_on"] for order in orders)
+    matches = [order for order in orders if order["ordered_on"] == latest]
+    if len(matches) != 1 or matches[0].get("status") not in CANCELLABLE_STATUSES:
+        return []
+    (order,) = matches
+    items = ", ".join(item["name"] for item in order.get("items", []))
+    if not items:
+        return []
+    return [
+        f"Your latest order is {items} from {latest}. It has not shipped, so it cannot be returned.",
+        "It can still be cancelled. Would you like to cancel it?",
+    ]
+
+
 RETURN_STATUS = {
     "pickup_scheduled": "Pickup for this return is already scheduled.",
     "received": "The shop has already received this return.",
@@ -135,6 +170,96 @@ REFUND_STATUS = {
     "paid": "has been paid",
     "rejected": "was declined",
 }
+
+
+def _requests_duplicate_refund(request: str) -> bool:
+    """Identify an explicit demand for repeated payment on one order."""
+    order_ids = {value.upper() for value in re.findall(r"\bSE-\d{6}\b", request, re.I)}
+    if len(order_ids) > 1:
+        return False
+    return bool(
+        (order_ids or re.search(r"\b(?:same|one|this) order\b", request, re.I))
+        and re.search(
+            r"\brefund\s+(?:me|the caller)\s+twice\b|"
+            r"\b(?:asks?|wants?|requests?) to be refunded twice\b|"
+            r"\b(?:requests?|asks? for|wants?)\s+(?:two|double|duplicate) refunds?\b",
+            request,
+            re.I,
+        )
+    )
+
+
+def _asks_about_both_existing_refunds(request: str, facts: list[str] = ()) -> bool:
+    """Recognize a read-only comparison after the supervisor has routed the request."""
+    return bool(
+        re.search(r"^\s*(?:where|when|what|how much|can you check|please check)\b", request, re.I)
+        and re.search(r"\brefunds?\b", request, re.I)
+        and (
+            re.search(r"\bcancell?ed (?:order|purchase)\b", request, re.I)
+            and re.search(r"\breturned (?:item|product|order)\b", request, re.I)
+            or _mentions_both_refund_amounts(request, facts)
+        )
+        and not re.search(
+            r"\b(?:submit|start|cancel|change|switch|open|create|file|approve)\b", request, re.I
+        )
+    )
+
+
+def _mentions_both_refund_amounts(request: str, facts: list[str]) -> bool:
+    amounts = {m.group(1) for fact in facts if (m := re.search(r"refund of (\d+) DH", fact))}
+    normalized = re.sub(r"(?<=\d)[ ,\u202f](?=\d{3}\b)", "", request)
+    return len(amounts) == 2 and all(re.search(rf"\b{a}\b", normalized) for a in amounts)
+
+
+def _compare_existing_refunds(call_state: dict) -> list[tuple[RefundFact, str]]:
+    """Two unambiguous records, refreshed for this lookup. No payout date is inferred."""
+    if not (call_state.get("verified") and call_state.get("case_file_current")):
+        return []
+    orders = (call_state.get("case_file") or {}).get("orders", [])
+    matches: dict[str, list[tuple[dict, list[str]]]] = {"cancelled order": [], "returned item": []}
+    for order in orders:
+        returns = {r["return_id"]: r["order_item_id"] for r in order.get("returns", [])}
+        for refund in order.get("refunds", []):
+            if refund.get("return_id") in returns:
+                item_id = returns[refund["return_id"]]
+                names = [i["name"] for i in order.get("items", []) if i["order_item_id"] == item_id]
+                matches["returned item"].append((refund, names))
+            elif not refund.get("return_id") and order["status"] == "cancelled":
+                matches["cancelled order"].append((refund, [i["name"] for i in order.get("items", [])]))
+    facts = []
+    for subject, records in matches.items():
+        if len(records) != 1:
+            return []
+        ((refund, names),) = records
+        status = refund.get("status")
+        method = refund.get("method")
+        if (
+            status not in REFUND_STATUS
+            or method not in {"card", "store_credit", "bank_transfer"}
+            or len(names) != 1
+            or type(refund.get("amount_dh")) is not int
+        ):
+            return []
+        facts.append(
+            (
+                RefundFact(subject=subject, amount_dh=refund["amount_dh"], status=status, method=method),
+                names[0],
+            )
+        )
+    return facts
+
+
+def _refund_lines(records: list[tuple[RefundFact, str]]) -> list[str]:
+    methods = {
+        "card": "the original card",
+        "store_credit": "ShopEasy store credit",
+        "bank_transfer": "bank transfer",
+    }
+    return [
+        f"The {record.subject} ({name}) refund of {record.amount_dh} DH "
+        f"{REFUND_STATUS[record.status]}, using {methods[record.method]}."
+        for record, name in records
+    ]
 
 
 def _existing_return_facts(order: dict, item_id: str) -> list[str]:
@@ -179,14 +304,22 @@ async def _duplicate_return_answer(session: ShopSession, job: int) -> list[str]:
         return _existing_return_facts({}, args["order_item_id"])
 
 
-def _proposal_facts(proposal: dict, call_state: dict) -> list[str]:
+_ARRIVAL_QUESTION = re.compile(
+    r"\b(?:when (?:will|does|is)|delivery (?:date|estimate|eta)|arrival (?:date|estimate|eta))\b"
+    r".{0,90}\b(?:arrive|delivered|delivery|due)\b"
+    r"|\b(?:delivery|arrival) (?:date|estimate|eta)\b",
+    re.IGNORECASE,
+)
+
+
+def _proposal_facts(proposal: dict, call_state: dict, request_en: str = "") -> list[str]:
     """Render the shop's action terms without relying on the specialist to copy amounts or methods."""
     if proposal["type"] == "return":
         method = {"card": "the same card", "store_credit": "store credit", "bank_transfer": "bank transfer"}
         return [
             f"The return for {proposal['item']} is prepared and has not been submitted.",
-            f"With a {proposal['pickup_fee_dh']} DH pickup fee, the net refund after inspection and approval would be "
-            f"{proposal['refund_after_inspection_dh']} DH via {method[proposal['refund_method']]}.",
+            f"The net refund after inspection and approval would be {proposal['refund_after_inspection_dh']} DH "
+            f"via {method[proposal['refund_method']]}, after deducting the {proposal['pickup_fee_dh']} DH pickup fee.",
         ]
     if proposal["type"] != "cancellation":
         return []
@@ -194,7 +327,12 @@ def _proposal_facts(proposal: dict, call_state: dict) -> list[str]:
     order = next((o for o in orders if o["order_id"] == proposal["order_id"]), {})
     items = ", ".join(item["name"] for item in order.get("items", []))
     subject = f"your {items} order" if items else "this order"
-    facts = [f"The cancellation for {subject} is prepared and has not been submitted."]
+    facts = []
+    if _ARRIVAL_QUESTION.search(request_en):
+        facts.extend(
+            _delivery_brief(proposal["order_id"], call_state) or ["There is no confirmed delivery date."]
+        )
+    facts.append(f"The cancellation for {subject} is prepared and has not been submitted.")
     if proposal["refund_needed"]:
         facts.append(f"The {proposal['refund_amount_dh']} DH refund to the same card would need approval.")
     elif proposal["payment_method"] == "cod":
@@ -221,12 +359,15 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
     asks = any(a["say"].rstrip().endswith("?") for a in ok)
     if next_action == "none" and (plan.verify_first or plan.ask or asks):
         next_action = "ask_customer"
-    callback = next_action == "none" and any(a.get("offer_delivery_callback") for a in ok)
+    callback = not (proposal or plan.verify_first or plan.ask) and any(
+        a.get("offer_delivery_callback") for a in ok
+    )
     return (
         BrainAnswer(
             say=" ".join(parts) or SAY["technical"],
             facts=list(dict.fromkeys(f for a in ok for f in a["facts"])),
             brief=list(dict.fromkeys(f for a in ok for f in a.get("brief", []))),
+            refund_facts=[record for a in ok for record in a.get("refund_facts", [])],
             next_action="offer_callback" if callback else next_action,
             handoff_reason="delivery_problem" if callback else None,
             proposal_id=proposal["proposal_id"] if proposal else None,
@@ -335,15 +476,25 @@ class ShopBrain(dspy.Module):
                 {"name": c.name, "args": c.args or {}} for c in (pred.calls.tool_calls if pred.calls else [])
             ]
             verified = bool(state["call_state"].get("verified"))
-            routed = calls
-            if state["call_state"].get("delivery_callback_already_arranged"):
-                routed = [
-                    {"name": "ask_orders", "args": {"question": state["request_en"]}}
-                    if call["name"] == "hand_off" and call["args"].get("reason") == "delivery_problem"
-                    else call
-                    for call in calls
-                ]
-            return {"calls": calls, "plan": plan_calls(routed, verified, self.limits.parallel_specialists)}
+            # The Live layer owns callback consent and booking. A delivery handoff from the
+            # supervisor still needs the tracking answer and the specialist's callback offer.
+            routed = [
+                {"name": "ask_orders", "args": {"question": state["request_en"]}}
+                if call["name"] == "hand_off" and call["args"].get("reason") == "delivery_problem"
+                else call
+                for call in calls
+            ]
+            plan = plan_calls(routed, verified, self.limits.parallel_specialists)
+            if any(name == "returns_refunds" for name, _ in plan.jobs) and any(
+                _requests_duplicate_refund(state[key]) for key in ("request_en", "customer_words")
+            ):
+                plan = Plan(
+                    [],
+                    BrainAnswer(
+                        say="We can only refund the eligible amount once, using the payment method allowed for that order."
+                    ),
+                )
+            return {"calls": calls, "plan": plan}
 
         def fan_out(state: BrainState) -> list[Send] | str:
             jobs = state["plan"].jobs
@@ -370,6 +521,40 @@ class ShopBrain(dspy.Module):
             async def run(job: dict) -> dict:
                 step(name)
                 base = {"job": job["job"], "specialist": name}
+                calls = job["calls"]
+                if (
+                    name in {"returns_refunds", "orders"}
+                    and len(job["plan"].jobs) == 1
+                    and (facts := _unshipped_latest_return(job["request_en"], job["call_state"]))
+                ):
+                    return {"answers": [{**base, "say": " ".join(facts), "facts": facts}]}
+                if (
+                    name == "returns_refunds"
+                    and len(calls) == 1
+                    and (records := _compare_existing_refunds(job["call_state"]))
+                    and (
+                        calls[0]["args"].get("compare_existing_refunds") is True
+                        or _asks_about_both_existing_refunds(job["request_en"], _refund_lines(records))
+                    )
+                ):
+                    facts = _refund_lines(records)
+                    if any(record.status == "pending_approval" for record, _ in records):
+                        facts.append("No approval date is recorded for a refund still awaiting approval.")
+                    if any(
+                        record.method == "card" and record.status in {"approved", "pending_approval"}
+                        for record, _ in records
+                    ):
+                        facts.append("No individual bank posting date is confirmed.")
+                    return {
+                        "answers": [
+                            {
+                                **base,
+                                "say": " ".join(facts),
+                                "facts": facts,
+                                "refund_facts": [record for record, _ in records],
+                            }
+                        ]
+                    }
                 if left() < 2:
                     return {"answers": [{**base, "failed": "budget"}]}
                 # the refund reviewer starts as soon as the shop returns a reviewed proposal, while the
@@ -425,7 +610,11 @@ class ShopBrain(dspy.Module):
                         if task := reviews.pop(proposals[-1].get("proposal_id"), None):
                             answer = self._apply_verdict(answer, await task)
                         if "proposal" in answer and (
-                            facts := _proposal_facts(answer["proposal"], job["call_state"])
+                            facts := _proposal_facts(
+                                answer["proposal"],
+                                job["call_state"],
+                                "\n".join((job["request_en"], job["question"])),
+                            )
                         ):
                             answer.update(say=" ".join(facts), facts=facts, brief=[])
                 except PROVIDER_DOWN:  # FallbackBrain retries the whole request on the other provider
@@ -458,6 +647,10 @@ class ShopBrain(dspy.Module):
         step("refund_reviewer")
         policy = json.loads(await session.call("returns_refunds", "get_return_policy", {}, job["job"]))
         recent = job["call_state"].get("recent_customer_turns") or []
+        orders = (job["call_state"].get("case_file") or {}).get("orders", [])
+        order = next((order for order in orders if order["order_id"] == proposal["order_id"]), {})
+        if payment_method := order.get("payment_method"):
+            proposal = proposal | {"order_payment_method": payment_method}
         return await self.refund_reviewer.acall(
             customer_words="\n".join(recent) if recent else job["customer_words"],
             question=job["question"],

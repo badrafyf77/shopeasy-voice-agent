@@ -1,5 +1,7 @@
 # Call kit: real calls for Phase 13 (plan 13.1, 13.2)
 
+> Historical Phase 13 call recipes. Use the [current baseline](measure.md) and [Improve checkpoint](improve.md#six-call-review) to plan new evaluation calls.
+
 Approved 2026-12-08: friends call from home, labelled calls are kept, cards in English. Part A is for you. Part B is for your friends: share only Part B
 and their own list from Part C.
 

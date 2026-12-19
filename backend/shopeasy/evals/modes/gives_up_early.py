@@ -1,17 +1,29 @@
-"""`gives_up_early` (code, evals/rubrics/gives_up_early.md): a ticket at the first brain failure, with no retry."""
+"""Flag an automatic technical handoff before retrying a failed lookup."""
 
 from __future__ import annotations
 
-from shopeasy.evals.modes.common import timeline
-
 
 def check(trace: dict) -> list[str]:
-    out, retried = [], set()
-    for e in timeline(trace):
-        if e["who"] == "tool" and e["data"].get("tool") == "ask_brain":
-            status = e["data"].get("status")
+    retried: set[int] = set()
+    failures: set[int] = set()
+    automatic_tickets: set[int] = set()
+    for step in trace["steps"]:
+        if step.get("after_end") or step["kind"] == "call_ended":
+            break
+        kind, data, turn = step["kind"], step["data"], step["turn"]
+        if kind == "lookup_attempt" and data.get("attempt", 1) > 1:
+            retried.add(turn)
+        elif kind == "tool_call" and data.get("tool") == "ask_brain":
+            status = data.get("status")
             if status == "retrying":
-                retried.add(e["turn"])
-            elif status in ("timeout", "failed", "technical_problem") and e["turn"] not in retried:
-                out.append(f"turn {e['turn']}: ask_brain {status} with no retry")
-    return out
+                retried.add(turn)
+            elif status in {"timeout", "failed", "technical_problem", "provider_unavailable"}:
+                failures.add(turn)
+                if data.get("ticket_id"):
+                    automatic_tickets.add(turn)
+        elif kind == "handoff" and data.get("reason") == "technical_failure":
+            automatic_tickets.add(turn)
+    return [
+        f"turn {turn}: opened a technical-failure ticket without retrying"
+        for turn in sorted((failures & automatic_tickets) - retried)
+    ]

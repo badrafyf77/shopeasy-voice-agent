@@ -35,7 +35,7 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
       fromBrowser.push(msg);
       if (msg.type !== "text") return;
       ws.send(JSON.stringify({ type: "function_call", function_call: { name: "ask_brain" } }));
-      ws.send(JSON.stringify({ type: "work_progress", phase: "start", request_id: "lookup-1", stage: "checking", language: "darija" }));
+      ws.send(JSON.stringify({ type: "work_progress", phase: "start", request_id: "lookup-1", stage: "checking", language: "darija", topic: "توصيل الطاجين" }));
       advance = () => {
         ws.send(JSON.stringify({ type: "work_progress", phase: "update", request_id: "lookup-1", stage: "order" }));
       };
@@ -66,6 +66,8 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
   const working = page.getByTestId("sara-working");
   await expect(working).toContainText("كنراجع التفاصيل");
   await expect(working).toHaveAttribute("dir", "rtl");
+  await expect(working.getByText("توصيل الطاجين")).toBeVisible();
+  await expect(working.locator("p").first()).toHaveCSS("font-size", "20px");
   await expect(page.getByText("Agent brain")).toBeHidden();
   advance();
   await expect(working).toContainText("كنشوف الكوموند ديالك");

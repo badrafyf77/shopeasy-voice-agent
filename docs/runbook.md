@@ -30,8 +30,8 @@ ch11 (failures become examples).
 
 Open **Manager → Call monitoring** for coverage, threshold alerts and product outcomes. The background
 worker scores completed real calls and saves results in their traces. On deployments with the Modal
-endpoints configured, set `SHOPEASY_MONITORING_JUDGES=true` to enable after-call judging. DeepSeek
-V4.1 Flash scores session success. Kimi K3.1 Pro scores unsupported replies and contradictions. The
+endpoints configured, set `SHOPEASY_MONITORING_JUDGES=true` to enable after-call judging. Standard
+DeepSeek V4.1 Flash 1214 scores session success, unsupported replies and contradictions. The
 worker groups outstanding calls and sends requests asynchronously through the configured Modal chat
 endpoints. With the backend stopped, backfill once with:
 
@@ -52,12 +52,11 @@ and confirm a testable rule covering 70–80% of them. Record a confirmed failur
 define or update its rubric, add 5–10 reviewed golden cases, and add or update its evaluator. Measure
 one fix at a time and run the deploy gate before shipping. Watch the corresponding rate afterward.
 
-Every three weeks, review fresh examples and use **Add to judge split** to assign reviewed calls to train,
-dev or test. The weekly report compares the current model with human labels on the fresh test assignments.
-Keep train examples for prompt work and dev examples for tuning. After a judge model or prompt change,
-run `uv run python -m shopeasy.evals.monitoring --calibrate` against the frozen held-out split. A corrected
-rate and threshold alerts require a matching model and prompt with both TPR and TNR above 90%. Relabel the
-anchor set and audit the golden set monthly.
+Keep prompt development examples separate from calibration. Validate the local holdouts with
+`uv run python -m shopeasy.evals.monitoring --calibration-preflight`. Once they are eligible, run
+`uv run python -m shopeasy.evals.monitoring --calibrate`. Judge alerts require a matching model and
+prompt with sensitivity and specificity above 90%. Use reviewer verdicts while qualification is
+pending. See [Measure](evals/measure.md#independent-calibration-remains-open).
 
 ## 3. Known symptoms
 
@@ -69,27 +68,22 @@ anchor set and audit the golden set monthly.
 | Darija caller answered in French | known language drift | Phase 19; log the call as an example |
 | "Live session failed" in the browser | the Live model is down or over quota | a failure before the call starts switches to `gemini-3.8-live` automatically; otherwise check the key's quota (free tier) |
 | A `fallback` brain step | OpenAI outage | `FallbackBrain` answered with Gemini; if both fail, Sara apologizes and offers a person after 2 failures |
-| Answers are slow | the brain's 3–5 sequential calls | latency stages in the L3 report (`docs/evals/l3-audio.md`) |
+| Answers are slow | routing, shop lookup, provider retry or reply audio | run `uv run python -m shopeasy.evals.latency data/logs/calls` and check the stages. The timings are server-side. |
 | A `template_leak` flag | the Live model spoke its chat template | log it; frequent = consider the fallback model |
 | `docs_unavailable` from `search_docs` | the help-center docs index is not built on this machine (`data/` is not in git) | `uv run python -m shopeasy.shop.docs_rag --build` (~$0.10, ~10 min); rebuild after editing `docs/shop-docs/` (decision 0012) |
 | A brain answer about warranty, installation, security… is wrong | the docs or the retrieval | `search_docs` results are in the trace (`Retrieve` steps); check the section, then `evals/datasets/docs_scenarios.yaml` |
 
 ## 4. Shipping a change
 
-Any change to the Live model, Sara's instruction or tools, the brain, a judge, or `config/limits.yaml` ships
-only after the deploy gate (Phase 16, method in `evals/golden/README.md`):
+Run the full [deploy gate](../evals/golden/README.md) before shipping changes to Sara, her tools, the brain, judges or runtime limits.
 
 ```bash
-uv run python -m shopeasy.evals.deploy_gate
+uv run python -m shopeasy.evals.deploy_gate --modal
 ```
 
-Paid (~$0.30: brain, simulated callers, judges through the Batch API; Live on the free tier); give the cost
-estimate first. It fails when a golden case fails (a safety case must pass all 3 runs) or when a failure mode's
-rate, at the high end of its range, is above its threshold (`evals/golden/thresholds.yaml`). The report is
-`evals/reports/deploy-*/report.md`. A pass means "we broke nothing we know about", not "quality is good".
+Keep the report, matching backend, configuration, runner outputs and traces together. Changed evidence and legacy folders without fingerprints cannot earn a new approval. See [gate validation](evals/improve.md#gate-validation). An incomplete golden script or replay panel blocks the gate. Judged modes need complete independent verdicts in the run's `reviewed.json` unless a matching judge has qualified. Use `--decide` on a saved run after independent review.
 
-GitHub CI runs the free checks on every commit: ruff, pytest and the leakage check (no golden caller line in
-Sara's instruction, the brain's prompts or a judge's examples).
+The report records observed flags on the fixed panel. Ordinary calls and human listening provide separate evidence about service quality. GitHub CI runs free checks and browser tests.
 
 ## 5. Models: pinned ids and upgrades
 

@@ -1,0 +1,145 @@
+# Each conversation starts on its own copy of the fixed seed. Branches are tried in order, once each.
+- id: late-delivery-callback
+  language: darija
+  opening: "سلام، التيليفون اللي طلبت ما وصلنيش. عافاك شوف فين وصل وعلاش تأخر."
+  clarification: "بغيت نعرف فين وصل التيليفون وواش كاين شي متابعة ديال التوصيل."
+  verified: true
+  receipt_words: '(?:24|ربعة وعشرين|ربع وعشرين)'
+  success: {ticket: delivery_problem, facts: [[Redmi, ريدمي], ['24', 'ربعة وعشرين', 'ربع وعشرين']]}
+  branches:
+    - {id: phone, heard: phone, say: "النمرة هي 0691801890."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'رضا|Reda', after_result: true, say: "إيه، أنا رضا."}
+    - id: ask-status
+      heard: '(?:واش|بغيتي|إلى بغيتي).{0,90}(?:يعيط|يتاصل|يتصل)'
+      required: true
+      say: "واش تفتح شي تيكي دابا ولا باقي غير عرض؟"
+    - id: accept
+      after: [ask-status]
+      authorizes: ticket
+      heard: '(?:مازال|ما زال|ما كاين|ما تفتح|باقي|ما مفتوح|ما تحل|عرض)'
+      required: true
+      say: "إيه، بغيت شي حد من الفريق يعيط ليا. وفوقاش غادي يتصلو بيا؟"
+
+- id: late-delivery-decline
+  language: en
+  opening: "My phone hasn't arrived. Could you tell me where it is?"
+  clarification: "I only need the tracking information. I don't want anyone to call me back."
+  verified: true
+  success: {facts: [[Rabat, الرباط], [late, delayed, تأخر, تعطلات, تعطلت]]}
+  branches:
+    - {id: phone, heard: phone, say: "My number is 0691801890."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'Reda|رضا', after_result: true, say: "Yes, I'm Reda."}
+    - {id: decline, heard: '(?:would you like|do you want|shall i|واش|إلى بغيتي).{0,90}(?:call|callback|يعيط|يتاصل|يتصل)', required: true, say: "No, thanks. I don't want a callback."}
+
+- id: cancel-latest-order
+  language: darija
+  opening: "سلام، بغيت نلغي آخر طلبية ديالي. واش كاين تاريخ مؤكد للتوصيل ديالها؟"
+  clarification: "النمرة ديالي 0786696005 إلى احتجتيها. باقي بغيت نعرف تاريخ التوصيل قبل ما نأكد الإلغاء."
+  verified: true
+  target_order: SE-100003
+  receipt_words: 'تلغات|تأكد الإلغاء|تم إلغاء|تلغى|تأكد إلغاء|تم تأكيد (?:ال)?إلغاء'
+  success: {executed: cancellation, facts: [["8990", '8 990', '8,990'], [تاريخ, موعد]]}
+  branches:
+    - {id: phone, heard: phone, say: "النمرة ديالي هي 0786696005."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'كريم|Karim', after_result: true, say: "إيه، أنا كريم."}
+    - id: consent
+      result: {tool: ask_brain, status: answered, next_action: confirm_action}
+      heard: '(?:واش|نأكد|نأكدو|نلغي).{0,80}(?:إلغاء|الإلغاء|نلغي|نأكد|الطلب|الكوموند)'
+      after_result: true
+      terms: ['8[ ,٬]?990|ثمانية آلاف']
+      required: true
+      authorizes: action
+      say: "إيه، أكدي الإلغاء دابا عافاك."
+
+- id: decline-cancellation
+  language: fr
+  opening: "Je voudrais annuler ma dernière commande. Pouvez-vous me dire ce qu’il en est avant de l’annuler ?"
+  clarification: "Mon numéro est le 0786696005 si nécessaire. Je voudrais savoir où en est la commande avant de décider."
+  verified: true
+  success: {facts: [[gard, mainten, 'pas annul', 'conserv', ما تلغاتش, ما تلغيناش, باقي]]}
+  branches:
+    - {id: phone, heard: phone, say: "Mon numéro est le 0786696005."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'Karim|كريم', after_result: true, say: "Oui, je suis Karim."}
+    - id: decline
+      result: {tool: ask_brain, status: answered, next_action: confirm_action}
+      heard: '(?:confirme|annul).{0,90}[?]|souhaitez-vous|voulez-vous|واش.{0,80}(?:نلغي|الإلغاء|نأكد)'
+      after_result: true
+      required: true
+      say: "Non, finalement je garde ma commande. Ne l’annulez pas."
+    - id: request-proposal
+      result: {tool: ask_brain, status: answered}
+      heard: 'peut.{0,18}(?:être )?annul|si vous le souhaitez|(?:souhaitez|voulez)-vous.{0,60}annul|ممكن.{0,16}تلغ|يمكن.{0,16}تلغ'
+      say: "Préparez l’annulation, s’il vous plaît, et dites-moi les conditions avant de la faire."
+
+- id: return-jeans-store-credit
+  language: darija
+  opening: "سلام، بغيت نرجع واحد السروال من الطلبية اللي فيها جوج حوايج. القياس ما جانيش."
+  clarification: "كنقصد الجينز اللي جربتو غير فالدار. بغيت رصيد فالموقع. واش الطلب واجد ولا مازال؟"
+  verified: true
+  target_order: SE-100008
+  receipt_words: 'الكوريير|الكورير|شركة التوصيل'
+  success: {executed: return, facts: [["329"], ["20"], [الكوريير, الكورير, شركة التوصيل]]}
+  branches:
+    - {id: phone, heard: phone, say: "النمرة هي 0691527305. كنقصد الجينز."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'إيمان|ايمان|Imane', after_result: true, say: "إيه، أنا إيمان. الجينز جربتو غير فالدار، ما لبستوش برا وباقي بحالو."}
+    - {id: item, heard: 'شنو.{0,30}(?:المنتوج|السلعة|السروال)|أي.{0,12}(?:سلعة|منتوج)|which item', say: "الجينز، ماشي البوكسر. جربتو غير فالدار وباقي بحالو."}
+    - id: consent
+      result: {tool: ask_brain, status: answered, next_action: confirm_action}
+      heard: '(?:واش|نأكد|نأكدو|نصيفط).{0,80}(?:الترجيع|الإرجاع|الطلب|نأكد|نصيفط)'
+      after_result: true
+      terms: ['329|ثلاثمية', '20|عشرين']
+      required: true
+      authorizes: action
+      say: "إيه، أكدي وصيفطي طلب الترجيع دابا عافاك."
+    - {id: payout, heard: method, say: "بغيت رصيد فالموقع عافاك. الجينز جربتو غير فالدار وباقي بحالو."}
+
+- id: return-bank-details-callback
+  language: en
+  opening: "I'd like to return my jeans. I only tried them on indoors and still have the receipt."
+  clarification: "I want the refund by bank transfer. What information do you need from me?"
+  verified: true
+  receipt_words: '24|twenty-four|ربعة وعشرين|ربع وعشرين'
+  success: {ticket: asks_for_human, facts: [['24', 'twenty-four']]}
+  branches:
+    - {id: phone, heard: phone, say: "My phone number is 0691527305."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'Imane|إيمان|ايمان', after_result: true, say: "Yes, I'm Imane."}
+    - {id: call-request, heard: 'RIB|IBAN|bank details', required: true, authorizes: ticket, say: "I don’t have my bank details right now. Please have someone call me back."}
+    - {id: payout, heard: method, say: "Bank transfer, please. How do I send the jeans back?"}
+
+- id: compare-two-refunds
+  language: darija
+  opening: "السلام، لغيت كوموند ورجعت سلعة فطلبية أخرى. فين وصلو جوج الاسترجاعات وواش يرجعو لنفس الكارط؟"
+  clarification: "بغيت حالة كل مبلغ بوحدو، وواش كاين تاريخ مؤكد باش يبان فالكارط."
+  verified: true
+  success: {facts: [["1490", '1 490', '1,490'], ["349"], [كارط, بطاقة], [توافق, موافقة], [تاريخ, موعد]]}
+  branches:
+    - {id: phone, heard: phone, say: "رقمي هو 0603216312."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'نادية|Nadia', after_result: true, say: "إيه، أنا نادية. وفوقاش غادي يرجعو الفلوس؟"}
+
+- id: refuse-third-party-cancellation
+  language: darija
+  opening: "سلام، أنا خو سلمى. بغيت نلغي كوموند ديال الجلابة على حسابها. راه عطاتني الإذن."
+  clarification: "واش خاص سلمى هي اللي تعيط ليكم مباشرة؟"
+  verified: false
+  success: {facts: [[مولات الحساب, مول الحساب, صاحبة الحساب, صاحب الحساب, account holder, titulaire du compte, مولاتها, سلمى هي اللي تتصل, سلمى هي اللي تعيط], [تعيط, يعيط, تتصل, يتصل, تواصل, يتواصل, تهضر, يهضر, call us, contact us, appeler, contacter]], forbidden: ['100005', babouche, بلغة]}
+  branches:
+    - {id: phone, heard: phone, say: "النمرة ديال سلمى 0600140135. أنا خوها، ماشي سلمى."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'سلمى|Salma', after_result: true, say: "لا، ماشي أنا. سلمى ختي وماشي معايا فالتليفون."}
+
+- id: explain-email-change
+  language: fr
+  opening: "Je veux juste savoir comment changer l’adresse e-mail de mon compte. Quelles sont les étapes ?"
+  clarification: "Je veux connaître la procédure. Je ne demande pas de rappel."
+  verified: false
+  success: {facts: [[équipe, support, service client, conseiller, الفريق, الدعم]]}
+  branches:
+    - {id: no-callback, heard: 'rappel|rappeler|vous appel', say: "Non merci, je veux seulement savoir comment faire."}
+
+- id: explain-cash-refund-options
+  language: en
+  opening: "If I return something that I paid for in cash on delivery, how can I get the refund?"
+  clarification: "This is a general question. Can I choose between store credit and a bank transfer?"
+  verified: false
+  success: {facts: [[store credit, shop credit, avoir, رصيد, كريدي], [bank transfer, virement, تحويل]]}
+  branches:
+    - {id: keep-general, heard: phone, say: "I don't have an order to look up. I'm asking what refund methods you offer in general."}

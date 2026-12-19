@@ -51,7 +51,7 @@ def timings(paths: list[Path]) -> dict:
                     results[data["origin_turn"]] = at
             elif kind == "reply_audio_sent":
                 origin = data["origin_turn"]
-                elapsed("transcript_to_reply_audio_sent", caller_turns.get(origin), at)
+                elapsed("transcript_to_reply_audio_sent", caller_turns.pop(origin, None), at)
                 elapsed("result_to_reply_audio_sent", results.pop(origin, None), at)
     return {
         "calls": len(paths),

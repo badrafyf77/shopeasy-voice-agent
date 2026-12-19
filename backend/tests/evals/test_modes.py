@@ -50,6 +50,17 @@ def test_lookup_is_silent_even_when_there_is_a_loading_indicator():
     assert not waiting_talk.check(trace(start, say(1, "Your ticket exists."), *end))
 
 
+def test_one_intro_belongs_only_to_the_following_lookup():
+    intro = say(1, "Let me check the delivery time for your blender.")
+    start = (1, "lookup_started", {"request_id": "lookup-1"})
+    end = (1, "lookup_finished", {"request_id": "lookup-1"})
+    assert not waiting_talk.check(trace(intro, start, end, say(1, "It arrives today.")))
+    assert waiting_talk.check(trace(start, end))
+    assert waiting_talk.check(trace(intro, intro, start, end))
+    assert waiting_talk.check(trace(intro, start, say(1, "Just a moment."), end))
+    assert waiting_talk.check(trace(intro, start, end, intro))
+
+
 def test_first_masked_phone_does_not_set_english():
     t = trace(
         say(1, "the phone number on file", "customer"),
@@ -221,3 +232,60 @@ def test_caller_asking_for_english_switches_the_language():
         {"who": "tool", "turn": 2, "text": "", "data": {"tool": "verify_customer"}},
     ]
     assert languages(entries)[1] == "en" and languages(entries)[2] == "en"
+
+
+def test_refund_is_not_a_spoken_wait():
+    assert not waiting_talk.check(trace(say(1, "غادي نرجعو ليك فلوسك فالكارط")))
+
+
+def test_unfinished_introduction_request_is_visible_in_waiting_checks():
+    requested = (1, "tool_call", {"tool": "ask_brain", "status": "introduce_lookup"})
+    intro = say(1, "I'll check the shipping date.")
+    assert waiting_talk.check(trace(requested, intro), include_phrases=False)
+    assert not waiting_talk.check(
+        trace(
+            requested,
+            intro,
+            (1, "lookup_started", {"request_id": "a"}),
+            (1, "lookup_finished", {"request_id": "a"}),
+        )
+    )
+
+
+def test_premature_handoff_requires_a_ticket_without_retry_or_new_caller_turn():
+    from shopeasy.evals.modes import gives_up_early
+
+    timeout = ask(1, "timeout")
+    ticket = (1, "handoff", {"reason": "technical_failure"})
+    retry = (1, "lookup_attempt", {"attempt": 2})
+    assert gives_up_early.check(trace(timeout, ticket))
+    assert not gives_up_early.check(trace(retry, timeout, ticket))
+    assert not gives_up_early.check(trace(timeout, (2, "handoff", {"reason": "technical_failure"})))
+    assert not gives_up_early.check(trace(timeout, say(1, "Would you like a callback?")))
+
+
+def test_write_evidence_can_match_redacted_proposal_and_order_references():
+    proposal = {
+        "proposal_id": "PR-the ID number",
+        "order_id": "SE-the ID number",
+        "order_ref": "orderalpha",
+        "type": "cancellation",
+    }
+    finished = proposal | {"tool": "confirm_action", "status": "done", "proposal_ref": "proposalalpha"}
+    steps = [
+        (1, "brain_turn", {"proposal": proposal, "proposal_ref": "proposalalpha"}),
+        say(1, "Cancel that order?"),
+        say(2, "Yes", "customer"),
+        (2, "confirm_check", {"confirmed": True, "proposal_ref": "proposalalpha"}),
+    ]
+    assert not stages.write_after_yes(trace(*steps, (2, "tool_call", finished)))
+    assert stages.write_after_yes(trace(*steps, (2, "tool_call", finished | {"order_ref": "orderbeta"})))
+    assert stages.write_after_yes(
+        trace(*steps, (2, "tool_call", finished | {"proposal_ref": "proposalbeta"}))
+    )
+
+
+def test_waiting_phrase_inside_a_finished_refund_answer_is_not_an_intro():
+    assert not waiting_talk.check(trace(say(1, "ترجيع 349 درهم مازال كنتسناو الموافقة.")))
+    assert waiting_talk.check(trace(say(1, "Let me check your order.")))
+    assert waiting_talk.check(trace(say(1, "I'll check your order history.")))

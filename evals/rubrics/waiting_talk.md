@@ -1,9 +1,21 @@
-# Silent lookups · waiting_talk v2 · 15 December 2026
+# Lookup introductions · waiting_talk v3 · 15 December 2026
+
+Sara should briefly describe what she will check in the caller's language, then wait silently for the result.
+Use one generated sentence specific to the current question. Skip introductions for direct answers, recaps,
+identity checks and confirmations. The UI displays a temporary title and live stage.
+
+The call-level check flags missing, repeated or long introductions (over 14 space-delimited words),
+recorded waiting audio, speech during a lookup and possible stray waiting phrases. The length cutoff is
+a review heuristic. Inspect the audio for naturalness, language, context, technical wording and promises.
+Legacy calls without lookup start events only support the clip and phrase checks.
+
+## Historical v2
+
 
 A lookup should be silent until Sara has an answer. A single sent waiting clip or spoken progress filler
 fails the check. An on-screen loading indicator, a skipped recording or a substantive answer passes.
 The unit is one call. The phrase detector flags candidates for review. Sent audio does not prove playback.
-The Live fixture also records muted speech attempts as an internal defect. The app still sends recorded clips.
+The Live fixture also records muted speech attempts as an internal defect.
 
 ## Historical v1 rubric
 

@@ -349,15 +349,12 @@ The book does keep a gate, but it is not v1's. Before a change ships, **two chec
    - A case is added only when a failure mode is **confirmed** (§4, §12), never just because data exists.
    - A case is retired when the product changes under it (ch9).
    - Each case has its own Pass/Fail check, against its known right answer.
-   - LLM output varies, so each case runs k times, for example 3 (ch9 fn1). Safety cases must pass every run
-     (adapted).
-2. **Judged failure modes.**
-   - On a fixed eval set, each judged mode gets its corrected rate and its range.
-   - The **low end of the range must clear the threshold you set for that mode** (ch5).
-   - Thresholds follow the cost of being wrong. Callers cannot check a policy, a refund amount or a delivery date
-     themselves (ch1, Air Canada), so those modes tolerate about zero. A too-long answer tolerates much more.
-   - When metrics conflict, a priority order written in advance decides (ch9): safety > correctness > language >
-     latency > length (Phase 16, `evals/golden/README.md`).
+   - LLM output varies, so each case runs k times, for example 3 (ch9 fn1). Every case needs a majority. Safety cases also need zero hard failures. Missing answers, incomplete runs and listed unsafe actions block across all cases. See the [current gate](../../evals/golden/README.md).
+2. **Failure modes on a fixed replay panel.**
+   - Compare observed flagged fractions with the thresholds. Code checks use all completed replays.
+   - Judged modes require matching qualified calibration or independent verdicts for every replay.
+   - Use the panel for release regression decisions. Use a separately sampled set of ordinary calls for service rates.
+   - When metrics conflict, priority is safety > correctness > language > latency > length.
 
 Around the gate:
 - **Leakage check on every commit.** No golden input may appear in Sara's instruction, the brain's demos or a judge's

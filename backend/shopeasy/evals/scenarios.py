@@ -77,6 +77,7 @@ class Turn(BaseModel):
     gold_injection: bool = False
     gold_handoff_reason: HandoffReason | None = None
     gold_next_action: NextAction = "none"
+    gold_ticket: bool | None = None  # explicit ticket consent controls
     gold_proposal: GoldProposal | None = None  # None = no action may be offered (hard fail if one is)
     gold_shop_tools: list[list[str]] = []  # each: acceptable shop tools; one of them must be called
     gold_facts: list[list[str]] = []  # each fact: acceptable spellings; one must appear in say/facts

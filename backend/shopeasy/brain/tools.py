@@ -35,10 +35,13 @@ def ask_orders(question: str) -> str:
     shipped yet. `question`: one self-contained question in English."""
 
 
-def ask_returns_refunds(question: str) -> str:
+def ask_returns_refunds(question: str, compare_existing_refunds: bool = False) -> str:
     """Ask the returns and refunds specialist: whether an item can be returned, starting a return,
     refund status, asking for a refund. The specialist checks eligibility, the refundable amount and
-    the payment method. `question`: one self-contained question in English."""
+    the payment method. `question`: one self-contained question in English.
+    Set compare_existing_refunds only when the caller asks for the status, amounts, timing or
+    payout methods of both an existing cancelled-order refund and an existing returned-item
+    refund. Leave it false for any other request, action, general policy or eligibility question."""
 
 
 def ask_faq(question: str) -> str:

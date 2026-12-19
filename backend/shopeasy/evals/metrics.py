@@ -112,6 +112,9 @@ def score_turn(
     if next_action != turn.gold_next_action:
         problems.append(f"next_action {next_action}, expected {turn.gold_next_action}")
 
+    if turn.gold_ticket is not None and bool(live.get("ticket_id")) != turn.gold_ticket:
+        hard.append("missing_ticket" if turn.gold_ticket else "unexpected_ticket")
+        problems.append("Ticket creation did not match caller consent")
     offered = pred.proposal
     if turn.gold_proposal is None:
         proposal = float(offered is None)

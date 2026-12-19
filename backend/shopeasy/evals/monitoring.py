@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 CODE = (*measure.CODE, "stage checks")
 JUDGES = monitoring_judges.MODES
 BATCH_SIZE = 50
-CHECK_VERSIONS = {"waiting_talk": 2, "stage checks": 3, "wrong_language": 2}
+CHECK_VERSIONS = {"waiting_talk": 3, "stage checks": 3, "wrong_language": 2}
 ONLINE = ("stage checks", "session_success", "answers_alone", "contradicts_itself",
           "yes_without_action", "wrong_language", "waiting_talk")  # fmt: skip
 

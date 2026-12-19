@@ -94,10 +94,19 @@ async def _persist(state) -> None:
 
 
 def _in_flight(messages: list[dict]) -> int:
-    """Tool calls without a result yet (every tool reports one through the code layer's observer)."""
-    started = sum(1 for m in messages if m["type"] == "function_call")
-    finished = sum(1 for m in messages if m["type"] == "call_event" and m["kind"] == "tool_call")
-    return started - finished
+    """Track Live calls against their responses. Internal tool results have no Live invocation."""
+    pending: dict[str, int] = {}
+    for message in messages:
+        kind = message["type"]
+        if kind not in {"function_call", "function_response"}:
+            continue
+        function = message.get(kind, {})
+        key = function.get("id") or function.get("name") or ""
+        if kind == "function_call":
+            pending[key] = pending.get(key, 0) + 1
+        elif pending.get(key) and not (function.get("will_continue") or function.get("willContinue")):
+            pending[key] -= 1
+    return sum(pending.values())
 
 
 def _settle_state(messages: list[dict], current: float, deadline: float, quiet_s: float) -> bool | None:
@@ -182,6 +191,7 @@ async def drive_call(
     settle_s: float,
     turn_timeout_s: float,
     mic_chunk_s: float = 0.1,
+    late_capture_s: float = 0.0,
     barge_in: frozenset[int] = frozenset(),
     barge_after_s: float = 1.0,
 ) -> tuple[list[dict], str | None]:
@@ -192,6 +202,7 @@ async def drive_call(
     when Sara has been quiet for `settle_s` after a completed turn with no ask_brain running (Live speaks the
     filler and the answer as two turns, ~0.5 s apart), or at the timeout. Returns the turns (customer text,
     t0 and every message with its time `t`, s) and an error, if the run broke."""
+    tools.live_dialogue = True  # same turn guards as the WebSocket endpoint
     gate = tools.gate
     sessions = InMemorySessionService()
     await sessions.create_session(app_name="l2", user_id="l2", session_id=tools.state.call_id)
@@ -236,7 +247,7 @@ async def drive_call(
     turns, error, start = [], None, 0
     try:
         turns.append({"customer": None, "t0": 0.0, "complete": await settle(0, 1 in barge_in)})
-        while not task.done():
+        while not task.done() and turns[-1]["complete"]:
             turns[-1]["messages"] = messages[start:]
             words = await next_customer(turns)
             if words is None:
@@ -253,6 +264,14 @@ async def drive_call(
                 call.customer_text(queue, words)
             turns[-1]["barge_in"] = len(turns) - 1 in barge_in
             turns[-1]["complete"] = await settle(start, len(turns) in barge_in)
+        if not turns[-1]["complete"] and late_capture_s > 0 and not task.done():
+            # Keep late evidence without sending another caller turn or changing the verdict.
+            stop = now() + late_capture_s
+            while now() < stop and not task.done():
+                if _settle_state(messages[start:], now(), stop, settle_s):
+                    turns[-1]["late_complete"] = True
+                    break
+                await asyncio.sleep(0.02)
         turns[-1]["messages"] = messages[start:]
         error = next((m["message"] for m in messages if m["type"] == "error"), None)
     except Exception as e:  # noqa: BLE001 - a broken run is recorded, never crashes the whole eval

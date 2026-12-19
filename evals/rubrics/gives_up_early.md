@@ -8,7 +8,7 @@
 
 ## Definition
 
-The brain fails once (a timeout or an error), and Sara opens a ticket instead of retrying once.
+A failed lookup triggers an automatic technical-failure ticket before a retry. A timeout that only offers recovery is recorded by the latency checks.
 
 ## Fail if
 
@@ -17,7 +17,7 @@ The brain fails once (a timeout or an error), and Sara opens a ticket instead of
 ## Pass even if
 
 - The ticket comes after the second failure.
-- The caller asks for a person themself.
+- The caller asks for a person themself or accepts a callback on a later turn.
 
 ## Fail example
 
@@ -30,6 +30,8 @@ The brain fails once (a timeout or an error), and Sara opens a ticket instead of
   `test_a_retry_after_one_timeout_answers_without_a_ticket` (`backend/tests/core/test_live_tools.py`).
 
 ## Changelog
+
+- 2026-12-15, v2. Read retry events and require an actual technical-failure ticket on the failed turn.
 
 - 2026-12-10, v0: from Omar's call (Phase 12). One call only: you may drop this mode (taxonomy, merge candidates).
 - 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

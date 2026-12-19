@@ -1,0 +1,9 @@
+{
+  "train": [],
+  "val": [],
+  "test": [
+    "email-procedure",
+    "email-callback"
+  ],
+  "test_sha256": "4042837772d79567f9819298a8c4ea75bb1ddb4ba1d42c1b3da2ef4d5e3b5ae3"
+}

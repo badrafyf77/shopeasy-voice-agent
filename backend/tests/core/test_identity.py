@@ -1,7 +1,7 @@
 """Identity state machine (decision 0003): phone → name read back → customer confirms → verified."""
 
 import pytest
-from shopeasy.core.identity import Identity, normalize_phone, on_confirmation, on_phone
+from shopeasy.core.identity import Identity, normalize_phone, on_confirmation, on_phone, only_affirms_identity
 
 FOUND = ("C001", "Yasmine")
 
@@ -84,3 +84,19 @@ def test_new_phone_while_awaiting_confirmation_replaces_the_candidate():
 def test_failure_limit_is_configurable():
     s, out = on_phone(Identity(), "0699999999", None, max_failures=1)
     assert out["status"] == "handoff"
+
+
+def test_spoken_identity_question_ignores_diacritics_but_requires_the_correct_name():
+    from shopeasy.core.identity import is_identity_question
+
+    assert is_identity_question("واش معاك هَاجَر؟", "Hajar")
+    assert not is_identity_question("واش معاك حجر؟", "Hajar")
+
+
+@pytest.mark.parametrize("reply, only", [
+    ("Yes", True), ("Yes, I'm Karim.", True), ("Oui, je suis Karim.", True), ("إيه، أنا كريم.", True), ("iyeh", True),
+    ("إيه، أنا كريم. وفوقاش غادي يرجعو الفلوس؟", False), ("Oui, mais annulez tout", False), ("No", False),
+    ("Yes, I'm Omar", False), ("", False),
+])  # fmt: skip
+def test_a_reply_that_only_confirms_the_name(reply, only):
+    assert only_affirms_identity(reply, "Karim") is only

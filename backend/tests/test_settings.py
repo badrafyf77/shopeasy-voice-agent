@@ -50,7 +50,9 @@ def test_limits_match_architecture_section_4():
         "llm_calls_per_call": 40,
         "lm_step_timeout_s": 8,
     }
-    assert limits["ask_brain"]["timeout_s"] == 30
+    assert limits["ask_brain"]["timeout_s"] == 20
+    assert limits["ask_brain"]["turn_budget_s"] == 28
+    assert limits["ask_brain"]["min_retry_s"] == 5
     assert (limits["call"]["warning_min"], limits["call"]["end_min"]) == (13, 15)
     assert limits["counters"] == {
         "injection_attempts_end_call": 3,

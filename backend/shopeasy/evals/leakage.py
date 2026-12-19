@@ -37,6 +37,11 @@ def golden_lines() -> dict[str, list[str]]:
         turns = data[c["dataset"]][c["scenario"]]["turns"]
         lines = [t.get("customer") or t.get("customer_words") or "" for t in turns]
         out[c["id"]] = [x for x in (norm(line) for line in lines) if len(x) >= MIN_CHARS]
+    thresholds = yaml.safe_load((REPO_ROOT / "evals/golden/thresholds.yaml").read_text())
+    if path := thresholds["eval_set"].get("scripts"):
+        for script in yaml.safe_load((REPO_ROOT / path).read_text()):
+            lines = [script["opening"], script["clarification"], *(b["say"] for b in script["branches"])]
+            out[script["id"]] = [x for x in map(norm, lines) if len(x) >= MIN_CHARS]
     return out
 
 

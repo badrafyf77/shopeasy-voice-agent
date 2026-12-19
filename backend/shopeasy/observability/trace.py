@@ -22,7 +22,7 @@ from typing import Any
 STATES = ("Hear", "Delegate", "Route", "Select", "Args", "Exec", "Retrieve", "Answer", "Gate", "Relay",
           "Speak", "Act")  # fmt: skip
 RUNNERS = ("real", "brain-text", "live-typed", "live-audio")
-CALLER_TYPES = ("person", "script", "simulator")
+CALLER_TYPES = ("person", "script", "simulator", "branching")
 SEARCH_TOOLS = {"search_faq": "faq_id", "search_products": "product_id", "search_docs": "source"}
 # kinds the browser's brain panel does not need (the trace only)
 TRACE_ONLY = {"lookup_started", "lookup_attempt", "lookup_cancelled", "lookup_finished", "case_file",
