@@ -13,35 +13,31 @@ safety failure. [Results and limits](docs/evaluation.md)
 
 ```mermaid
 flowchart TD
-    B["Browser (Next.js)<br/>call page · manager desk"]
-    L["Sara, the voice<br/>Gemini Live on Google ADK"]
-    C["Code layer (FastAPI)<br/>identity · consent · output gate · trace"]
-    S["Brain: supervisor<br/>LangGraph + DSPy"]
-    P["Specialists<br/>orders · returns and refunds · FAQ · catalog"]
-    R["MCP server<br/>read only"]
-    W["MCP server<br/>proposals and writes"]
-    D[("SQLite shop")]
-    M["Manager<br/>approves refunds"]
+    U["👤 <b>Caller</b><br/>Darija, French, English"]
+    S["🎙️ <b>Sara, the voice</b><br/>checks who is calling<br/>asks the brain<br/>confirms actions<br/>arranges a callback"]
+    B["🧠 <b>Brain</b><br/>orders<br/>returns and refunds<br/>shop policies<br/>product search"]
+    D[("🗄️ <b>Shop data</b>")]
 
-    B <-->|audio and events over WebSocket| L
-    L -->|tool calls| C
-    C -->|request in English| S
-    S --> P
-    P --> R
-    P -->|propose only| W
-    C -->|after the caller's yes| W
-    R --> D
-    W --> D
-    M -->|decision| C
+    U -->|asks a question| S
+    S -->|passes it on| B
+    B -->|looks it up| D
+    D -->|facts| B
+    B -->|checked answer| S
+    S -->|replies by voice| U
 ```
 
-1. **Sara talks, the brain thinks.** Sara holds the conversation but never answers a shop question from memory. She
-   sends it to the brain, which routes it to up to three specialists in parallel.
-2. **Specialists propose, code executes.** They can read the shop and prepare an action. Code runs it only after the
-   verified caller says yes, with a one-off token for that order.
-3. **Every answer is checked.** The output gate masks personal data and cleans the text before Sara sees it.
-4. **Every call is one trace.** Transcript, tool calls, brain steps and timings go to one masked log, read by the
-   manager desk and by the evaluation tools.
+**Example: "I want to cancel my order."**
+
+1. **Sara** asks for the phone number and confirms the caller's name.
+2. She passes the request to the **brain**, which finds the order and prepares the cancellation.
+3. Sara asks, "Shall I cancel it?" Nothing happens until the caller says yes.
+4. After the yes, the order is cancelled. If money is due back, a **manager** approves the refund.
+
+| Part | What it does | Tools |
+|---|---|---|
+| **Sara** (Gemini Live) | Talks to the caller and passes shop questions to the brain | `verify_customer`, `confirm_identity`, `ask_brain`, `confirm_action`, `transfer_to_human`, `callback_status`, `report_security_attempt` |
+| **Brain** (LangGraph + DSPy) | Picks the right specialist: orders, returns and refunds, policies, products | Shop lookups and prepared actions, through two MCP servers |
+| **Safety code** (FastAPI) | Runs an action only after a yes, hides personal data, records each call | None: it checks every step above |
 
 More detail: [architecture](docs/ARCHITECTURE.md) · [security and privacy](docs/security.md) ·
 [decisions](docs/decisions.md)
