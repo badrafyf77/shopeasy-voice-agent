@@ -1,4 +1,4 @@
-"""Failure-mode prevalence (plan 13.6, evals book ch3) and the simulator check (13.9), from call traces (free).
+"""Failure-mode prevalence and the simulator check, from call traces (free).
 
 `evals/mode_labels.yaml` marks, for every coded call, which modes of `evals/taxonomy.md` it shows (1) and so,
 by omission, which it does not (0). This prints the share of calls with each mode, sliced by round, runner,

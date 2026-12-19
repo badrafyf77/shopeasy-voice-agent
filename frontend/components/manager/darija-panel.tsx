@@ -17,7 +17,7 @@ type PassData = { items: Item[]; labels: Record<string, DarijaLabel>; drafts: Re
 
 const ROUND = 1;
 
-/** Darija agreement (plan 14.4, decision 0013). Pass 1: correct Claude's draft labels and rewrites. Pass 2, a
+/** Darija agreement (decision 0013). Pass 1: correct Claude's draft labels and rewrites. Pass 2, a
  * week later: label again with no draft and no pass 1 shown. Rubrics: evals/rubrics/wrong_language.md and
  * darija_unnatural.md. */
 export function DarijaPanel() {

@@ -1,4 +1,4 @@
-"""Semantic search for the catalog and the FAQ (book F5: `dspy.retrievers.Embeddings`, no infra).
+"""Semantic search for the catalog and the FAQ (`dspy.retrievers.Embeddings`, no infra).
 
 Corpus vectors are computed once and cached on disk; the cache is rebuilt only when the corpus
 or the embedding model changes. Query vectors are computed per search (one small embedding call

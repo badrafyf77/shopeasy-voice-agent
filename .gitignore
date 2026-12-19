@@ -13,15 +13,11 @@ __pycache__/
 .coverage
 htmlcov/
 
-# book text (copyrighted, local only)
-docs/book/chapters/
-docs/book/raw/
-docs/book/*.epub
-docs/evals-book/chapters/
-docs/evals-book/raw/
+# personal study notes (local only)
+/notes/
 
 # local data
-# shop DB, search cache, manifest, audio (all generated or private); git has no inline comments
+# shop DB, search cache, manifest, audio: all generated or private
 data/
 mlruns/
 mlflow-data/
@@ -34,6 +30,8 @@ mlflow-data/
 .idea/
 .vscode/
 
-# Generated evaluation runs are local. Existing tracked evidence stays versioned.
-# Use git add -f for a reviewed report intentionally shared with the project.
+# Generated evaluation runs are local. Use git add -f for the report of a passed gate.
 /evals/reports/*
+
+# local editor and agent settings
+.claude/

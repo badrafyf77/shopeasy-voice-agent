@@ -1,8 +1,8 @@
-"""Run the brain scenarios (L1) and report per language and intent (plan 4.9, book E1/D13).
+"""Run the brain scenarios (L1) and report per language and intent.
 
 Each scenario is one call through Live's code path (`CallTools.ask_brain`) on a scratch copy of the shop,
 verified as its demo customer. Every turn gets the code metrics, FAQ turns a semantic similarity, and
-with --judges the LLM judges (only meaningful once validated, plan 4.7).
+with --judges the LLM judges (only meaningful once validated).
 
     uv run python -m shopeasy.evals.run --split val,test              # PAID (brain + query embeddings)
     uv run python -m shopeasy.evals.run --split val,test --judges     # PAID (+ judge model)
@@ -112,7 +112,7 @@ async def run_scenario(
             rows.append(row)
             if live.get("next_action") == "confirm_action" and live.get("proposal_id"):
                 await tools.confirm_action(live["proposal_id"], "yes" in YES)  # later turns see the result
-    if rows and tools.ticket_summary:  # written after the call by open_call (plan 6.3): read it
+    if rows and tools.ticket_summary:  # written after the call by open_call: read it
         rows[-1]["ticket_summary"] = tools.ticket_summary
     return rows
 

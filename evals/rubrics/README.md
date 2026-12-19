@@ -1,4 +1,4 @@
-# Rubrics (plan 14.1–14.2, design §5, evals book ch4)
+# Rubrics
 
 One file per criterion. Each one says what Pass and Fail mean, precisely enough that you would give the same label
 a week later, and that a judge prompt can be built from it in Phase 15.
@@ -18,7 +18,7 @@ a week later, and that a judge prompt can be built from it in Phase 15.
 - **Changelog** at the end: every change and why (C9). A ruling you make on a disagreement goes there too.
   Never fix a rubric by majority vote (ch4).
 
-**Ground truth (plan 14.5, decision 0013):** only your labels:
+**Ground truth (decision 0013):** only your labels:
 - your review labels in `/manager` (`data/reviews.jsonl`);
 - your Darija labels in `evals/agreement/round-1/pass-1.jsonl` (the gold Darija set, decision 0013);
 - your rows in `evals/datasets/relabels.jsonl`.

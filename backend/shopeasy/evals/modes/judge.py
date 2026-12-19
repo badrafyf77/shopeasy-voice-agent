@@ -1,4 +1,4 @@
-"""One LLM judge per judged mode (plan 15.5, EVALS-DESIGN §6): one criterion, the rubric's own rules as its
+"""One LLM judge per judged mode: one criterion, the rubric's own rules as its
 instructions, few-shot from the train split only, reasoning then a Pass/Fail answer.
 
 The instructions are the rubric's rule sections (Definition, Fail if, Pass even if, Decision rules, Decisions);
@@ -67,7 +67,7 @@ def shots(train: list[dict], k: int | None = None) -> str:
 
 
 async def judge(module: dspy.Module, lm: dspy.LM, examples: str, item: dict) -> dict:
-    with dspy.context(lm=lm, adapter=dspy.ChatAdapter()):  # one adapter everywhere (book B16)
+    with dspy.context(lm=lm, adapter=dspy.ChatAdapter()):  # one adapter everywhere
         p = await module.acall(examples=examples, item=item["text"])
     return {"id": item["id"], "label": item["label"], "fail": bool(p.fail), "why": str(p.reasoning)}
 
@@ -75,7 +75,7 @@ async def judge(module: dspy.Module, lm: dspy.LM, examples: str, item: dict) -> 
 def batch(
     module: dspy.Module, model: str, api_key: str, examples: str, items: list[dict]
 ) -> tuple[list[dict], float]:
-    """`judge` on many items through OpenAI's Batch API (plan 16.7, ch12: half the price, answers within 24 h,
+    """`judge` on many items through OpenAI's Batch API (half the price, answers within 24 h,
     usually minutes). Same prompt as `judge`: the ChatAdapter renders it and parses the answer. Returns the rows
     and the estimated cost; an answer that cannot be parsed gets `fail` None (the caller judges it again)."""
     from dspy.clients.model_metadata import model_info

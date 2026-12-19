@@ -218,7 +218,7 @@ async def test_end_to_end_with_the_real_mcp_servers(apps, tokens, tmp_path):
     tools.note_customer_turn()  # the customer answered
     assert (await tools.confirm_identity(True))["status"] == "verified"
 
-    # what the brain's Orders specialist would do with a read-only token (Phase 3)
+    # what the brain's Orders specialist would do with a read-only token
     order = shop.conn.execute(
         "SELECT id FROM orders WHERE customer_id = 'C003' AND status = 'pending'"
     ).fetchone()[0]
@@ -771,7 +771,7 @@ OFFER = "I can cancel your djellaba order. Shall I?"
 
 
 async def test_an_action_runs_only_once_the_brain_reads_a_yes(setup):
-    """Phase 13 voice calls: "dyal jellaba" (which order) was taken for a yes and the order was cancelled."""
+    """Seen in real voice calls: "dyal jellaba" (which order) was taken for a yes and the order was cancelled."""
     brain, gw = Checker(False, True), setup[1]
     tools = tools_with(setup, brain, FAST_CHECK)
     await verified(tools)
@@ -848,7 +848,7 @@ async def test_an_action_confirmed_before_the_customer_answered_stays_open(setup
     assert (await tools.confirm_action("PR-AAAA1111", True))["status"] == "done"
 
 
-# --- unresolved counter, staff summary, every handoff reason (plan 6.3) ---------------------------
+# --- unresolved counter, staff summary, every handoff reason ---------------------------
 
 
 async def test_second_technical_failure_offers_a_person(setup):

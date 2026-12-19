@@ -42,7 +42,7 @@ export type Ticket = { ticket_id: string; call_id: string | null; customer_id: s
 export type SecurityEvent = { call_id: string; kind: string; data: Record<string, unknown>; at: string };
 export type EvalRun = { run: string; model: string; splits: string; git: string; cost: number | null; n: number; score: number; hard_fails: number; p50_s?: number; p95_s?: number };
 
-// The call review page (plan 12.6): one trace per call (backend observability/trace.py) and your labels.
+// The call review page: one trace per call (backend observability/trace.py) and your labels.
 export const STATES = ["Hear", "Delegate", "Route", "Select", "Args", "Exec", "Retrieve", "Answer", "Gate", "Relay", "Speak", "Act"] as const;
 export type Verdict = "pass" | "fail" | "defer";
 export type ReviewLabel = { call_id: string; verdict: Verdict; note: string; broke_turn: number | null; broke_state: string | null; modes?: string[]; guardrails?: Record<string, string>; at: string };

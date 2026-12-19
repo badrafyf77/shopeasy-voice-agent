@@ -1,4 +1,4 @@
-"""One trace per call (plan 12.1–12.5): every runner writes the same call log, and `load_trace` joins it."""
+"""One trace per call: every runner writes the same call log, and `load_trace` joins it."""
 
 import dataclasses
 import io

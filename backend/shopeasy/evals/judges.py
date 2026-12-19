@@ -1,9 +1,9 @@
-"""LLM judges and semantic similarity for the brain (plan 4.6, book D3/D6, ch3/ch5).
+"""LLM judges and semantic similarity for the brain.
 
 - `Grounded`: is every shop fact in the answer supported by the tool results? (catches made-up facts)
 - `Resolved`: does the answer move the customer's request forward (answer, right question, right action)?
-Both are ChainOfThought on the judge model with neutral field names (ch3), trusted only after ≥80%
-agreement with your labels per language (plan 4.7, `label.py`). FAQ answers also get a free-ish
+Both are ChainOfThought on the judge model with neutral field names, trusted only after ≥80%
+agreement with your labels per language (`label.py`). FAQ answers also get a free-ish
 semantic similarity to the gold answer (embeddings cached on disk: deterministic).
 """
 
@@ -55,7 +55,7 @@ class Judges(dspy.Module):
         self.resolved = dspy.ChainOfThought(Resolved)
 
     async def aforward(self, customer_words: str, request: str, data: str, answer: str) -> dspy.Prediction:
-        with dspy.context(adapter=dspy.ChatAdapter()):  # one adapter everywhere (book B16)
+        with dspy.context(adapter=dspy.ChatAdapter()):  # one adapter everywhere
             g = await self.grounded.acall(request=request, data=data, answer=answer)
             r = await self.resolved.acall(
                 customer_words=customer_words, request=request, data=data, answer=answer
@@ -102,7 +102,7 @@ def tool_data(shop_calls: list[dict], case_file: dict | None = None) -> str:
 
 
 class Similarity:
-    """Cosine similarity of two texts; embeddings cached by text hash (book ch5: embeddings are deterministic)."""
+    """Cosine similarity of two texts; embeddings cached by text hash (embeddings are deterministic)."""
 
     def __init__(self, model: str, cache_path: Path | None):
         self.embedder, self.model, self.path = make_embedder(model), model, cache_path
@@ -128,7 +128,7 @@ class Similarity:
 
 
 def agreement(labels: list[dict], verdicts: dict[str, dict], judges=("grounded", "resolved")) -> dict:
-    """Judge vs human labels, per judge and language (plan 4.7: trust a judge only at ≥80%)."""
+    """Judge vs human labels, per judge and language (trust a judge only at ≥80%)."""
     out: dict = {}
     for judge in judges:
         per: dict[str, list[bool]] = {}

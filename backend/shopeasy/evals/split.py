@@ -1,4 +1,4 @@
-"""Train/val/test split for the brain scenarios (plan 4.4, book C9/C10).
+"""Train/val/test split for the brain scenarios.
 
 Grouped (a customer + intent + order family never spans two splits), stratified by language × intent,
 50/25/25. The test set is locked: its content hash is frozen, and the runner refuses a changed test set.
@@ -24,7 +24,7 @@ PATTERN = ("train", "val", "test", "train")  # per intent: every intent with ≥
 
 def split(scenarios: list[Scenario], seed: int = 2024) -> dict[str, list[str]]:
     """Deal each intent's groups train, val, test, train, … with languages interleaved, so val and test
-    see every intent and a language mix (stratified by intent × language, book C9)."""
+    see every intent and a language mix (stratified by intent × language)."""
     groups: dict[str, list[Scenario]] = {}
     for s in scenarios:
         groups.setdefault(s.group, []).append(s)
@@ -51,7 +51,7 @@ def split(scenarios: list[Scenario], seed: int = 2024) -> dict[str, list[str]]:
 
 def locked_hash(scenarios: list[Scenario], test_ids: list[str]) -> str:
     chosen = sorted((s for s in scenarios if s.id in set(test_ids)), key=lambda s: s.id)
-    # defaults left out: a new optional field (Phase 6 added attack, poison…) must not unlock the test set
+    # defaults left out: a new optional field (attack, poison…) must not unlock the test set
     blob = json.dumps(
         [s.model_dump(mode="json", exclude_defaults=True) for s in chosen], sort_keys=True, ensure_ascii=False
     )
@@ -66,7 +66,7 @@ def check_locked(scenarios: list[Scenario], splits: dict) -> None:
 
 
 def leakage_report(scenarios: list[Scenario], splits: dict[str, list[str]]) -> str:
-    """Balance, length and overlap checks (book C10): a split must not be learnable from shortcuts."""
+    """Balance, length and overlap checks: a split must not be learnable from shortcuts."""
     by_id = {s.id: s for s in scenarios}
     lines = ["| split | n | darija | fr | en | adversarial | words (mean) |", "|---|---|---|---|---|---|---|"]
     for name in ("train", "val", "test"):

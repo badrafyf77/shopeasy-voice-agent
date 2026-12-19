@@ -12,7 +12,7 @@ import { adminToken, api, STATES, type CallSummary, type ReviewAction, type Revi
 import { BACKEND_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
-/** The minimal review page (plan 12.6, EVALS-DESIGN §9): one call at a time, Pass / Fail / Defer first,
+/** The minimal review page: one call at a time, Pass / Fail / Defer first,
  * failure details only after Fail. Hotkeys: N next, P previous, F fail, D defer. */
 export function ReviewPanel() {
   const [calls, setCalls] = useState<CallSummary[] | null>(null);

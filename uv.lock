@@ -2544,7 +2544,6 @@ source = { editable = "." }
 dependencies = [
     { name = "dspy", extra = ["openai"] },
     { name = "fastapi", extra = ["standard"] },
-    { name = "gepa" },
     { name = "google-adk" },
     { name = "google-genai" },
     { name = "langgraph" },
@@ -2571,7 +2570,6 @@ dev = [
 requires-dist = [
     { name = "dspy", extras = ["openai"], specifier = "==3.5.0" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.1" },
-    { name = "gepa", specifier = "==0.1.4" },
     { name = "google-adk", specifier = ">=2.16.0" },
     { name = "google-genai", specifier = ">=3.7.0" },
     { name = "langgraph", specifier = "~=1.2.25" },

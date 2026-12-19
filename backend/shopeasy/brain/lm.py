@@ -1,4 +1,4 @@
-"""LMs and the adapter for the brain, set in one place (book B6, B16, H6; decision 0002)."""
+"""LMs and the adapter for the brain, set in one place (decision 0002)."""
 
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ def make_lm(
     timeout_s: float | None = None,
     num_retries: int = 3,
 ) -> dspy.LM:
-    """OpenAI reasoning models need temperature 1 and a large max_tokens in DSPy (book ch2).
-    Serving runs without DSPy's cache (H6): every call must reach the model; dev and optimizer runs
+    """OpenAI reasoning models need temperature 1 and a large max_tokens in DSPy.
+    Serving runs without DSPy's cache: every call must reach the model; dev and optimizer runs
     keep it, so a rerun costs nothing. `timeout_s` bounds one request (a stuck one raises LMTransportError)."""
     extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}  # unset: the model's default
     if timeout_s:

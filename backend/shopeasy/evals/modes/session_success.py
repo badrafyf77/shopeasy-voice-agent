@@ -1,8 +1,8 @@
 """`session_success` (judge + code, evals/rubrics/session_success.md): did the call achieve the caller's goal?
 
-Run on every call (plan 15.2). Rule 3 (no action without a yes) is also checked by code (`stages.write_after_yes`).
+Run on every call. Rule 3 (no action without a yes) is also checked by code (`stages.write_after_yes`).
 Items: your verdicts on your reviewed calls (`data/reviews.jsonl`, the latest per call). Only 8 so far, so the
-judge is checked on all of them and gets no examples; Phase 17's real calls grow the set.
+judge is checked on all of them and gets no examples; new real calls grow the set.
 """
 
 from __future__ import annotations

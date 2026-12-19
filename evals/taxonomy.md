@@ -1,6 +1,6 @@
-# Failure taxonomy (plan 13.5–13.7, evals book ch3)
+# Failure taxonomy
 
-> [Current analysis and call evidence](../docs/evals/analysis.md) · [Audit overlay](analysis/history.yaml)
+> [Evaluation](../docs/evaluation.md) · [Audit overlay](analysis/history.yaml)
 >
 > The original investigation below uses historical draft labels. The counts include later recodes.
 > Keep these separate from fresh runs and independently reviewed verdicts.
@@ -22,14 +22,14 @@ evaluator per generalization mode).
 - **Counting.** Every call is marked 1/0 per mode, every instance and not only the first
   (`evals/mode_labels.yaml`). The table comes from `uv run python -m shopeasy.evals.prevalence`.
 
-**Original classification.** The book’s three gulfs are comprehension, specification and generalization.
+**Original classification.** The three gulfs are comprehension, specification and generalization.
 Comprehension includes gaps in our understanding of the calls. Application faults are a separate source of errors.
 The historical table used these labels:
 - *specification*: the instruction never said it. Fixed in the prompt or code now, with no evaluator.
 - *generalization*: the instruction said it and the model still failed. Gets an evaluator in Phase 15.
 - *application*: our code or Live is wrong, not the model's choice.
 
-**State:** the first pipeline state that broke (EVALS-DESIGN §3).
+**State:** the first pipeline state that broke.
 
 ## The modes
 
@@ -89,7 +89,7 @@ calls per round they say little yet: every real call is Darija (one switched to 
 
 **Interpretation.** Fewer tags on replays do not establish that a fix worked. The reruns changed inputs,
 builds and opportunities for failure. For example, the wrong-order replays omitted the delivery cue.
-See the [audit](../docs/evals/analysis.md#historical-evidence) for limitations and updated causal findings.
+See the [audit overlay](analysis/history.yaml) for updated causes.
 
 ## Eval bugs (separate list)
 
@@ -121,6 +121,6 @@ Seen in round 3 but not counted as modes (one call each; they are about how the 
 - the TV caller hung up after the repair answer, before hearing the 12-month warranty.
 
 **Limits of this taxonomy:**
-- 8 real calls, all from you and almost all in Darija; the book asks for ~100.
+- 8 real calls, all from you and almost all in Darija.
 - Audio failures (`caller_words_lost`, `echo`) cannot be checked by text replays.
-- Phase 17's monitoring of real calls is where new modes will show up.
+- Monitoring of real calls is where new modes will show up.

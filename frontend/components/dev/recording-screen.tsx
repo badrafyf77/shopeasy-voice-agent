@@ -16,7 +16,7 @@ const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MAX_BYTES = 10 * 1024 * 1024;
 type ClipToRecord = { name: string; text: string; noisy: boolean; recorded: boolean };
 
-/** Dev recording mode (plan 7.6): record your own eval clips; the backend saves them to data/audio/. */
+/** Dev recording mode: record your own eval clips; the backend saves them to data/audio/. */
 export function RecordingScreen() {
   const [name, setName] = useState("");
   const [token, setToken] = useState("");
@@ -29,7 +29,7 @@ export function RecordingScreen() {
   const url = clip ? URL.createObjectURL(clip) : null;
 
   const auth = () => token.trim() || adminToken.get(); // the manager login's token works too
-  // the L3 clips to record (plan 8.1); quiet when the mode is off or the token is missing
+  // the L3 clips to record; quiet when the mode is off or the token is missing
   const loadClips = () =>
     api<{ clips: ClipToRecord[] }>("/api/dev/clips", { headers: { Authorization: `Bearer ${auth()}` } })
       .then((r) => setClips(r.clips))

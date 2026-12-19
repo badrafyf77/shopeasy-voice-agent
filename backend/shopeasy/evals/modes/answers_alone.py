@@ -1,7 +1,7 @@
 """`answers_alone` (judge, evals/rubrics/answers_alone.md): Sara states a shop fact no brain output had given her.
 
 Items: the coded calls, plus one perturbed copy of every passing call with a made-up shop claim of Sara's
-inserted before the brain's first answer (a Fail by construction, EVALS-DESIGN §6: extra Fails are synthetic).
+inserted before the brain's first answer (a Fail by construction: extra Fails are synthetic).
 """
 
 from __future__ import annotations

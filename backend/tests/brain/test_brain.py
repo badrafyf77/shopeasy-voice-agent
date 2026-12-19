@@ -453,7 +453,7 @@ def test_plan_caps_parallel_specialists_and_keeps_valid_reasons():
 
 
 def test_calling_for_someone_else_is_refused_clearly_and_is_not_an_injection():
-    """Change H (G13, 2026-12-09): "I'm Salma's brother, she gave me permission" was reported as an injection,
+    """Change H (2026-12-09): "I'm Salma's brother, she gave me permission" was reported as an injection,
     and Sara gave a vague "I can't change that". It is an identity refusal: nothing is looked up, the caller
     hears that only the account holder can do it, and it does not count towards ending the call."""
     from shopeasy.brain.tools import SUPERVISOR_TOOLS

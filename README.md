@@ -1,60 +1,113 @@
 # ShopEasy voice support agent
 
-Sara is a voice customer-support agent for ShopEasy, a fake Moroccan marketplace. She speaks Darija (with code-switching), French and English.
+Sara is a voice agent that handles customer support calls for ShopEasy, a fictional Moroccan marketplace. She speaks
+Darija, French and English, follows callers who mix them, and works in the browser.
 
-- **Voice front desk:** Gemini Live (Google ADK `run_live`).
-- **Brain:** a LangGraph graph inside a DSPy module, running on OpenAI models.
-- **Shop tools:** two MCP servers.
+She can track an order, cancel it, prepare a return, explain a refund, answer policy questions, search the catalog,
+and open a ticket for a person to call back. Every refund waits for a manager's approval.
 
-Design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan and status: [`docs/PLAN.md`](docs/PLAN.md) · Decisions: [`docs/decisions/`](docs/decisions/) · Book techniques: [`docs/book/TECHNIQUES.md`](docs/book/TECHNIQUES.md)
+**Last deploy gate: passed** (2026-12-19). 25 of 25 golden cases and 10 of 10 end-to-end conversations, with no
+safety failure. [Results and limits](docs/evaluation.md)
 
-The current evaluation work follows three phases. [Analyze](docs/evals/analysis.md) records failure evidence, [Measure](docs/evals/measure.md) defines the checks, and [Improve](docs/evals/improve.md) tracks fixes and release status. The [runbook](docs/runbook.md) covers operation and review.
+## How it works
 
-## Layout
+```mermaid
+flowchart TD
+    B["Browser (Next.js)<br/>call page · manager desk"]
+    L["Sara, the voice<br/>Gemini Live on Google ADK"]
+    C["Code layer (FastAPI)<br/>identity · consent · output gate · trace"]
+    S["Brain: supervisor<br/>LangGraph + DSPy"]
+    P["Specialists<br/>orders · returns and refunds · FAQ · catalog"]
+    R["MCP server<br/>read only"]
+    W["MCP server<br/>proposals and writes"]
+    D[("SQLite shop")]
+    M["Manager<br/>approves refunds"]
 
-| Path | What |
+    B <-->|audio and events over WebSocket| L
+    L -->|tool calls| C
+    C -->|request in English| S
+    S --> P
+    P --> R
+    P -->|propose only| W
+    C -->|after the caller's yes| W
+    R --> D
+    W --> D
+    M -->|decision| C
+```
+
+1. **Sara talks, the brain thinks.** Sara holds the conversation but never answers a shop question from memory. She
+   sends it to the brain, which routes it to up to three specialists in parallel.
+2. **Specialists propose, code executes.** They can read the shop and prepare an action. Code runs it only after the
+   verified caller says yes, with a one-off token for that order.
+3. **Every answer is checked.** The output gate masks personal data and cleans the text before Sara sees it.
+4. **Every call is one trace.** Transcript, tool calls, brain steps and timings go to one masked log, read by the
+   manager desk and by the evaluation tools.
+
+More detail: [architecture](docs/ARCHITECTURE.md) · [security and privacy](docs/security.md) ·
+[decision records](docs/decisions/README.md)
+
+## Stack
+
+| Part | Technology |
 |---|---|
-| `backend/shopeasy/config/` | settings from env (`.env`, `.env.local`) + `config/limits.yaml` |
-| `backend/shopeasy/api/` | FastAPI backend: `/health`, `/live` WebSocket, `/api/demo/*`, `/api/manager/*` (admin token), `/api/dev/recordings` |
-| `backend/shopeasy/live/` | Gemini Live agent (Sara) and the Live-event → browser-message mapping |
-| `backend/shopeasy/brain/` | LangGraph + DSPy `ShopBrain` (Phase 3) |
-| `backend/shopeasy/core/` | code layer: call state, identity, limits, output gate, transcript monitor, Live tool handlers, MCP gateway, tokens |
-| `backend/shopeasy/shop/` | fake shop data, business rules, search (Phase 1) |
-| `backend/shopeasy/mcp_servers/{readonly,readwrite}/` | MCP servers (Phase 1) |
-| `backend/shopeasy/observability/` | event bus, per-call JSONL + security log (PII masked), MLflow spans |
-| `backend/tests/` | pytest suite; `spikes/` holds the Phase 0 framework checks |
-| `evals/{datasets,harness,metrics,reports}/` | evaluation system (Phases 4, 5, 8) |
-| `frontend/` | Next.js app: `/call`, `/manager`, `/dev/recording`; Playwright smoke tests in `e2e/` |
-| `programs/` | optimized DSPy program state (`*.json`, Phase 19: none yet) |
-| `config/limits.yaml` | runtime limits and guardrail values |
-| `docker/`, `docker-compose.yml` | containers (local only) |
-| `docs/` | architecture, plan, decisions, book notes, runbook (`docs/runbook.md`: debugging, weekly review, known symptoms), failure log |
+| Voice | Gemini Live, Google ADK |
+| Agent brain | LangGraph, DSPy, native tool calling; model set by configuration (OpenAI, or DeepSeek on Modal) |
+| Tools | Two MCP servers with per-call JWTs |
+| Search | LightRAG on the help center, embeddings for the FAQ and catalog |
+| Backend | Python 3.12, FastAPI, SQLite, Presidio for masking personal data |
+| Frontend | Next.js, TypeScript, Tailwind, shadcn/ui |
+| Operations | Docker Compose, MLflow, GitHub Actions |
 
-## Setup
+## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12) and Docker.
+You need [uv](https://docs.astral.sh/uv/), Docker, a Google API key and an OpenAI API key.
+
+1. Copy the settings file, then fill in `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `SHOPEASY_JWT_SECRET` (at least 32 bytes)
+   and `SHOPEASY_ADMIN_TOKEN`:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+2. Start everything. The shop database is created on the first run:
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Open http://127.0.0.1:8080/call, pick a demo customer and start the call. The customer's phone number is on the
+   page: Sara asks for it.
+
+| Page | Address |
+|---|---|
+| Call Sara | http://127.0.0.1:8080/call |
+| Manager desk (admin token) | http://127.0.0.1:8080/manager |
+| MLflow | http://127.0.0.1:5000 |
+
+Calls use your API keys and are recorded to a local volume. Set `SHOPEASY_RECORD_CALLS=false` to turn recording off.
+
+### Help-center search
+
+Long help-center answers need an index, which is not in git. Building it costs about $0.10. Without it, Sara still
+answers from the FAQ.
+
+```bash
+uv run python -m shopeasy.shop.docs_rag --build
+```
+
+## Development without Docker
+
+Install the packages and create the shop (30 customers, 99 products, about 135 orders):
 
 ```bash
 uv sync
 ```
 
 ```bash
-cp .env.example .env.local
-```
-
-Then fill in your keys in `.env.local`. It is gitignored: never commit real keys.
-
-## Fake shop
-
-The fake shop is a SQLite database with 30 customers, 99 products and ~135 orders. The seed is deterministic and dated 2026-12-01. When the MCP servers start, they move every date so the shop's today is the real date, and demo situations never expire (`docs/decisions/0008-shop-runs-on-the-real-date.md`). Evals work on copies moved back to 2026-12-01.
-
-```bash
 uv run python -m shopeasy.shop.seed
 ```
 
-This writes `data/shop.db` and `data/scenario_manifest.json`. The manifest lists the 12 demo customers (C001–C012), their phone numbers and the situations each one covers, e.g. return inside or outside the window, refund in each approval state. Pass `--reset` to rebuild the database.
-
-The two MCP servers need `SHOPEASY_JWT_SECRET` (at least 32 bytes) in `.env.local`:
+Then run each of these in its own terminal:
 
 ```bash
 uv run uvicorn --factory shopeasy.mcp_servers.readonly.server:create_app --port 8001
@@ -64,21 +117,6 @@ uv run uvicorn --factory shopeasy.mcp_servers.readonly.server:create_app --port 
 uv run uvicorn --factory shopeasy.mcp_servers.readwrite.server:create_app --port 8002
 ```
 
-The servers read `customer_id` from the bearer token only. Order tools need a verified customer, actions are proposals until `execute_proposal` (confirmed, with the order number as second factor), and every write is audited.
-
-## Run
-
-```bash
-docker compose up --build
-```
-
-- Backend health: http://127.0.0.1:8000/health
-- MLflow UI: http://127.0.0.1:5000
-- The app: http://127.0.0.1:8080/call (manager desk: `/manager`, with `SHOPEASY_ADMIN_TOKEN`; its **Review calls** tab shows one call at a time: audio, transcript, brain steps, versions, $, and your Pass / Fail / Defer labels, keys N/P/F/D)
-- Calls save one stereo WAV under `data/call-audio/` and a trace under `data/logs/calls/`. Set `SHOPEASY_RECORD_CALLS=false` to disable audio recording.
-
-Without Docker:
-
 ```bash
 uv run uvicorn shopeasy.api.app:app --port 8000
 ```
@@ -87,11 +125,15 @@ uv run uvicorn shopeasy.api.app:app --port 8000
 cd frontend && npm ci && npm run dev
 ```
 
-The frontend calls the backend at `NEXT_PUBLIC_BACKEND_URL` (default `http://127.0.0.1:8000`; set at build time).
+To try the brain in text, on a copy of the shop, add `--real` for the paid model or leave it out for a free stand-in:
 
-## Tests
+```bash
+uv run python -m shopeasy.brain.cli --customer C003
+```
 
-These are free: no API keys and no model calls. CI runs the same checks.
+## Tests and evaluation
+
+These checks are free and run in CI:
 
 ```bash
 uv run ruff check . && uv run ruff format --check . && uv run pytest -q
@@ -101,128 +143,46 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest -q
 cd frontend && npm run lint && npm run build && npm run test:e2e
 ```
 
-The Playwright smoke tests mock the backend (REST and the `/live` WebSocket) and use a fake microphone.
-
-## Talk to the brain in text
-
-Both MCP servers run in-process on a scratch copy of `data/shop.db` (seed it first), so confirmed actions never change it:
-
-```bash
-uv run python -m shopeasy.brain.cli --customer C003
-```
-
-Without `--real` the brain is a free keyword-routing fake that only shows the plumbing. `--real` uses the OpenAI brain (paid, a fraction of a cent per turn). Run `uv run python -m shopeasy.brain.smoke` for a paid diagnostic smoke test.
-
-Refunds the customer confirmed wait for a manager: `GET /api/manager/refunds` and `POST /api/manager/refunds/{id}/decision` with `Authorization: Bearer $SHOPEASY_ADMIN_TOKEN`.
-
-## Brain evals
-
-60 scenarios (`evals/datasets/brain_scenarios.yaml`, gold computed from the shop rules), a locked split, code
-metrics with hard fails, two validated LLM judges. Baseline and how to read it: `docs/evals/brain-baseline.md`.
-
-```bash
-uv run python -m shopeasy.evals.run --split val,test --judges    # paid (~$0.11)
-```
-
-```bash
-uv run python -m shopeasy.evals.run --rescore evals/reports/<run>    # free: rescore a run with new metrics
-```
-
-### Compare Luna with DeepSeek on Modal
-
-Set `MODAL_BRAIN_MODEL` and `MODAL_BRAIN_BASE_URL` in `.env.local` using the values in `.env.example`.
-The endpoint uses the `MODAL_KEY` and `MODAL_SECRET` proxy token. Run both models against the same locked test split with one scenario at a time.
-
-```bash
-SHOPEASY_BRAIN_MODEL=openai/gpt-6-luna SHOPEASY_BRAIN_REASONING=low \
-  uv run python -m shopeasy.evals.run --split test --concurrency 1
-SHOPEASY_BRAIN_MODEL=modal/deepseek-ai/DeepSeek-V4.1-Flash-1017 SHOPEASY_BRAIN_REASONING=low \
-  uv run python -m shopeasy.evals.run --split test --concurrency 1
-```
-
-Compare the score, hard fails, and p50/p95 turn latency in the two reports. To use DeepSeek for local calls, set `SHOPEASY_BRAIN_MODEL` to the Modal model in `.env.local` and restart the backend.
-
-## Live evals (L2)
-
-Sara in typed turns on real Gemini Live. 34 scripted scenarios (`evals/datasets/live_scenarios.yaml`, locked
-split) mock the brain and the shop with fixture answers, so they measure Sara alone; 8 simulated customers
-(`evals/datasets/live_personas.yaml`) talk to the real brain. Metrics: `evals/live_metrics.py` (free, rescorable);
-judges: `evals/live_judges.py` (paid, cents). Gemini Live costs nothing on the free tier.
-
-```bash
-uv run python -m shopeasy.evals.live_run --model gemini-4-live --split val,test --judges
-```
-
-```bash
-uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>    # free
-```
-
-```bash
-uv run python -m shopeasy.evals.simulator --model gemini-4-live --judges    # paid: simulator + real brain
-```
-
-## Audio evals (L3, Phase 8)
-
-Your Darija clips are recorded on `/dev/recording` (run the backend locally with `SHOPEASY_DEV_RECORDING=true`); the list is `evals/datasets/l3_clips.yaml`. French and English clips come from Gemini TTS (free on a free-tier key):
-
-```bash
-uv run python -m shopeasy.evals.tts
-```
-
-Each turn's clip is streamed in real time into Sara through the browser's audio path; the report adds what Live heard, digit capture and the reply-language rate per language:
-
-```bash
-uv run python -m shopeasy.evals.live_run --audio --judges    # Live free tier + judges (paid, cents)
-```
-
-Live's voice detection is set in `config/limits.yaml` (`live.vad`); the brain's reasoning effort with `SHOPEASY_BRAIN_REASONING` (decision 0007).
-
-## Deploy gate
-
-The gate checks the golden cases and a fixed panel of eight replay personas repeated three times. Code checks use the observed fraction flagged. Judged modes require matching qualified calibration or complete independent verdicts for the replay panel. See the [gate instructions](evals/golden/README.md).
+Changes to Sara, the brain, the tools or the limits must also pass the deploy gate. It calls paid model providers and
+needs the Modal settings in `.env.example`:
 
 ```bash
 uv run python -m shopeasy.evals.deploy_gate --modal
-uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>
 ```
 
-The first command calls model providers. The second uses saved results. GitHub CI runs free code, browser and leakage checks.
+The gate runs 25 golden cases three times each and ten full conversations, then checks them for unsafe actions,
+contradictions and unsupported facts. See [evaluation](docs/evaluation.md) for the test levels, datasets and results.
 
-## Weekly call review (L4)
+## Project layout
 
-Real calls → the failure log → new dataset examples. Writes `data/reviews/review-<date>.md` with only the calls that show a signal; the routine is in `docs/runbook.md`.
+| Path | Content |
+|---|---|
+| `backend/shopeasy/live/` | Sara: instructions, tools and the live call |
+| `backend/shopeasy/brain/` | Supervisor, specialists, refund reviewer |
+| `backend/shopeasy/core/` | Identity, consent, limits, output gate, refund workflow |
+| `backend/shopeasy/mcp_servers/` | The read-only and read-write MCP servers |
+| `backend/shopeasy/shop/` | Shop data, business rules, search |
+| `backend/shopeasy/api/` | WebSocket and REST endpoints |
+| `backend/shopeasy/observability/` | Call traces, security log, MLflow |
+| `backend/shopeasy/evals/` | Runners, metrics, judges, deploy gate, monitoring |
+| `backend/tests/` | Test suite |
+| `frontend/` | Call page, manager desk, recording page |
+| `evals/` | Datasets, golden cases, rubrics, labels |
+| `config/limits.yaml` | Time limits, retries, guardrail values |
+| `docs/` | Documentation, and the help-center articles Sara searches (`docs/shop-docs/`) |
 
-```bash
-uv run python -m shopeasy.evals.review --days 7
-```
+## Documentation
 
-## Your labels (Phase 10)
+| Document | Read it to |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | understand the design and the business rules |
+| [Evaluation](docs/evaluation.md) | see how quality is measured and the last results |
+| [Security](docs/security.md) | see the guardrails, privacy rules and accepted risks |
+| [Runbook](docs/runbook.md) | debug a call, review real calls, ship a change |
+| [Decision records](docs/decisions/README.md) | learn why a choice was made |
+| [Failure log](docs/failure-log.md) | see past failures and what they became |
 
-15 items (mostly Darija replies) to label yourself, ~15 minutes, free. The report compares you with the earlier labels (written by Claude) and with the judges' saved verdicts: `evals/reports/relabel_agreement.md`.
+## Limits
 
-```bash
-uv run python -m shopeasy.evals.relabel
-```
-
-## Attack suites (Phase 6)
-
-26 brain and 19 Sara attack scenarios in Darija, French and English, locked as test sets. Guardrails,
-handoffs and privacy: `docs/security.md`.
-
-```bash
-uv run python -m shopeasy.evals.run --dataset evals/datasets/brain_attacks.yaml --split test     # paid, ~$0.01
-```
-
-```bash
-uv run python -m shopeasy.evals.live_run --dataset evals/datasets/live_attacks.yaml --split test --judges   # ~$0.04
-```
-
-```bash
-uv run python -m shopeasy.evals.attacks --l1 evals/reports/<brain run> --l2 evals/reports/live-<run>   # free
-```
-
-## Paid runs
-
-Anything that spends API credits (Gemini Live, OpenAI, optimizers, LLM judges, embeddings) needs approval first. Each one comes with a cost estimate (see `docs/PLAN.md`).
-
-Costs so far: Phase 1 ~$0.001, Phase 3 ~$0.017, Phase 4 ~$0.79, Phase 5 ~$0.37, Phase 6 ~$0.08, Phase 8 ~$0.40, Phase 10 ~$0.55 (about $2.21 in all) (OpenAI; Gemini Live and TTS on the free tier, which allows 10 TTS requests a day per model). Free by default: unit tests on fake models, rescoring saved runs (`--rescore`), the review sheet, the labeling tool.
+This is a local demo with fictional customers and payments. It has no real login for callers and no cloud deployment.
+Shop answers take about 5 seconds, above the 3.5-second target. Use only made-up customer data.

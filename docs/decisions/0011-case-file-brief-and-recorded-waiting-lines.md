@@ -1,6 +1,6 @@
 # 0011: A case file and a brief for the brain; Sara waits on a recorded line
 
-> Historical evidence. See the [Improve summary](../evals/improve.md) for current waiting behavior and release status.
+> Historical evidence. See [ARCHITECTURE.md](../ARCHITECTURE.md) for current behavior and [evaluation.md](../evaluation.md) for release status.
 
 - Status: **accepted** (Phase 13, 2026-12-09; changes A–D and G from your calls G13, G1, G4, G5, G7)
 - Context: on your calls the brain re-read the same orders on every question (4–5 LM calls in a row, 9–20 s),

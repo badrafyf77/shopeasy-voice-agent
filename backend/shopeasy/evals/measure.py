@@ -1,4 +1,4 @@
-"""Phase 15: run, validate and report the failure-mode evaluators (plan 15.1–15.9, EVALS-DESIGN §6).
+"""Run, validate and report the failure-mode evaluators.
 
     uv run python -m shopeasy.evals.measure validate             # free: code checks vs the labels
     uv run python -m shopeasy.evals.measure split [--freeze]     # free: judge splits, frozen in evals/judges/
@@ -457,7 +457,7 @@ def main() -> None:
     p.add_argument("mode", nargs="?")
     p.add_argument("--split", default="dev", choices=("dev", "test", "train"))
     p.add_argument("--runs", type=int, default=1)
-    p.add_argument("--model", help="judge: try another model (a stronger one when the judge stalls, ch5)")
+    p.add_argument("--model", help="judge: try another model (a stronger one when the judge stalls)")
     p.add_argument("--freeze", action="store_true")
     a = p.parse_args()
     if a.command == "validate":

@@ -1,4 +1,4 @@
-"""Stage evaluators (plan 15.3, EVALS-DESIGN §6, ch8): code checks that find *where* a call broke. Free, so they
+"""Stage evaluators: code checks that find *where* a call broke. Free, so they
 run on every call. Each returns its findings as short strings (empty means no finding).
 
 Tool calls in 4 stages (selection, arguments, execution, handling) and each agent apart:

@@ -1,5 +1,5 @@
-"""Handoff ticket summary for the staff, in English and French (plan 6.3; book F7's summary Signature,
-B11 kept simple: one Predict, no self-review in v1).
+"""Handoff ticket summary for the staff, in English and French
+(one Predict, no self-review).
 
 Written after the call ends, so the caller never waits for it; the ticket keeps code's template summary
 until then, and for good if this fails.

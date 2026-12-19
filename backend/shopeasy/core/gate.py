@@ -1,4 +1,4 @@
-"""Output gate (ARCHITECTURE §4, book G7): every BrainAnswer is checked and repaired before Live sees it.
+"""Output gate (ARCHITECTURE §4): every BrainAnswer is checked and repaired before Live sees it.
 
 Live speaks whatever it receives, so the gate repairs instead of blocking: it masks PII (Presidio with
 Moroccan recognizers), removes markdown/lists/emojis/URLs, and replaces competitor names. The length

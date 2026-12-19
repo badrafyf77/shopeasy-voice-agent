@@ -1,4 +1,4 @@
-"""Plan the brain scenarios (plan 4.2, book C6/C9/C11): slots over the coverage matrix, with gold computed
+"""Plan the brain scenarios: slots over the coverage matrix, with gold computed
 from the seeded shop and the real rules. Only the customer's words are left for the generator.
 
 Quotas: 60% Darija (Latin script, French mixed in; some Arabic script), 25% French, 15% English;

@@ -1,6 +1,6 @@
-"""Synthetic brain scenarios (plan 4.2, book C6): code plans 60 slots with gold from the shop
+"""Synthetic brain scenarios: code plans 60 slots with gold from the shop
 (`plan.py`); a DSPy program on the judge model writes only what the customer says and the English request
-Live would pass on. Then a person reviews every scenario (plan 4.3).
+Live would pass on. Then a person reviews every scenario.
 
     uv run python -m shopeasy.evals.generate            # PAID (judge model, ~60 short calls)
     uv run python -m shopeasy.evals.generate --fake     # free placeholder texts (plumbing only)

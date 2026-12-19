@@ -1,4 +1,4 @@
-"""Run the Live (L2) scenarios on a Live model, save every call, score and report (plan 5.7–5.9).
+"""Run the Live (L2) scenarios on a Live model, save every call, score and report.
 
     uv run python -m shopeasy.evals.live_run --freeze                              # write the split (once)
     uv run python -m shopeasy.evals.live_run --model gemini-4-live --split train,val [--judges]

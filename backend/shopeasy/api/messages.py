@@ -1,4 +1,4 @@
-"""Browser → backend WebSocket messages, validated at the boundary (book G8).
+"""Browser → backend WebSocket messages, validated at the boundary.
 
 Anything that does not match is dropped before it can reach Gemini Live.
 """

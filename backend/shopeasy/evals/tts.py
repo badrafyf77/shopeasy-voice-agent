@@ -1,4 +1,4 @@
-"""French and English L3 clips from Gemini TTS (plan 8.2): the `tts` scenarios of l3_clips.yaml, one WAV per
+"""French and English L3 clips from Gemini TTS: the `tts` scenarios of l3_clips.yaml, one WAV per
 customer turn in data/audio (16 kHz mono 16-bit, like the browser's microphone). Free on a free-tier key.
 
     uv run python -m shopeasy.evals.tts [--model gemini-3.8-flash-tts] [--force]

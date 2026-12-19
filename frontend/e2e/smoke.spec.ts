@@ -128,7 +128,7 @@ test("repeated short-lived connections exhaust the retry budget", async ({ page 
 
 test("the speaking bubble ignores noise and appears for speech on the microphone", async ({ page }) => {
   await mockDemo(page);
-  const speech = await readFile("../backend/shopeasy/live/waiting/darija-1.pcm", "base64");
+  const speech = await readFile("../backend/shopeasy/live/greeting.pcm", "base64");
   await page.addInitScript((speech) => {
     navigator.mediaDevices.getUserMedia = async () => {
       const audio = new AudioContext({ sampleRate: 24000 });
@@ -145,7 +145,7 @@ test("the speaking bubble ignores noise and appears for speech on the microphone
         const source = audio.createBufferSource();
         source.buffer = buffer;
         source.connect(mic);
-        source.start();
+        source.start(0, 0, 2.4); // the whole clip outlasts the wait for the bubble to hide
       }, { once: true });
       await audio.resume();
       return mic.stream;

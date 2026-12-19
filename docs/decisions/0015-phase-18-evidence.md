@@ -1,6 +1,6 @@
 # 0015 · Phase 18 call behavior and evaluation
 
-> Historical evidence. See the [Improve summary](../evals/improve.md) for current waiting behavior and release status.
+> Historical evidence. See [ARCHITECTURE.md](../ARCHITECTURE.md) for current behavior and [evaluation.md](../evaluation.md) for release status.
 
 ## Changes and measurements
 

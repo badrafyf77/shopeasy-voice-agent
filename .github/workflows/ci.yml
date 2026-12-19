@@ -1,4 +1,4 @@
-# Free checks only: no API keys, no paid model calls (docs/PLAN.md "How we work").
+# Free checks only: no API keys, no paid model calls.
 name: CI
 on:
   push:

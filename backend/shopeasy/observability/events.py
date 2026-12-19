@@ -1,5 +1,5 @@
 """Observability: one `emit()` feeds the agent-brain panel (event bus), the per-call JSONL log and,
-for guardrail triggers, the security log (book G9). Text is PII-masked before it is written."""
+for guardrail triggers, the security log. Text is PII-masked before it is written."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def purge_expired(
     keep: frozenset[str] = frozenset(),
 ) -> int:
     """Retention (ARCHITECTURE §8): delete call logs and call audio older than `days` and drop older
-    security-log lines. Calls in `keep` (the ones you labelled) stay until you delete them (Phase 13).
+    security-log lines. Calls in `keep` (the ones you labelled) stay until you delete them.
     Returns how many call logs were deleted."""
     cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
     deleted = 0
@@ -122,7 +122,7 @@ def enable_tracing(tracking_uri: str, experiment: str = "shopeasy-calls") -> Non
 
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment)
-    mlflow.dspy.autolog()  # book H1; compile/eval logging is configured by the optimizer runs (Phase 4)
+    mlflow.dspy.autolog()
     mlflow.langchain.autolog()  # LangGraph nodes
     _tracing["on"] = True
 

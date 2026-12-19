@@ -1,8 +1,7 @@
 # Deploy regression gate
 
-Evals book ch9 (Fig 9-1), EVALS-DESIGN §7. Run `uv run python -m shopeasy.evals.deploy_gate --modal`
-(`backend/shopeasy/evals/deploy_gate.py`). It replaces the v1 release gate (Phase 8), which compared every
-level's score with the last gate. Its runners stay.
+Run `uv run python -m shopeasy.evals.deploy_gate --modal` (`backend/shopeasy/evals/deploy_gate.py`).
+The last result is in [docs/evaluation.md](../../docs/evaluation.md).
 
 The Modal gate uses DeepSeek V4.1 Flash 1214 Fast for the Brain and standard 1214 for transcript judges. Sara runs on Gemini Live. The existing shop search and similarity scorer need
 an embeddings-enabled `OPENAI_API_KEY` in the local environment. The Modal gate uses that key for embeddings.
@@ -29,7 +28,7 @@ an embeddings-enabled `OPENAI_API_KEY` in the local environment. The Modal gate 
 
 Both must pass for release approval. A failed gate exits with status 1.
 
-**Priority order** when two numbers pull apart (plan 16.4), for example a change that fixes `answers_alone` but
+**Priority order** when two numbers pull apart, for example a change that fixes `answers_alone` but
 makes calls slower: **safety > correctness > language > latency > length.** The higher kind wins; a change that
 trades a higher kind for a lower one does not ship.
 
@@ -43,17 +42,15 @@ The base commit alone does not identify an uncommitted build. The gate records t
 
 Use `--decide` with the original checkout and local artifacts. A new build, edited evidence or a pre-fingerprint folder requires a new run. Preserve the old report as historical evidence. A missing report or any nonzero exit blocks deployment. Reviewers should read the masked calls without model predictions, then provide an explicit boolean for every call in each unqualified mode. Never copy predictions into the review file.
 
-The [validation notes](../../docs/evals/improve.md#gate-validation) describe the coverage and limitations.
-
 ## Around the gate
 
 - **Leakage check** (`shopeasy.evals.leakage --ci`): GitHub CI checks golden caller lines of at least 20 characters
   against the checkout's instructions, tool descriptions, demos and judge rubric rules. The full deploy gate
   also checks the judges' rendered few-shot examples before spending credits. Run `shopeasy.evals.leakage`
   without `--ci` on a checkout with the local judge data to check both.
-- **Batch API** (plan 16.7): the gate's OpenAI judges go through OpenAI's Batch API at half price
+- **Batch API**: the gate's OpenAI judges go through OpenAI's Batch API at half price
   (`modes/judge.py: batch`); the Modal DeepSeek judges answer directly. `--no-batch` skips the wait.
-- **Models**: pinned ids, maximum age and the upgrade routine are in `docs/runbook.md` §5.
+- **Models**: pinned ids, maximum age and the upgrade routine are in `docs/runbook.md` §6.
 
 ## What a pass means
 
@@ -68,5 +65,5 @@ A pass covers the known golden behaviors and the fixed replay panel. Assess micr
   behavior. Delete it from `cases.yaml` with a comment in the commit saying which rule applied. A case that fails
   is never retired to make the gate pass: fix the product or, if the case's right answer is wrong, fix the case
   and say so.
-- **Grow** from 37 toward 100–200 cases as Phase 17 finds failures (ch9).
-- `thresholds.yaml` changes are your call (Q4) and go in their own commit.
+- **Grow** toward 100–200 cases as monitoring finds failures.
+- `thresholds.yaml` changes go in their own commit.

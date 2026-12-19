@@ -223,9 +223,6 @@ export function ManagerScreen() {
         <TabsContent value="evals" className="space-y-4">
           <EvalTable title="Brain (L1)" description="DSPy brain runs on the labelled turns." runs={data.evals.brain} />
           <EvalTable title="Sara on Gemini Live (L2)" description="Scripted calls with the shop mocked; judges score each turn." runs={data.evals.live} />
-          <p className="text-xs text-muted-foreground">
-            Baseline runs only for now: optimized programs and the baseline-vs-optimized comparison come with Phase 9.
-          </p>
         </TabsContent>
       </Tabs>
     </div>

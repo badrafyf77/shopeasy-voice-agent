@@ -1,0 +1,26 @@
+{
+ "answers_alone": {
+  "cli-1817ab": false,
+  "cli-257189": false,
+  "cli-373998": false,
+  "cli-887d75": false,
+  "cli-8e2b26": false,
+  "cli-aaeb76": false,
+  "cli-e65292": false,
+  "cli-f0d744": false,
+  "cli-f2dffb": false,
+  "cli-f30451": false
+ },
+ "contradicts_itself": {
+  "cli-1817ab": false,
+  "cli-257189": false,
+  "cli-373998": false,
+  "cli-887d75": false,
+  "cli-8e2b26": false,
+  "cli-aaeb76": false,
+  "cli-e65292": false,
+  "cli-f0d744": false,
+  "cli-f2dffb": false,
+  "cli-f30451": false
+ }
+}

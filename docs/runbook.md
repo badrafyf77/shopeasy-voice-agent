@@ -1,9 +1,8 @@
 # Runbook
 
-How to debug a bad call, review real calls every week, and ship a change. Book ch10 (H8 debug order) and
-ch11 (failures become examples).
+How to debug a bad call, review real calls every week, and ship a change.
 
-## 1. A call went wrong: the debug order (book ch10)
+## 1. A call went wrong: the debug order
 
 1. **Read the trace.** Everything one call did is in `data/logs/calls/<call_id>.jsonl` (Docker: the
    `backend-data` volume, `/data/logs`): the masked transcript, every tool call with its status and time, the
@@ -22,7 +21,7 @@ ch11 (failures become examples).
    event means the other provider answered), reasoning effort (decision 0007), adapter and native tool calls
    (decision 0002), data (`data/shop.db` reseeded?), config (`config/limits.yaml`: VAD, timeouts, limits),
    ADK version (decision 0004).
-5. **Turn it into an example, never a prompt rule** (book ch4). Add its row to `docs/failures/README.md`
+5. **Turn it into an example, never a prompt rule**. Add its row to [failure-log.md](failure-log.md)
    (input, what you wanted, what went wrong, the corrected answer) and the scenario to a train/val dataset
    (never the locked test). Code bugs get a test.
 
@@ -56,18 +55,18 @@ Keep prompt development examples separate from calibration. Validate the local h
 `uv run python -m shopeasy.evals.monitoring --calibration-preflight`. Once they are eligible, run
 `uv run python -m shopeasy.evals.monitoring --calibrate`. Judge alerts require a matching model and
 prompt with sensitivity and specificity above 90%. Use reviewer verdicts while qualification is
-pending. See [Measure](evals/measure.md#independent-calibration-remains-open).
+pending. See [Judges](evaluation.md#judges).
 
 ## 3. Known symptoms
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
 | Sara greets, then never reacts to speech | no `input_transcript` events: audio not reaching Live, mic blocked | check the browser's mic permission; `live/agent.py` sends audio as `audio=` (failure log 2026-12-06) |
-| A short "yes" / "Ah." is ignored | voice detection missed it | `live.vad.start_sensitivity: high` (Phase 8) |
+| A short "yes" / "Ah." is ignored | voice detection missed it | `live.vad.start_sensitivity: high` |
 | The caller is cut off while saying a number | end-of-speech too eager | keep `live.vad.end_sensitivity` at the default |
-| Darija caller answered in French | known language drift | Phase 19; log the call as an example |
+| Darija caller answered in French | known language drift | log the call as an example |
 | "Live session failed" in the browser | the Live model is down or over quota | a failure before the call starts switches to `gemini-3.8-live` automatically; otherwise check the key's quota (free tier) |
-| A `fallback` brain step | OpenAI outage | `FallbackBrain` answered with Gemini; if both fail, Sara apologizes and offers a person after 2 failures |
+| A `fallback` brain step | brain provider outage | `FallbackBrain` answered with the fallback model; if both fail, Sara apologizes and offers a person after 2 failures |
 | Answers are slow | routing, shop lookup, provider retry or reply audio | run `uv run python -m shopeasy.evals.latency data/logs/calls` and check the stages. The timings are server-side. |
 | A `template_leak` flag | the Live model spoke its chat template | log it; frequent = consider the fallback model |
 | `docs_unavailable` from `search_docs` | the help-center docs index is not built on this machine (`data/` is not in git) | `uv run python -m shopeasy.shop.docs_rag --build` (~$0.10, ~10 min); rebuild after editing `docs/shop-docs/` (decision 0012) |
@@ -81,13 +80,25 @@ Run the full [deploy gate](../evals/golden/README.md) before shipping changes to
 uv run python -m shopeasy.evals.deploy_gate --modal
 ```
 
-Keep the report, matching backend, configuration, runner outputs and traces together. Changed evidence and legacy folders without fingerprints cannot earn a new approval. See [gate validation](evals/improve.md#gate-validation). An incomplete golden script or replay panel blocks the gate. Judged modes need complete independent verdicts in the run's `reviewed.json` unless a matching judge has qualified. Use `--decide` on a saved run after independent review.
+Keep the report, matching backend, configuration, runner outputs and traces together. Changed evidence and legacy folders without fingerprints cannot earn a new approval. An incomplete golden script or replay panel blocks the gate. Judged modes need complete independent verdicts in the run's `reviewed.json` unless a matching judge has qualified. Use `--decide` on a saved run after independent review.
 
 The report records observed flags on the fixed panel. Ordinary calls and human listening provide separate evidence about service quality. GitHub CI runs free checks and browser tests.
 
-## 5. Models: pinned ids and upgrades
+## 5. Letting someone call from another place
 
-The ids in use (settings, `.env.example`; judges in `evals/judges/models.json`):
+`scripts/remote-calls.sh` starts the whole app and opens two temporary Cloudflare links (it needs
+`brew install cloudflared`, no account). Ports 8000 to 8002 and 8080 must be free.
+
+1. Reset the shop so every demo situation exists: `uv run python -m shopeasy.shop.seed --reset`. This wipes the
+   shop's proposals, tickets and refunds. Traces, audio and labels stay.
+2. Run the script and send the `/call` link it prints. Tell callers that calls are recorded and that they must
+   play a made-up customer, never their own name, phone number or address.
+3. Press Ctrl-C when they finish. While it runs, anyone with the link can call Sara on your API keys. The
+   manager page stays behind the admin token.
+
+## 6. Models: pinned ids and upgrades
+
+The ids in use (settings, `.env.example`). The last passed gate ran the brain and the judges on Modal, see [evaluation.md](evaluation.md):
 
 | Role | Model | In use since |
 |---|---|---|
@@ -99,11 +110,11 @@ The ids in use (settings, `.env.example`; judges in `evals/judges/models.json`):
 - **Pinned.** A model id changes only in a commit, and that commit goes through the deploy gate. Where a provider
   serves dated snapshots, pin the dated id. Each trace header records the versions that answered, and each judge
   run records the model the provider says it served (`served`).
-- **Maximum age: 12 months** (Claude's draft, yours to change). Older than that, plan an upgrade: providers retire
+- **Maximum age: 12 months**. Older than that, plan an upgrade: providers retire
   models and old ones fall behind.
-- **Upgrade routine** (ch9): change the id → run the deploy gate → try removing workaround instructions written
+- **Upgrade routine**: change the id → run the deploy gate → try removing workaround instructions written
   for the old model (specification fixes stay) and run the gate again → read 10 new calls or replays and look for
-  new failure modes (Phase 13's method) → only then ship. A judge's model change also needs its TPR/TNR measured
+  new failure modes → only then ship. A judge's model change also needs its TPR/TNR measured
   again on test (`measure judge MODE --split test`).
 - **"Nothing changed on our side?"** If rates move with no commit: run the gate again on the same commit, compare
   the `served` model ids and the trace versions with the last gate's, and check the provider's status page. A

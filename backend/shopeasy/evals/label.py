@@ -1,4 +1,4 @@
-"""Label brain outputs yourself, then check the judges against your labels (plan 4.7, book ch5 C5/D6).
+"""Label brain outputs yourself, then check the judges against your labels.
 
     uv run python -m shopeasy.evals.label evals/reports/<run>/results.jsonl   # free: you label (~40 items)
     uv run python -m shopeasy.evals.label --agreement                          # PAID: judges vs your labels
@@ -94,7 +94,7 @@ async def judge_labels(labels: list[dict], lm: dspy.LM, concurrency: int = 6) ->
 
 def agreement_report(labels: list[dict], verdicts: dict[str, dict]) -> str:
     agree = agreement(labels, verdicts)
-    lines = ["# Judge agreement with your labels", "", "Trusted at ≥ 80% per language (plan 4.7).", ""]
+    lines = ["# Judge agreement with your labels", "", "Trusted at ≥ 80% per language.", ""]
     for judge, per in agree.items():
         lines += [f"## {judge}", "", "| language | n | agreement |", "|---|---|---|"]
         lines += [

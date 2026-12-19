@@ -1,4 +1,4 @@
-"""Manager API (plans 3.5, 7.4, 12.6): the refund approval queue (a decision resumes the durable refund
+"""Manager API: the refund approval queue (a decision resumes the durable refund
 workflow), handoff tickets, security events, the latest eval scores, and the call review page (each call's
 trace and audio, your Pass/Fail/Defer labels). Admin token only; v1 is local-only (ARCHITECTURE §8)."""
 
@@ -61,7 +61,7 @@ def daily_review_queue() -> dict:
 
 @router.get("/security-events")
 async def security_events(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
-    """The latest guardrail triggers (book G9: log every trigger, review regularly), newest first.
+    """The latest guardrail triggers (log every trigger, review regularly), newest first.
     Already PII-masked when written; kept 30 days."""
     path = settings.log_dir / "security.jsonl"
     lines = path.read_text().splitlines() if path.exists() else []
@@ -112,14 +112,14 @@ async def eval_scores(limit: Annotated[int, Query(ge=1, le=50)] = 10) -> dict:
     return out
 
 
-# --- call review (plan 12.6, EVALS-DESIGN §9) ------------------------------------------------------------
+# --- call review ------------------------------------------------------------
 
 CallId = Annotated[str, Path(pattern=r"^[0-9A-Za-z_-]{1,64}$")]
 RUBRICS = REPO_ROOT / "evals" / "rubrics"
 
 
 def failure_modes() -> list[str]:
-    """The failure tags: one per rubric file (plan 14.2). Session success is the verdict itself, not a tag."""
+    """The failure tags: one per rubric file. Session success is the verdict itself, not a tag."""
     return sorted(p.stem for p in RUBRICS.glob("*.md") if p.stem not in ("README", "session_success"))
 
 
@@ -271,7 +271,7 @@ async def label_call(call_id: CallId, label: Label) -> dict:
     return {"label": entry, "labels": _labels().get(call_id, [])}
 
 
-# --- Darija agreement (plan 14.4, decision 0013): pass 1 corrects Claude's draft, pass 2 is blind ----------------
+# --- Darija agreement (decision 0013): pass 1 corrects Claude's draft, pass 2 is blind ----------------
 
 
 class DarijaLabel(BaseModel):

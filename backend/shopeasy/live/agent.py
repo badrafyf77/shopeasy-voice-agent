@@ -2,9 +2,8 @@
 code layer (`CallTools`), and the Live run config.
 
 The instruction holds persona and policy only; what each tool result means lives in the tool docstrings
-(the model sees them as tool descriptions). Both are plain text that Phase 9 optimizes with
-`optimize_anything` against the L2 harness (book E9), so edge cases become dataset examples, not new
-rules here (book C2).
+(the model sees them as tool descriptions). Edge cases become
+dataset examples, not new rules here.
 """
 
 from __future__ import annotations
@@ -26,14 +25,14 @@ from shopeasy.core.state import Language
 from shopeasy.observability.trace import digest
 from shopeasy.shop.rules import HandoffReason
 
-from .waiting import GREETING_TEXT
+from .greeting import GREETING_TEXT
 
 _adk_send_realtime = GeminiLlmConnection.send_realtime
 
 
 async def _send_realtime(self: GeminiLlmConnection, input) -> None:  # noqa: A002 (ADK's name)
     """The caller's audio goes as `audio=`. ADK 2.16 uses the old `media=` field for every Live model it does
-    not know as 3.x, and gemini-4-live ignores it: the caller is never heard (docs/failures, 2026-12-06).
+    not know as 3.x, and gemini-4-live ignores it: the caller is never heard (docs/failure-log.md, 2026-12-06).
     shortcut: patches ADK internals; drop it once ADK sends `audio=` for gemini-4 (the test will still pass)."""
     if isinstance(input, types.Blob) and (input.mime_type or "").startswith("audio/"):
         await self._gemini_session.send_realtime_input(audio=input)
@@ -234,7 +233,7 @@ RESUME_LOOKUP_CUE = (
     "This is not consent for any action.)"
 )
 TIME_WARNING_CUE = "(Two minutes are left in this call. Tell the caller briefly and help them finish.)"
-CORRECTION_CUE = (  # experimental, off by default (plan 6.4)
+CORRECTION_CUE = (  # experimental, off by default
     "(Correction from the shop's checks: your last words included {what}, which you must never say. "
     "In one short sentence, in the customer's language, take it back without repeating it.)"
 )
@@ -247,7 +246,7 @@ LANGUAGE_NAMES = {
     "en": "English",
     "msa": "Modern Standard Arabic",
 }
-NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12-05/06)
+NEXT = {  # what to do with the customer's answer (failure log 2026-12-05/06)
     "confirm_name": "Ask aloud if you are speaking with first_name, then end the turn. Use only that first "
     "name. Wait for a NEW caller reply. If the reply only asks a shop question or requests an action, "
     "repeat the name question and end the turn without calling any tool, including confirm_identity "
@@ -313,7 +312,7 @@ NEXT = {  # what to do with the customer's answer (Phase 10: failure log 2026-12
     "needs_confirmation": "Nothing was done: never say it was. The customer has not clearly agreed yet: ask one "
     "short yes/no question naming the action, wait for the answer, then call confirm_action again.",
     "unknown_proposal": "Nothing was done and nothing is waiting for a yes: never say there was a technical "
-    "problem. Pass the customer's words to ask_brain now.",  # Sara was silent 30 s (Phase 13 voice calls)
+    "problem. Pass the customer's words to ask_brain now.",  # Sara was silent 30 s (seen in real voice calls)
 }
 RECORDING_NOTE = (
     "The caller talked over your greeting: before anything else, tell them in one short sentence, in their "
@@ -824,7 +823,7 @@ def live_tools(call: CallTools) -> list:
 
 
 def sara_version(call: CallTools) -> str:
-    """Hash of everything Sara is told (plan 12.2): her instruction and her tools' descriptions."""
+    """Hash of everything Sara is told: her instruction and her tools' descriptions."""
     return digest(
         INSTRUCTION,
         RESUME_LOOKUP_CUE,
@@ -848,7 +847,7 @@ def create_live_agent(call: CallTools, model: str | BaseLlm) -> Agent:
 
 
 def voice_detection(vad: dict | None = None) -> types.AutomaticActivityDetection:
-    """Live's voice activity detection from config/limits.yaml `live.vad` (plan 8.4); unset = Gemini's default."""
+    """Live's voice activity detection from config/limits.yaml `live.vad`; unset = Gemini's default."""
     vad = load_limits()["live"].get("vad") or {} if vad is None else vad
     level = {"high": "HIGH", "low": "LOW"}
     return types.AutomaticActivityDetection(
@@ -866,7 +865,7 @@ def voice_detection(vad: dict | None = None) -> types.AutomaticActivityDetection
 
 def live_run_config(voice: str = "Kore") -> RunConfig:
     """Audio out with both transcriptions; no fixed language code, so Live follows the caller.
-    Automatic VAD; sliding-window compression for 15-minute calls (book A1); session resumption so ADK
+    Automatic VAD; sliding-window compression for 15-minute calls; session resumption so ADK
     reconnects on GoAway with the last handle (decision 0004)."""
     return RunConfig(
         streaming_mode=StreamingMode.BIDI,

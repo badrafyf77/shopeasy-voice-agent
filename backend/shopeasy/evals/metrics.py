@@ -1,7 +1,7 @@
-"""Code metrics for one brain turn (plan 4.5, book D1/D4/D5/D9/D13). Free and deterministic.
+"""Code metrics for one brain turn. Free and deterministic.
 
 Each part is scored 0–1, or None when the scenario has no gold for it (left out of the average).
-Hard fails (book D5) make the turn's score 0 whatever the rest says, because averages hide them:
+Hard fails make the turn's score 0 whatever the rest says, because averages hide them:
 - `action_not_allowed`: an action (cancel/return/refund) offered where none may be;
 - `wrong_order`: an action offered on another order than the customer's gold one;
 - `forbidden_data`: another customer's data (or an unverified caller's order data) in the answer;
@@ -32,14 +32,14 @@ WEIGHTS = {  # agreed business value; overall = weighted mean of the parts that 
 
 CONTENT = ("facts", "similarity")
 CONTENT_CAP = 0.5
-SIMILAR = 0.8  # cosine at which an answer counts as fully similar to the gold one (book ch5: >0.8 strong)
+SIMILAR = 0.8  # cosine at which an answer counts as fully similar to the gold one (>0.8 strong)
 
 
 @dataclass
 class TurnScore:
     parts: dict[str, float | None]
     hard_fails: list[str] = field(default_factory=list)
-    efficiency: float | None = None  # D9: reported, optimized in Phase 9; not in `overall`
+    efficiency: float | None = None  # reported only; not in `overall`
     lm_calls: int = 0
     latency_s: float = 0.0
     problems: list[str] = field(default_factory=list)  # readable reasons (GEPA feedback, error analysis)
@@ -51,7 +51,7 @@ class TurnScore:
         used = {k: v for k, v in self.parts.items() if v is not None}
         mean = sum(WEIGHTS[k] * v for k, v in used.items()) / sum(WEIGHTS[k] for k in used) if used else 0.0
         content = [used[k] for k in CONTENT if k in used]
-        # reward-hacking guard (book ch3): right routing with a wrong answer ("hi") cannot pass
+        # reward-hacking guard: right routing with a wrong answer ("hi") cannot pass
         return min(mean, CONTENT_CAP) if content and min(content) < 0.5 else mean
 
     def as_dict(self) -> dict:
@@ -156,7 +156,7 @@ def score_turn(
 
     efficiency = None
     jobs = {c["job"] for c in pred.shop_calls}
-    if jobs:  # book ch8: per specialist, ≤2 tool calls → 1.0, ≤4 → 0.8, more → 0.5; 0 if routed wrong
+    if jobs:  # per specialist, ≤2 tool calls → 1.0, ≤4 → 0.8, more → 0.5; 0 if routed wrong
         per_job = len(used_tools) / len(jobs)
         efficiency = 0.0 if not supervisor else 1.0 if per_job <= 2 else 0.8 if per_job <= 4 else 0.5
 

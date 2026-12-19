@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Friends call from home (docs/evals/call-kit.md): the whole app behind two temporary HTTPS links from
+# Friends call from home (docs/runbook.md): the whole app behind two temporary HTTPS links from
 # Cloudflare (no account). Run it with nothing else on ports 8000–8002 and 8080; Ctrl-C stops everything,
 # and the links stop working with it. Works with macOS's bash 3.2.
 set -euo pipefail

@@ -1,9 +1,9 @@
-"""The brain's tools (book F2, F3, F4).
+"""The brain's tools.
 
-- Supervisor tools: the specialists as tools (F3) plus `ask_customer`, `hand_off` and
+- Supervisor tools: the specialists as tools plus `ask_customer`, `hand_off` and
   `report_injection` (decision 0002). DSPy only reads their names, docstrings and types; code acts on
   the calls.
-- Shop tools: one loadout of 1–6 MCP tools per specialist (F2). Their definitions (names,
+- Shop tools: one loadout of 1–6 MCP tools per specialist. Their definitions (names,
   descriptions, JSON schemas) come from our MCP servers, so there is one source of truth. They are
   built once, so they live on the module's ReAct agents and optimizers can see them; each call runs on
   the MCP session of the current `ask_brain` (a context variable, per asyncio task), with that caller's

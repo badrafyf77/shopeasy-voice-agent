@@ -182,7 +182,7 @@ function SpeakingBubble() {
   );
 }
 
-/** The caller's verdict after the call (plan 12.5, EVALS-DESIGN §14 Q3: a button, not a question from Sara). */
+/** The caller's verdict after the call (a button, not a question from Sara). */
 function SolvedQuestion({ callId }: { callId: string }) {
   const [state, setState] = useState<"asking" | "sending" | "done">("asking");
   const answer = async (solved: boolean) => {

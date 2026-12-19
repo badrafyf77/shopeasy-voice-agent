@@ -1,4 +1,4 @@
-"""Darija agreement, you against yourself (plan 14.4, decision 0013, free): κ, the fixed pick, the week between
+"""Darija agreement, you against yourself (decision 0013, free): κ, the fixed pick, the week between
 the two passes, the sheet of changed labels, and the anchor-set drift check (14.6)."""
 
 import json
@@ -13,7 +13,7 @@ from shopeasy.evals.agreement import band, kappa
 def test_kappa_matches_the_hand_computation_and_the_constant_edge_case():
     # P_o = 0.75, P_e = 0.5·0.25 + 0.5·0.75 = 0.5, κ = (0.75 − 0.5) / 0.5
     assert kappa([True, True, False, False], [True, False, False, False]) == pytest.approx(0.5)
-    assert kappa([False] * 5, [False] * 5) == 1.0  # P_e = 1: the book's edge case
+    assert kappa([False] * 5, [False] * 5) == 1.0  # P_e = 1: the edge case
     assert kappa([True, False], [False, True]) == pytest.approx(-1.0)
     assert (band(0.65), band(0.5), band(-0.1), band(0.9)) == (
         "substantial",

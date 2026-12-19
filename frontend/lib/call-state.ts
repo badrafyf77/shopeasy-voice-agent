@@ -28,7 +28,7 @@ export type CallEvent = { id: number; kind: string; data: Record<string, unknown
 export type CallState = {
   lines: Line[];
   events: CallEvent[]; // newest first
-  step: string | null; // the brain's current step (book H5: status messages → agent-brain screen)
+  step: string | null; // the brain's current step (status messages → agent-brain screen)
   progress: WorkProgress | null;
   endedReason: string | null;
   error: string | null;
@@ -41,7 +41,7 @@ let nextId = 1;
 
 /** Live sends partial chunks, then the finished text; chunks may be deltas or the text so far. A delta that
  * repeats the line's end ("la" after "la") is a new word, never dropped (demo note #4). */
-export function mergeText(current: string, next: string, partial: boolean): string {
+function mergeText(current: string, next: string, partial: boolean): string {
   if (!next) return current;
   if (!partial || !current || next.startsWith(current)) return next;
   return current + next;
@@ -67,7 +67,7 @@ function finishAll(lines: Line[]): Line[] {
   return lines.some((l) => !l.final) ? lines.map((l) => (l.final ? l : { ...l, final: true })) : lines;
 }
 
-/** A typed line keeps Sara's open line open: her finished text may still come, and it showed twice (Phase 13). */
+/** A typed line keeps Sara's open line open: her finished text may still come, and it showed twice. */
 export function addLine(state: CallState, role: Line["role"], text: string): CallState {
   const lines = state.lines.map((l) => (l.final || (role === "caller" && l.role === "sara") ? l : { ...l, final: true }));
   return { ...state, lines: [...lines, { id: nextId++, role, text, final: true }] };
@@ -113,7 +113,7 @@ export function reduce(state: CallState, msg: ServerMessage): CallState {
   }
 }
 
-export const REPEATED_TEXT = "(Not transcribed: the transcript repeated your previous words.)";
+const REPEATED_TEXT = "(Not transcribed: the transcript repeated your previous words.)";
 
 export const FLAG_KINDS = new Set(["gate_flag", "transcript_flag", "injection"]);
 
