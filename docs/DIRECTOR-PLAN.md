@@ -294,3 +294,7 @@ Not blocking, not fixed:
 - `return-bank-details-callback`, turn 4: Sara said "I'll check the bank transfer details" but started no lookup. The
   caller asked again 3 s after she finished and got the answer.
 - `late-delivery-callback`: «طوموبيل ديال الكوموند ديال ريدمي نوط 14», a wrong word for the phone.
+
+**Gate PASSED** (2026-12-19, `8238065`). The user read the ten calls and passed `answers_alone` and
+`contradicts_itself` for all of them ("everything looks good"). Their one remark: «طوموبيل» for the phone sounds very
+weird. It is in 2 of 10,469 saved replies with Arabic text, so it is left alone.
