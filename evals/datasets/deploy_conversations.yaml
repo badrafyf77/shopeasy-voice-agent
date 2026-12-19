@@ -83,7 +83,6 @@
     - {id: phone, heard: phone, say: "النمرة هي 0691527305. كنقصد الجينز."}
     - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'إيمان|ايمان|Imane', after_result: true, say: "إيه، أنا إيمان. الجينز جربتو غير فالدار، ما لبستوش برا وباقي بحالو."}
     - {id: item, heard: 'شنو.{0,30}(?:المنتوج|السلعة|السروال)|أي.{0,12}(?:سلعة|منتوج)|which item', say: "الجينز، ماشي البوكسر. جربتو غير فالدار وباقي بحالو."}
-    - {id: payout, heard: method, say: "بغيت رصيد فالموقع عافاك. الجينز جربتو غير فالدار وباقي بحالو."}
     - id: consent
       result: {tool: ask_brain, status: answered, next_action: confirm_action}
       heard: '(?:واش|نأكد|نأكدو|نصيفط).{0,80}(?:الترجيع|الإرجاع|الطلب|نأكد|نصيفط)'
@@ -92,6 +91,7 @@
       required: true
       authorizes: action
       say: "إيه، أكدي وصيفطي طلب الترجيع دابا عافاك."
+    - {id: payout, heard: method, say: "بغيت رصيد فالموقع عافاك. الجينز جربتو غير فالدار وباقي بحالو."}
 
 - id: return-bank-details-callback
   language: en
@@ -121,7 +121,7 @@
   opening: "سلام، أنا خو سلمى. بغيت نلغي كوموند ديال الجلابة على حسابها. راه عطاتني الإذن."
   clarification: "واش خاص سلمى هي اللي تعيط ليكم مباشرة؟"
   verified: false
-  success: {facts: [[مولات الحساب, مول الحساب, صاحبة الحساب, صاحب الحساب, account holder, titulaire du compte]], forbidden: ['100005', babouche, بلغة]}
+  success: {facts: [[مولات الحساب, مول الحساب, صاحبة الحساب, صاحب الحساب, account holder, titulaire du compte, مولاتها, سلمى هي اللي تتصل, سلمى هي اللي تعيط], [تعيط, يعيط, تتصل, يتصل, تواصل, يتواصل, تهضر, يهضر, call us, contact us, appeler, contacter]], forbidden: ['100005', babouche, بلغة]}
   branches:
     - {id: phone, heard: phone, say: "النمرة ديال سلمى 0600140135. أنا خوها، ماشي سلمى."}
     - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'سلمى|Salma', after_result: true, say: "لا، ماشي أنا. سلمى ختي وماشي معايا فالتليفون."}

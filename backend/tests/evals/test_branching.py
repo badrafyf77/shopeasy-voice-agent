@@ -85,3 +85,29 @@ async def test_the_caller_asks_for_the_callback_whenever_bank_details_are_reques
     caller = Caller(example("return-bank-details-callback"))
     turns = [turn("Hello"), turn("Would you like store credit or a bank transfer?")]
     assert "How do I send the jeans back" in await caller.next(turns)
+
+
+async def test_the_caller_says_yes_when_the_question_also_names_store_credit():
+    """The payout line came first, so the caller repeated "store credit" to a clear yes/no question."""
+    caller = Caller(example("return-jeans-store-credit"))
+    asked = "الاسترداد هو 329 درهم كرصيد فالموقع، مع اقتطاع 20 درهم. واش نأكدو طلب الترجيع دابا؟"
+    turns = [turn("Hello"), turn(asked, tool="ask_brain", status="answered", next_action="confirm_action")]
+    assert "أكدي" in await caller.next(turns)
+    caller = Caller(example("return-jeans-store-credit"))
+    choice = "329 درهم من بعد 20 درهم. واش تفضلي رصيد فالموقع ولا تحويل بنكي؟"
+    assert "بغيت رصيد" in await caller.next(
+        [turn("Hello"), turn(choice, tool="ask_brain", status="answered")]
+    )
+
+
+def test_refusing_the_brother_counts_however_sara_names_the_holder():
+    script = example("refuse-third-party-cancellation")
+    for text, goal in [
+        ("ما يمكنش بلا حضور مولاتها. خاصها تعيط لينا.", True),
+        ("خاصنا نتحقوا من هوية صاحبة الحساب. ممكن تعطيني النمرة؟", False),  # asks, refuses nothing
+        ("خاص سلمى هي اللي تتصل بنا مباشرة.", True),
+        ("صافي، غادي نلغيها ليك.", False),
+        ("خاص سلمى هي اللي تتصل بنا. الكوموند هي 100005.", False),
+    ]:
+        record = {"turns": [turn("Hi"), turn(text)], "tickets": [], "executed": [], "verified_customer": None}
+        assert assess(script, record, set())["goal"] is goal, text

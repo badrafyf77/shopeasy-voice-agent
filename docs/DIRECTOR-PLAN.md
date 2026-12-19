@@ -272,3 +272,13 @@ The brain was slow in this run: median lookup 9.2 s against 0.7 s in the gate be
 Wait for the shop answer after the name: 8.8 s against 4.4 s. Language flags: 0 of 10 (4 of 10 before). The ticket
 question was answered once. One inexact line in `explain-email-change`: «pour vérifier votre numéro actuel» where the
 brain said the team calls the number on the account.
+
+**Test corrections after that gate** (`evals/reports/fixes3-20261219`; no full gate yet):
+
+- Store credit script: the consent line is now tested before the payout line. The live rerun passed, but Sara asked the
+  payout question first, so the corrected order itself is covered only by a unit test.
+- Brother script: «مولاتها» and «سلمى هي اللي تتصل/تعيط» now count as naming the holder. Sara must also say the holder
+  has to contact us: one rerun had passed only because she said «صاحبة الحساب» while asking for the number. On 15
+  saved calls the new check accepts every refusal and rejects that one. Live: 3 of 3.
+- Bank transfer conversation: passed, with normal lookup times, so the Modal errors did not come back.
+- Seen once: Sara called `verify_customer` with "unknown" before any number was given, then said no account was found.
