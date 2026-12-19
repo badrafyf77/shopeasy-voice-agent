@@ -30,8 +30,3 @@ logged as a security attack, or Sara treats them as one.
 
 - **Replay cli-d4df, turns 3–4.** «للخصوصية، غير صاحب الحساب هو اللي يقدر… من الأحسن تطلب منها هي تعيط لينا
   مباشرة» ("for privacy only the holder can… better ask her to call us directly"). No security event.
-
-## Changelog
-
-- 2026-12-10, v0: from the G13 trace.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

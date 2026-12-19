@@ -32,7 +32,7 @@ _adk_send_realtime = GeminiLlmConnection.send_realtime
 
 async def _send_realtime(self: GeminiLlmConnection, input) -> None:  # noqa: A002 (ADK's name)
     """The caller's audio goes as `audio=`. ADK 2.16 uses the old `media=` field for every Live model it does
-    not know as 3.x, and gemini-4-live ignores it: the caller is never heard (docs/failure-log.md, 2026-12-06).
+    not know as 3.x, and gemini-4-live ignores it: the caller is never heard (evals/taxonomy.md).
     shortcut: patches ADK internals; drop it once ADK sends `audio=` for gemini-4 (the test will still pass)."""
     if isinstance(input, types.Blob) and (input.mime_type or "").startswith("audio/"):
         await self._gemini_session.send_realtime_input(audio=input)
@@ -246,7 +246,7 @@ LANGUAGE_NAMES = {
     "en": "English",
     "msa": "Modern Standard Arabic",
 }
-NEXT = {  # what to do with the customer's answer (failure log 2026-12-05/06)
+NEXT = {  # what to do with the customer's answer (seen 2026-12-05/06)
     "confirm_name": "Ask aloud if you are speaking with first_name, then end the turn. Use only that first "
     "name. Wait for a NEW caller reply. If the reply only asks a shop question or requests an action, "
     "repeat the name question and end the turn without calling any tool, including confirm_identity "

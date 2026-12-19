@@ -218,7 +218,7 @@ def report(round_: int) -> str:
     word = {True: "Fail", False: "Pass", None: "n/a"}
     lines += ["", f"## The sheet: {len(changed)} items whose label changed", "",
               "For each: which word of the rubric let you read it both ways, and what rule or example would make "
-              "you give the same label next time? Change the rubric (with a changelog line), not the labels. "
+              "you give the same label next time? Change the rubric, not the labels. "
               "About 5 minutes each.", ""]  # fmt: skip
     for i in changed:
         it = items[i]
@@ -258,7 +258,7 @@ def anchor(reviews: Path | None = None) -> str:
         )
     lines += [
         "",
-        f"{changed} changed. A change is drift, or a rubric that moved: write which in the rubric's changelog.",
+        f"{changed} changed. A change is drift, or a rubric that moved: write which in the commit message.",
     ]
     return "\n".join(lines) + "\n"
 

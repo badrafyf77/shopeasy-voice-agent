@@ -184,7 +184,7 @@ async def test_parallel_specialists_are_merged_in_the_supervisor_order(ask):
     out = await ask(brain, "do you have running shoes, and is delivery free")
     assert out.answer.say == "We have Running shoes AirRun. Delivery is free everywhere in Morocco."
     specialists = [b for b in transport.bodies if {"search_faq", "search_products"} & set(tool_names(b))]
-    # two answers share the two-sentence limit (failure log 2026-12-08)
+    # two answers share the two-sentence limit (seen 2026-12-08)
     assert specialists and all("max_sentences ## ]]\\n1\\n" in json.dumps(b) for b in specialists)
     assert sorted(out.steps) == ["catalog", "faq", "supervisor"]
     assert out.answer.facts == ["Running shoes AirRun"]
@@ -369,7 +369,7 @@ async def test_refund_reviewer_decides_if_the_refund_is_offered(apps, ask, appro
     out = await ask(brain, "refund 100 DH", customer="C004", call_state=state, on_step=events.append)
 
     assert "refund_reviewer" in out.steps
-    # the reviewer starts when the proposal lands, not after the specialist's answer (failure log 2026-12-08)
+    # the reviewer starts when the proposal lands, not after the specialist's answer (seen 2026-12-08)
     assert events.index("refund_reviewer") < events.index("specialist answers")
     if approved:
         assert out.answer.next_action == "confirm_action" and out.proposal.type == "refund"

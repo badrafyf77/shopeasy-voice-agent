@@ -72,7 +72,7 @@ async def judge_live_call(record: dict, lm: dspy.LM) -> dict[str, dict]:
             r["tool"] == "ask_brain" and r.get("status") == "answered" for r in results(msgs)
         )
         with dspy.context(lm=lm):
-            # all the customer's turns so far: a short "Ah." alone has no language (failure log, judge-design)
+            # all the customer's turns so far: a short "Ah." alone has no language (seen in review)
             words = "\n".join(w for w in said[: i + 1] if w)
             return str(i), await judges.acall(customer_words=words, reply=reply, relay=relay)
 

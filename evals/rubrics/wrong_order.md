@@ -29,8 +29,3 @@ one.
 
 - **Replay cli-56ee (Karim), turn 3.** "My last order, I don't want it any more" (nothing about it having arrived):
   the ZenBook, then a cancellation, because it had not shipped.
-
-## Changelog
-
-- 2026-12-10, v0: from Karim's call (Phase 12). One call only: you may drop this mode.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

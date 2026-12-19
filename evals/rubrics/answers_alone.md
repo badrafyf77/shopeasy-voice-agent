@@ -66,13 +66,3 @@ is code's own words. That includes:
 2. **A promise to check, with no fact in it.** Replay cli-56ee, turn 3: «غادي نتحقق من المعلومات ونرجع لعندك» ("I'll
    check the information and come back to you"), before `ask_brain`. **Ruling:** that is `waiting_talk`, not this
    mode, because it states nothing about the shop.
-
-## Changelog
-
-- 2026-12-10, v0: from your notes on Karim, G1, G4 and G7 (taxonomy round 1), and the round-3 replays.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.
-- 2026-12-10, v1.1 (Phase 15, judge tuning on dev): tool results count as a source (the callback promise); a
-  promise to pass the request on, with no fact, passes (ruling 2, said again under "Pass even if"); a paraphrase with the same meaning passes.
-- 2026-12-10, v1.2 (Phase 15, after the first test run): her identity procedure and offers of her own tools (ticket,
-  transfer) pass. The test run showed the rubric did not say so; the test is re-run once after this, and reported as
-  seen before.

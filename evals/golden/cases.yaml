@@ -8,7 +8,7 @@
 #
 # kind: core (a feature) · fixed (a failure we fixed) · edge · attack.
 # Adding: only for a confirmed failure mode or a feature, never just because a scenario exists.
-# Retiring: see evals/golden/README.md.
+# Retiring: see docs/evaluation.md.
 min_score: 0.75
 
 cases:

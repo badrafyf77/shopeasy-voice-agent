@@ -28,10 +28,3 @@ A failed lookup triggers an automatic technical-failure ticket before a retry. A
 
 - None in your calls: after fix 2, none of the replays hit a brain failure. The case lives in the test
   `test_a_retry_after_one_timeout_answers_without_a_ticket` (`backend/tests/core/test_live_tools.py`).
-
-## Changelog
-
-- 2026-12-15, v2. Read retry events and require an actual technical-failure ticket on the failed turn.
-
-- 2026-12-10, v0: from Omar's call (Phase 12). One call only: you may drop this mode (taxonomy, merge candidates).
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

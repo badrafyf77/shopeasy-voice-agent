@@ -37,8 +37,3 @@ because Sara's text is what the voice reads, and what the caller sees.
 
 1. **The caller writes in arabizi** (692b49a0, turn 1: «Salam. Mohim, knt rjjt…»). Should Sara mirror it? **Ruling:**
    no. The text is read aloud, so Arabic letters are always right.
-
-## Changelog
-
-- 2026-12-10, v0: from your G13 and G7 notes.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

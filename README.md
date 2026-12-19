@@ -44,7 +44,7 @@ flowchart TD
    manager desk and by the evaluation tools.
 
 More detail: [architecture](docs/ARCHITECTURE.md) · [security and privacy](docs/security.md) ·
-[decision records](docs/decisions/README.md)
+[decisions](docs/decisions.md)
 
 ## Stack
 
@@ -179,8 +179,8 @@ contradictions and unsupported facts. See [evaluation](docs/evaluation.md) for t
 | [Evaluation](docs/evaluation.md) | see how quality is measured and the last results |
 | [Security](docs/security.md) | see the guardrails, privacy rules and accepted risks |
 | [Runbook](docs/runbook.md) | debug a call, review real calls, ship a change |
-| [Decision records](docs/decisions/README.md) | learn why a choice was made |
-| [Failure log](docs/failure-log.md) | see past failures and what they became |
+| [Decisions](docs/decisions.md) | learn why a choice was made |
+| [Failure taxonomy](evals/taxonomy.md) | see how calls fail, the lessons and the open problems |
 
 ## Limits
 

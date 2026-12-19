@@ -30,8 +30,3 @@ sides: Sara's sentence appears as the caller's.
 
 1. **Is the turn-10 line an echo (Sara's audio heard by the microphone) or a transcription mix-up?** The audio of
    cc2fd7a0 decides. **Ruling:** both count as this mode, since the fix is in the same place (G: the echo guard).
-
-## Changelog
-
-- 2026-12-10, v0: from your G4 note.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

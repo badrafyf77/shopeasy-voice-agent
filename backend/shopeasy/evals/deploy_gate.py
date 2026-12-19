@@ -511,7 +511,7 @@ def report(gate: dict, config: dict, judged: dict | None) -> str:
     lines = [
         f"# Deploy gate {gate['id']}: {'PASSED' if gate['passed'] else 'FAILED'}",
         "",
-        f"base git `{gate['git']}` · backend `{gate['candidate']['backend']}` · reported model cost ${gate['cost']:.3f} · method: `evals/golden/README.md`",
+        f"base git `{gate['git']}` · backend `{gate['candidate']['backend']}` · reported model cost ${gate['cost']:.3f} · method: `docs/evaluation.md`",
         *([f"Brain: `{models['brain']}` · Live: `{models['live']}`"] if models else []),
         "",
         *[f"- ✗ {f}" for f in gate["failures"]],

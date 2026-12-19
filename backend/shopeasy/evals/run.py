@@ -147,7 +147,7 @@ def report_md(run_id: str, meta: dict, summary: dict, rows: list[dict]) -> str:
         res = sum(r["judges"]["resolved"] for r in judged) / len(judged)
         lines += [
             "",
-            f"Judges on {len(judged)} specialist answers (see evals/reports/judge_agreement.md): "
+            f"Judges on {len(judged)} specialist answers (see docs/evaluation.md): "
             f"grounded {g:.0%} · resolved {res:.0%}",
         ]
     worst = sorted(rows, key=lambda r: r["score"]["overall"])

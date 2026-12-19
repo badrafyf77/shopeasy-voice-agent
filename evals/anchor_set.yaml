@@ -3,7 +3,7 @@
 # badge beside the buttons and the history at the bottom show it). Then:
 #   uv run python -m shopeasy.evals.agreement anchor
 # It compares your first label with your latest one at least a week later. A change is drift, or a rubric that
-# moved: say which in that rubric's changelog.
+# moved: say which in the commit message.
 # The book asks for 10–15 calls. These are all 8 of your reviewed real calls (34e77eee is a 3-second hang-up).
 # The next real calls (Phase 17) complete it to 15: take the borderline ones.
 # First relabel: on or after 2027-01-09.

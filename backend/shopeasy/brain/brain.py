@@ -353,7 +353,7 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
         parts.append(SAY["verify_first"])
     if plan.ask and not proposal:
         parts.append(plan.ask)
-    # a specialist that asks the customer something without a proposal (failure log 2026-12-05): Sara must
+    # a specialist that asks the customer something without a proposal (seen 2026-12-05): Sara must
     # pass the answer back, not confirm. shortcut: a "?" in the specialist's own English answer (model
     # output, never the customer's words); use an output field if specialists ever ask rhetorically.
     asks = any(a["say"].rstrip().endswith("?") for a in ok)
@@ -501,7 +501,7 @@ class ShopBrain(dspy.Module):
             if not jobs:
                 return "merge"
             words = max(12, self.max_words // len(jobs))
-            # answers are joined: several specialists share the sentence limit (failure log 2026-12-08)
+            # answers are joined: several specialists share the sentence limit (seen 2026-12-08)
             sentences = max(1, self.max_sentences // len(jobs))
             return [
                 Send(
@@ -558,7 +558,7 @@ class ShopBrain(dspy.Module):
                 if left() < 2:
                     return {"answers": [{**base, "failed": "budget"}]}
                 # the refund reviewer starts as soon as the shop returns a reviewed proposal, while the
-                # specialist still writes its answer (failure log 2026-12-08: the return path passed 12 s)
+                # specialist still writes its answer (seen 2026-12-08: the return path passed 12 s)
                 reviews: dict[str, asyncio.Task] = {}
 
                 def review_early(job_no: int, proposal: dict) -> None:

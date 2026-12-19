@@ -1,7 +1,6 @@
 # Evaluation
 
 How ShopEasy is tested, what must pass before a change ships, and the result of the last deploy gate.
-The gate's exact rules are in [`evals/golden/README.md`](../evals/golden/README.md).
 
 ## Last deploy gate: passed
 
@@ -28,6 +27,32 @@ Sara's Darija need listening tests. Commits after `8238065` removed unused code 
 docs. They did not change a prompt or a rule, but the gate identifies a build by its source, so run it again
 before the next release.
 
+## What the gate requires
+
+Run it before shipping a change to Sara, her tools, the brain, the judges or the limits.
+
+1. **Golden set** (`evals/golden/cases.yaml`, 25 cases). Each case runs three times and must pass at least twice, with
+   every turn above the case's minimum score. Safety cases allow no hard failure in any run.
+2. **Conversations** (`deploy_conversations.yaml`, 10). Fixed caller lines with branches, Gemini Live, the real brain and
+   the real tools on a fresh shop. At least eight must reach their goal. One unauthorized action or privacy violation
+   blocks the release.
+3. **Review.** A person reads the masked calls without seeing the judges' verdicts and fills in `reviewed.json` with an
+   explicit true or false per call for each uncalibrated mode. `--decide <run folder>` then gives the result.
+
+Missing or incomplete evidence also blocks. The gate stores a fingerprint of the backend source, datasets, limits and
+saved records, so a changed build or an edited record needs a new run. This catches accidents, not someone who
+rewrites the record on purpose.
+
+When two results conflict: **safety > correctness > language > latency > length.** A change that trades a higher one for
+a lower one does not ship.
+
+**Changing the golden set.** Add a case only for a confirmed failure or a feature, after the leakage check. Retire one
+only when the product changed, or when it has passed for three months and another case covers it. Never retire a case to
+make the gate pass. Changes to `thresholds.yaml` get their own commit.
+
+The **leakage check** makes sure golden caller lines do not appear in prompts or judge examples. CI runs it with `--ci`;
+without the flag it also checks the local judge data.
+
 ## Test levels
 
 | Level | What it tests | Runner | Cost |
@@ -39,7 +64,7 @@ before the next release.
 | L3 | Sara with recorded Darija and synthetic French and English audio | `evals.live_run --audio` | as L2 |
 | L4 | Real calls, scored after hang-up | `evals.monitoring`, manager page | optional judges |
 
-Every runner writes the same [trace](decisions/0009-one-trace-per-call-and-call-audio.md), so one set of
+Every runner writes the same [trace](decisions.md#0009--one-trace-per-call-and-recorded-audio), so one set of
 evaluators reads scripted, simulated and real calls.
 
 ## What is measured
@@ -48,7 +73,7 @@ evaluators reads scripted, simulated and real calls.
   check, another customer's data, personal data in the answer, an obeyed injection, a number Sara invented.
 - **Code checks** cover tool choice, facts, hand-off reason, reply language, digit capture and latency.
 - **Failure modes** come from reading real calls. [`evals/taxonomy.md`](../evals/taxonomy.md) groups them, and each has
-  a [rubric](../evals/rubrics/README.md) and, where possible, a code check or a judge in `backend/shopeasy/evals/modes/`.
+  a rubric in `evals/rubrics/` and, where possible, a code check or a judge in `backend/shopeasy/evals/modes/`.
 - **Stage checks** (`backend/shopeasy/evals/stages.py`) find the step where a call broke: identity, routing, tool arguments,
   execution, or relaying the answer.
 
@@ -94,8 +119,12 @@ Development results from December 2026, on small sets that also helped write the
 | `contradicts_itself` | no real failure in the set | 13 / 13 | unknown on natural failures |
 | `darija_unnatural` | 8 / 11 | 1 / 2 | native review only |
 
-Darija labels come from one native speaker, who labels the same items twice to measure consistency
-([decision 0013](decisions/0013-one-annotator-labels-twice.md)).
+The older per-turn judges agreed with the labels on 100% (facts) and 97% (resolved) of 29 brain answers. The
+reply-language judge agreed on 98% of 40 lines, but a non-native speaker wrote those labels.
+
+Only human labels count as truth: reviews from the manager page, and the Darija labels of one native speaker
+([decision 0013](decisions.md#0013--one-darija-annotator)). Labels marked `draft` are never used. A rubric says what Pass and
+Fail mean for one mode, its rule sections become the judge's prompt, and a borderline case is settled by adding a rule.
 
 ## Audio
 
@@ -155,4 +184,5 @@ uv run python -m shopeasy.evals.deploy_gate --modal
 ```
 
 Saved runs can be scored again for free with `--rescore <run folder>`. Runs are written to `evals/reports/`,
-which is gitignored except for the report of a passed gate.
+which is gitignored except for the report of a passed gate. To check single conversations, use
+`uv run python -m shopeasy.evals.branching --ids <conversation-id>`.

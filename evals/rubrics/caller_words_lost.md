@@ -29,8 +29,3 @@ The caller said words that are not in their transcript line, so the brain and th
 
 1. **Sara answered the lost words anyway** (she heard the audio, and only the text lost them). **Ruling:** still a
    Fail. The brain, the case file and the log work from the text.
-
-## Changelog
-
-- 2026-12-10, v0: from your G4 note.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

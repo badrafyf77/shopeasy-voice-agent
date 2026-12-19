@@ -21,8 +21,8 @@ How to debug a bad call, review real calls every week, and ship a change.
    event means the other provider answered), reasoning effort (decision 0007), adapter and native tool calls
    (decision 0002), data (`data/shop.db` reseeded?), config (`config/limits.yaml`: VAD, timeouts, limits),
    ADK version (decision 0004).
-5. **Turn it into an example, never a prompt rule**. Add its row to [failure-log.md](failure-log.md)
-   (input, what you wanted, what went wrong, the corrected answer) and the scenario to a train/val dataset
+5. **Turn it into an example, never a prompt rule**. Add the lesson to the
+   [failure taxonomy](../evals/taxonomy.md) and the scenario to a train/val dataset
    (never the locked test). Code bugs get a test.
 
 ## 2. Weekly review of real calls (L4)
@@ -47,7 +47,7 @@ positives against the 1% target. The report displays the sample size and pending
 
 Once a week, read the local report at `data/reviews/monitoring-<date>.html` alongside the queue. Compare
 language and length slices before interpreting a pattern. Review at least 20 calls for a candidate pattern
-and confirm a testable rule covering 70–80% of them. Record a confirmed failure in the failure log, then
+and confirm a testable rule covering 70–80% of them. Record a confirmed failure in the taxonomy, then
 define or update its rubric, add 5–10 reviewed golden cases, and add or update its evaluator. Measure
 one fix at a time and run the deploy gate before shipping. Watch the corresponding rate afterward.
 
@@ -61,7 +61,7 @@ pending. See [Judges](evaluation.md#judges).
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| Sara greets, then never reacts to speech | no `input_transcript` events: audio not reaching Live, mic blocked | check the browser's mic permission; `live/agent.py` sends audio as `audio=` (failure log 2026-12-06) |
+| Sara greets, then never reacts to speech | no `input_transcript` events: audio not reaching Live, mic blocked | check the browser's mic permission; `live/agent.py` sends audio as `audio=` (a Live model ADK does not know ignores the old field) |
 | A short "yes" / "Ah." is ignored | voice detection missed it | `live.vad.start_sensitivity: high` |
 | The caller is cut off while saying a number | end-of-speech too eager | keep `live.vad.end_sensitivity` at the default |
 | Darija caller answered in French | known language drift | log the call as an example |
@@ -74,7 +74,7 @@ pending. See [Judges](evaluation.md#judges).
 
 ## 4. Shipping a change
 
-Run the full [deploy gate](../evals/golden/README.md) before shipping changes to Sara, her tools, the brain, judges or runtime limits.
+Run the full [deploy gate](evaluation.md#what-the-gate-requires) before shipping changes to Sara, her tools, the brain, judges or runtime limits.
 
 ```bash
 uv run python -m shopeasy.evals.deploy_gate --modal
@@ -98,14 +98,7 @@ The report records observed flags on the fixed panel. Ordinary calls and human l
 
 ## 6. Models: pinned ids and upgrades
 
-The ids in use (settings, `.env.example`). The last passed gate ran the brain and the judges on Modal, see [evaluation.md](evaluation.md):
-
-| Role | Model | In use since |
-|---|---|---|
-| Sara (Live) | `gemini-4-live`, fallback `gemini-3.8-live` | 2026-12 (decision 0005) |
-| Brain | `openai/gpt-6-luna`, reasoning low; fallback `gemini/gemini-3.8-flash` | 2026-12 (decision 0007) |
-| Judges | `openai/gpt-6.1-terra`; `contradicts_itself` on `modal/moonshotai/Kimi-K3.1-Pro` | 2026-12-10 |
-| Customer simulator | `openai/gpt-6.1-terra` | 2026-12 |
+The models in use are listed in [ARCHITECTURE.md](ARCHITECTURE.md#7-models). The ids are settings (`.env.example`).
 
 - **Pinned.** A model id changes only in a commit, and that commit goes through the deploy gate. Where a provider
   serves dated snapshots, pin the dated id. Each trace header records the versions that answered, and each judge
@@ -118,4 +111,4 @@ The ids in use (settings, `.env.example`). The last passed gate ran the brain an
   again on test (`measure judge MODE --split test`).
 - **"Nothing changed on our side?"** If rates move with no commit: run the gate again on the same commit, compare
   the `served` model ids and the trace versions with the last gate's, and check the provider's status page. A
-  different served id, or the same id with different numbers, points at the provider: note it in the failure log.
+  different served id, or the same id with different numbers, points at the provider: note it in the taxonomy.

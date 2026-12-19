@@ -31,8 +31,3 @@ between to justify the change.
 
 1. **Merge with `answers_alone`?** (taxonomy, merge candidates). The caller hears two answers either way. **Ruling:**
    keep it apart, because the fix is in a different place: the brain here, Sara there.
-
-## Changelog
-
-- 2026-12-10, v0: from round 2. Seen once, then 0 times in round 3.
-- 2026-12-10, v1: every open question settled with the proposal written under it, to finish Phase 14 (your go: "go ahead and finish phase 14"). Overrule any ruling by editing it here, with a changelog line.

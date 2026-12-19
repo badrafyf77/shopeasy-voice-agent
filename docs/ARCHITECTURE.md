@@ -1,6 +1,6 @@
 # Architecture
 
-How the ShopEasy voice agent works today. The reasons behind each choice are in the [decision records](decisions/README.md).
+How the ShopEasy voice agent works today. The reasons behind each choice are in the [decisions](decisions.md).
 
 ## 1. Product
 
@@ -130,7 +130,7 @@ Measured values are in [evaluation.md](evaluation.md#latency): shop answers are 
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
 | Output gate | Removes lists, markdown, emojis, URLs and competitor names. Presidio masks sensitive data using Moroccan recognizers (phone, CIN, RIB/IBAN and known customer names). Word and sentence limits produce monitoring flags only. |
 | Monitor | Same checks on Live's output transcript in real time → flags in the agent-brain panel + security log; experimental correction cue (off by default) |
-| Deploy gate | Golden set + failure-mode thresholds must pass before any change to the Live model, instruction, tools or brain ships ([rules](../evals/golden/README.md)) |
+| Deploy gate | Golden set + failure-mode thresholds must pass before any change to the Live model, instruction, tools or brain ships ([rules](evaluation.md#what-the-gate-requires)) |
 
 **Limits (one config file):**
 
@@ -175,7 +175,7 @@ Model ids are settings (`.env.example`).
 | Sara (Live) | `gemini-4-live`, fallback `gemini-3.8-live` (decision 0005) | `gemini-4-live` |
 | Supervisor, specialists, reviewer | `openai/gpt-6-luna`, low reasoning effort (decision 0007) | DeepSeek V4.1 Flash 1214 Fast on Modal |
 | Brain fallback | `gemini/gemini-3.8-flash`, used by `FallbackBrain` on a provider outage | none |
-| Judges and simulated customers | `openai/gpt-6.1-terra` | DeepSeek V4.1 Flash 1214 on Modal |
+| Judges and simulated customers | `openai/gpt-6.1-terra`; `contradicts_itself` on Kimi K3.1 Pro (Modal) | DeepSeek V4.1 Flash 1214 on Modal |
 | Embeddings | `openai/text-embedding-3-small` (corpus embedded once, cached) | same |
 | Test audio (French, English) | `gemini-3.8-flash-tts` | not used |
 

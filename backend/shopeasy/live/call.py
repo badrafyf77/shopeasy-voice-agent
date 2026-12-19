@@ -563,7 +563,7 @@ class LiveCall:
                 # The supported languages use Arabic or Latin script. Keep Gemini's raw evidence in the trace.
                 message["uncertain"] = True
                 self.tools._emit("transcript_flag", {"kind": "unexpected_input_script", "hard": False})
-            # Live sometimes sends the caller's previous turn again for a new one (failure log
+            # Live sometimes sends the caller's previous turn again for a new one (seen
             # 2026-12-08): Sara heard the new words, only the transcript is stale. Text alone cannot tell it
             # from a real repeat, so the line is marked, not dropped.
             repeated = message["text"].strip() == self._last_caller and self._sara_since_caller
