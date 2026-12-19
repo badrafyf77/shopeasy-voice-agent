@@ -1018,3 +1018,39 @@ def test_must_say_points_come_from_the_shop_records():
     ]
     call.case_file = None  # read again after an action
     assert _must_say(call, eligible) == []
+
+
+async def test_the_name_question_is_heard_as_soon_as_its_text_is_checked(tmp_path):
+    """Sara's whole reply waited for the end of her turn, 2.5 s, in case she read the number aloud."""
+    async with Call(tmp_path) as c:
+        await c.until(lambda: c.said())
+        c.tools.state.identity = c.tools.state.identity.model_copy(update={"candidate_first_name": "Omar"})
+        c.live._last_caller = "0612345678"
+
+        def audio(seconds):
+            data = base64.b64encode(bytes(int(48000 * seconds))).decode()
+            return {"type": "audio", "data": data, "mime_type": "audio/pcm;rate=24000"}
+
+        def reply(*chunks):
+            """How many messages are let through at each chunk, then at the end of the turn."""
+            messages = [
+                audio(m)
+                if isinstance(m, float)
+                else {"type": "output_transcript", "text": m, "partial": True}
+                for m in chunks
+            ]
+            counts = [len(c.live._screen_phone_reply(c.queue, m)) for m in messages]
+            return counts, len(c.live._screen_phone_reply(c.queue, {"type": "turn_complete"})) - 1
+
+        # nothing until the whole question is checked, then all of it with no gap
+        assert reply(0.2, "Am I speaking ", 1.0, "with Omar?", 0.7) == ([0, 0, 0, 4, 1], 0)
+        # a number before the question, or after it: from that point nothing is heard
+        assert reply(0.2, "06 12 34 56 78, ", 1.0, "am I speaking with Omar?") == ([0, 0, 0, 0], 0)
+        assert reply("Am I speaking with Omar?", 0.7, " You gave 06 12", 1.0, " 34 56 78.") == (
+            [1, 1, 0, 0, 0],
+            0,
+        )
+        # speech that runs on without text waits for the end of the turn
+        assert reply("Am I speaking with Omar?", 1.0, 1.0, 0.2) == ([1, 1, 0, 0], 2)
+        # any other reply is checked whole, as before
+        assert reply(0.2, "I found no account.") == ([0, 0], 2)

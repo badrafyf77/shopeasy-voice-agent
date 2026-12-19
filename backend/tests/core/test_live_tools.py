@@ -1372,3 +1372,71 @@ async def test_refund_timing_followup_refreshes_a_cached_case_file(setup):
     assert setup[1].case_files == 2
     assert brain.calls[-1]["call_state"]["case_file_current"]
     assert brain.calls[-1]["call_state"]["case_file"]["orders"][0]["case_file_load"] == 2
+
+
+async def named_with_request(tools, reply, request="Cancel my last order."):
+    """The caller asked, gave their number, heard the name question and answered it."""
+    tools.live_dialogue = True
+    tools.note_customer_turn("I want to cancel my last order.")
+    tools.note_customer_turn("0612345678")
+    await tools.verify_customer("0612345678", request)
+    tools.note_sara("Am I speaking with Yasmine?")
+    tools.note_customer_turn(reply)
+    return await tools.confirm_identity(True)
+
+
+async def test_the_brain_starts_at_the_name_confirmation_and_its_answer_is_used_once(setup):
+    """Director plan, step 1: the caller waited for Sara's introduction before the brain even started."""
+    brain = FakeBrain(BrainAnswer(say="Shall I cancel it?", next_action="confirm_action"), proposal=REF)
+    tools = tools_with(setup, brain)
+    assert (await named_with_request(tools, "Yes, I'm Yasmine."))["status"] == "verified"
+    await asyncio.sleep(0.01)
+    assert len(brain.calls) == 1 and brain.calls[0]["request_en"] == "Cancel my last order."
+    assert not tools.waiting  # Sara's introduction is still heard
+    tools.note_sara("I'll check your last order.")
+    [result] = [x async for x in tools.ask_brain("Cancel the order.", "Yes, I'm Yasmine.", "en")]
+    assert result["status"] == "answered" and len(brain.calls) == 1
+    # nothing runs on the yes to the name: the offer needs its own new answer
+    assert (await tools.confirm_action(REF.proposal_id, True))["status"] == "wait_for_answer"
+    assert not setup[1].executed
+
+
+async def test_an_early_answer_the_caller_never_heard_leaves_nothing_behind(setup):
+    brain = FakeBrain(BrainAnswer(say="Shall I cancel it?", next_action="confirm_action"), proposal=REF)
+    tools = tools_with(setup, brain)
+    await named_with_request(tools, "Yes.")
+    await asyncio.sleep(0.01)
+    assert REF.proposal_id in tools.state.open_proposals
+    tools.note_customer_turn("Yes, and what is your address?")
+    assert not tools.state.open_proposals and not tools.exchanges
+    assert (await tools.confirm_action(REF.proposal_id, True))["status"] == "unknown_proposal"
+    assert not setup[1].executed
+
+    slow = tools.brain = FakeBrain(delay=5)  # still working when the caller speaks: stopped
+    tools._start_early_lookup("Where is my order?")
+    tools._last_customer_words = "Yes"
+    tools._start_early_lookup("Where is my order?")
+    task = tools._early_lookup[1]
+    await asyncio.sleep(0.01)
+    tools.interrupt_lookup()
+    await asyncio.gather(task, return_exceptions=True)
+    assert task.cancelled() and len(slow.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "reply", ["Yes, I'm Yasmine, but don't cancel it.", "Yes. When will my money come back?"]
+)
+async def test_a_name_reply_that_adds_something_waits_for_sara_to_pass_it_on(setup, reply):
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    await named_with_request(tools, reply)
+    await asyncio.sleep(0.01)
+    assert not brain.calls
+
+
+async def test_no_brain_work_starts_before_the_caller_is_verified(setup):
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    assert (await named_with_request(tools, "Who is asking?"))["status"] == "wait_for_answer"
+    await asyncio.sleep(0.01)
+    assert not brain.calls

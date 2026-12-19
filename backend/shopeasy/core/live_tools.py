@@ -25,6 +25,7 @@ from shopeasy.core.identity import (
     normalize_phone,
     on_confirmation,
     on_phone,
+    only_affirms_identity,
 )
 from shopeasy.core.limits import (
     Limits,
@@ -279,6 +280,7 @@ class CallTools:
         self._verified_at: int | None = None
         self._identity_prompt_at = 0
         self._lookup_task: asyncio.Task | None = None
+        self._early_lookup: tuple[int, asyncio.Task] | None = None  # (caller turn, the brain at work)
         self._lookup_input: tuple[int, str] | None = None
         self._lookup_superseded = False
         self._lookup_idle = asyncio.Event()
@@ -345,6 +347,7 @@ class CallTools:
 
     def note_customer_turn(self, text: str = "") -> None:
         """The customer said something (typed text, or a finished input transcription)."""
+        self.drop_early_lookup()
         self._last_customer_words = text
         self._resumed_shop_request = None
         self._customer_turn_started = time.monotonic()
@@ -478,6 +481,7 @@ class CallTools:
                 out["pending_request_en"] = self._deferred_shop_request
                 self._resumed_shop_request = self._deferred_shop_request
                 self._verified_lookup_at = self._turns
+                self._start_early_lookup(self._deferred_shop_request)
             self._deferred_shop_request = None
         elif out["status"] in ("not_confirmed", "handoff"):
             self._deferred_shop_request = None
@@ -678,8 +682,36 @@ class CallTools:
             return True
         return False
 
+    def _start_early_lookup(self, request_en: str) -> None:
+        """Start the brain on the saved request while Sara introduces the check (director plan, step 1)."""
+        if not (self.live_dialogue and self.brain) or not only_affirms_identity(
+            self._last_customer_words, self.state.identity.first_name
+        ):
+            return  # the reply may add to the request: wait for Sara to pass it on
+        turn = self._turns
+        self._lookup = {"request_id": f"lookup-{turn}", "origin_turn": self._trace_turn, "attempt": 1}
+        task = asyncio.create_task(self._ask_brain(request_en, self._last_customer_words, turn))
+        self._early_lookup = (turn, task)
+
+    def drop_early_lookup(self) -> None:
+        """The caller spoke again before hearing the answer: nothing of it may count as offered."""
+        if self._early_lookup is None:
+            return
+        (turn, task), self._early_lookup, self._lookup = self._early_lookup, None, {}
+        if not task.done():
+            task.cancel()
+        elif not task.cancelled() and not task.exception():
+            result = task.result()
+            for proposal_id in [p for p, offered in self._offered_at.items() if offered == turn]:
+                self._remove_proposal(proposal_id)
+            if result.get("next_action") == "offer_callback":
+                self._callback_offer = None
+            if result.get("status") == "answered" and self.exchanges:
+                self.exchanges.pop()
+
     def interrupt_lookup(self) -> None:
         """A typed turn or Live barge-in replaced work that has yet to return."""
+        self.drop_early_lookup()
         self._intro_requested_at = -1
         self._verified_lookup_at = -1
         if self._lookup_task is not None and self.waiting and not self._lookup_superseded:
@@ -789,9 +821,11 @@ class CallTools:
                 attempt_timeout = min(remaining, self.limits.ask_brain_timeout_s)
                 self._lookup = {**self._lookup, "attempt": attempt}
                 self._emit("lookup_attempt", {})
-                task = self._lookup_task = asyncio.create_task(
-                    self._ask_brain(request_en, customer_words, turn)
-                )
+                if attempt == 1 and self._early_lookup is not None:
+                    (_, task), self._early_lookup = self._early_lookup, None
+                else:
+                    task = asyncio.create_task(self._ask_brain(request_en, customer_words, turn))
+                self._lookup_task = task
                 async for update in with_progress_and_timeout(task, self.limits, timeout_s=attempt_timeout):
                     if update["status"] == "done":
                         self.waiting = False

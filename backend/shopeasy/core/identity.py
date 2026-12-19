@@ -163,6 +163,19 @@ def is_identity_question(text: str, first_name: str | None) -> bool:
     return False
 
 
+def only_affirms_identity(reply: str, first_name: str | None) -> bool:
+    """The reply is a yes to the name question and nothing else ("Yes, I'm Karim"), so a saved request still
+    stands as it was."""
+    if not identity_affirmed(reply, first_name):
+        return False
+    rest = re.sub(r"[ـً-ٰٟ]", "", reply.casefold()).strip(" .!،,")
+    rest = _AFFIRMATIVE.sub("", rest).lstrip(" .!،,")
+    rest = _DECLARATION.sub("", rest)
+    for name in _name_variants(first_name):
+        rest = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", "", rest)
+    return not re.search(r"\w", rest)
+
+
 def identity_affirmed(reply: str, first_name: str | None, *, require_name: bool = False) -> bool:
     """Live must also interpret the reply as yes. A contradictory self-identification wins."""
     words = re.sub(r"[ـً-ٰٟ]", "", reply.casefold()).strip(" .!،,")

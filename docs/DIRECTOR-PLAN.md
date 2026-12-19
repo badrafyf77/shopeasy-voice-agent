@@ -1,6 +1,7 @@
 # Director plan: Sara talks, code decides, the brain thinks
 
-- Status: **proposed** (2026-12-19). Nothing here is built. Needs your approval.
+- Status: **approved** (2026-12-19). Steps 0 and 1 are done (section 9). The Director (steps 2 to 7) is not built:
+  the baseline made no factual mistakes, so whether to build it is open again.
 - Branch, once approved: `phase-21-director`.
 
 ## 1. Why
@@ -184,3 +185,27 @@ deleted.
 1. Approve the design and the order of the steps.
 2. Approve the paid runs of steps 0 and 1, about $0.30 together.
 3. Commit the current uncommitted work first, so the baseline is a fixed version. It includes your own edits.
+
+## 9. Results so far (2026-12-19)
+
+**Step 0, baseline.** Commit `d023f7b`, ten conversations three times: 30 of 30 goals, no safety failure. Every
+transcript was read by the author of the changes (not an independent review): no wrong city, date, amount or
+deadline; one return answer left out the 329 DH refund and gave it on the next turn; two replies promised
+updates Sara cannot give, and one called a cancellation a "procédure de retour".
+
+**Step 1, faster turns.** Four conversations with a phone number and a name, three times: 12 of 12 goals.
+
+| Wait, median | Baseline | Step 1 |
+|---|---:|---:|
+| Shop answer after the name | 6.5 s | 4.6 s |
+| Name question after the phone number | 2.9 s | about 1.7 s (estimate, see below) |
+| First words after the name "yes" | 1.0 s | 1.1 s |
+
+- The early brain answer is dropped if the caller speaks again, with any proposal or callback offer it made.
+- A first phone hold released speech one text chunk behind. It read as 1.3 s but left a gap of about 1.7 s inside
+  the question, so it was replaced. The name question is now released whole once its text is checked: 11 of 12
+  short calls. The other lost a space in Live's text and waited for the end of the turn, as before. The estimate
+  adds 0.5 s for the phone lookup to the measured 1.2 s; the final hold has not been run in the full conversations.
+- If Live sent speech with no text right after the name question, up to 1.5 s of it could be heard before the hold.
+- One answer was said twice: Live sent 10 s of speech with 5 words of text, so the silence check asked again. The
+  saved gate calls show such text stalls in 5 of 3,431 calls.

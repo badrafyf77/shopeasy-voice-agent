@@ -22,6 +22,7 @@ from google.adk.runners import Runner
 from google.genai import types
 
 from shopeasy.core.gate import MA_PHONE
+from shopeasy.core.identity import is_identity_question
 from shopeasy.core.limits import CallTimer
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
@@ -47,6 +48,7 @@ log = logging.getLogger(__name__)
 Send = Callable[[dict], Awaitable[None]]
 ANSWER_SILENCE_S = 4.0
 CALLER_REPLY_SILENCE_S = 8.0
+PHONE_TAIL_S = 1.5  # speech after the name question's text: at most 1.2 s in 12 calls; a number takes longer
 PROGRESS_STAGES = {
     "orders": "order",
     "returns_refunds": "return_or_refund",
@@ -134,6 +136,8 @@ class LiveCall:
         # G4: Sara's audio is held until her text starts; a turn with no text at all is never played
         self._held: list[dict] = []
         self._phone_reply: list[dict] = []
+        self._phone_text = ""  # the reply's text so far
+        self._phone_tail: float | None = None  # seconds of speech since its last text; None: still held
         self._phone_retry_turn = -1
         self._action_confirmation_turn = -1
         self._action_confirmation_id: str | None = None
@@ -175,6 +179,7 @@ class LiveCall:
                 task.result()
         finally:
             self._cancel_answer_reminder()
+            self.tools.drop_early_lookup()
             for task in workers:
                 task.cancel()
             await asyncio.gather(*workers, return_exceptions=True)
@@ -306,18 +311,36 @@ class LiveCall:
         return stop
 
     def _screen_phone_reply(self, queue: LiveRequestQueue, message: dict) -> list[dict]:
-        """Hold the reply to a supplied phone number until its transcript can be checked."""
+        """Hold the reply to a supplied phone number until its transcript can be checked: the complete name
+        question, or else the whole turn. After the question, a digit or speech without text is held again."""
         kind = message["type"]
         if kind in {"input_transcript", "interrupted", "error"}:
             self._phone_reply.clear()
+            self._phone_text, self._phone_tail = "", None
         if (
             kind in {"audio", "text", "output_transcript"}
             and not (self._echo_turn or self._wait_turn or self.tools.waiting)
             and self._last_caller
             and re.search(MA_PHONE, self._last_caller)
         ):
+            if kind == "audio":
+                if self._phone_tail is not None:
+                    self._phone_tail += pcm_seconds(message["data"], message.get("mime_type"))
+                    if self._phone_tail <= PHONE_TAIL_S and not self._phone_reply:
+                        return [message]
+                self._phone_reply.append(message)
+                return []
             self._phone_reply.append(message)
-            return []
+            self._phone_text += message["text"] if message.get("partial") else ""
+            first_name = self.tools.state.identity.candidate_first_name
+            if any(c.isdigit() for c in self._phone_text + message["text"]) or not (
+                self._phone_tail is not None or is_identity_question(self._phone_text, first_name)
+            ):
+                return []
+            reply, self._phone_reply, self._phone_tail = self._phone_reply, [], 0.0
+            return reply
+        if kind == "turn_complete":
+            self._phone_text, self._phone_tail = "", None
         if kind == "turn_complete" and self._phone_reply:
             reply, self._phone_reply = self._phone_reply, []
             final = [
