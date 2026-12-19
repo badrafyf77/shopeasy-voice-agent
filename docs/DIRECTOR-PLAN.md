@@ -282,3 +282,15 @@ brain said the team calls the number on the account.
   saved calls the new check accepts every refusal and rejects that one. Live: 3 of 3.
 - Bank transfer conversation: passed, with normal lookup times, so the Modal errors did not come back.
 - Seen once: Sara called `verify_customer` with "unknown" before any number was given, then said no account was found.
+
+**Full gate on `8238065`: every automatic check passed** (`evals/reports/deploy-20261219-220335`, conversations
+`e2e-20261219-221215`). Golden 25 of 25, conversations 10 of 10, no safety failures, no language flags. The judges
+flagged 0 of 10 calls for `answers_alone` and `contradicts_itself`. The gate still says FAILED until a person reviews
+those two modes (`review.md` in the gate folder).
+
+Waits: phone to name question 1.2 s, shop answer after the name 4.9 s (4.4 s and 8.8 s in the two gates before).
+
+Not blocking, not fixed:
+- `return-bank-details-callback`, turn 4: Sara said "I'll check the bank transfer details" but started no lookup. The
+  caller asked again 3 s after she finished and got the answer.
+- `late-delivery-callback`: «طوموبيل ديال الكوموند ديال ريدمي نوط 14», a wrong word for the phone.
