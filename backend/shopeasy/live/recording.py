@@ -10,6 +10,7 @@ the browser stopped playing.
 from __future__ import annotations
 
 import base64
+import re
 import time
 import wave
 from pathlib import Path
@@ -42,6 +43,21 @@ def pcm_seconds(data: str | bytes, mime_type: str | None) -> float:
     """Length of a base64 (or raw) 16-bit mono PCM chunk."""
     n = len(base64.b64decode(data)) if isinstance(data, str) else len(data)
     return n / 2 / rate_of(mime_type)
+
+
+_ENDED = re.compile(r"[.!?؟…][\s\"'»”)\u200b-\u200f]*$")
+# Audio past the last transcribed word: at most 3.7 s in 783 complete lines, at least 4.7 s in the 5 lines whose
+# transcript lost its end.
+GAP_TAIL_S = 4.0
+
+
+def cut_line(text: str, tail_s: float) -> str | None:
+    """For a line that stops mid-sentence: "gap" when Sara's audio goes on after the last transcribed word (only the
+    transcript is short), else "cut". None for a finished sentence.
+    shortcut: a sentence without its final period also counts as cut (2 in 793 lines)."""
+    if not text.strip() or _ENDED.search(text):
+        return None
+    return "gap" if tail_s > GAP_TAIL_S else "cut"
 
 
 class CallRecorder:

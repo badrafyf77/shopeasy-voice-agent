@@ -176,7 +176,7 @@ Model ids are settings (`.env.example`).
 | Supervisor, specialists, reviewer | DeepSeek V4.1 Flash 1214 Fast on Modal, its default reasoning effort (decision 0016) | same |
 | Brain fallback | `gemini/gemini-3.8-flash`, used by `FallbackBrain` on a provider outage | none |
 | Judges and simulated customers | DeepSeek V4.1 Flash 1214 on Modal; `contradicts_itself` on Kimi K3.1 Pro (Modal) | DeepSeek V4.1 Flash 1214 on Modal |
-| Embeddings | `gemini/gemini-embedding-2` (corpus embedded once, cached) | `openai/text-embedding-3-small` |
+| Embeddings | `gemini/gemini-embedding-2` (corpus embedded once, cached) | same |
 | Test audio (French, English) | `gemini-3.8-flash-tts` | not used |
 
 ## 8. Privacy (Law 09-08 in spirit, fake data only)

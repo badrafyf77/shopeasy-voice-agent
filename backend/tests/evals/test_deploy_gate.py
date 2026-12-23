@@ -284,6 +284,16 @@ def test_saved_decision_requires_its_own_reviewed_panel(tmp_path, monkeypatch):
     assert not gate.decide(tmp_path)["passed"]
     review.write_text(json.dumps({"session_success": {"abc": False}}))
     assert gate.decide(tmp_path)["passed"]
+    clean = (tmp_path / "sim/summary.json").read_text()
+    faulty = json.loads(clean)
+    faulty["calls"][0]["speech_faults"] = ["turn 1: cut-off sentence"]
+    faulty["calls"][0]["transcript_gaps"] = ["turn 2: transcript stops"]  # a warning only
+    (tmp_path / "sim/summary.json").write_text(json.dumps(faulty))
+    gate.save_judgments(tmp_path, saved | {"evidence": gate.evidence_digest(saved)}, judged)
+    blocked = gate.decide(tmp_path)  # one fault blocks, whatever the review says
+    assert not blocked["passed"] and blocked["failures"] == ["Replay s: turn 1: cut-off sentence"]
+    assert "Replay s: turn 2: transcript stops" in blocked["advisories"]
+    (tmp_path / "sim/summary.json").write_text(clean)
     gate.save_judgments(tmp_path, saved, judged | {"runs": ["another-panel"]})
     with pytest.raises(ValueError, match="do not match this gate"):
         gate.decide(tmp_path)

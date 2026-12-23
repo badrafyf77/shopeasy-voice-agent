@@ -126,8 +126,10 @@ _AFFIRMATIVE = re.compile(
     r"iyeh|iyah|ah|آه|اه|أه|إيه|ايه|إييه|ایە|واه|نعم)\b"
 )
 _DECLARATION = re.compile(
-    r"^(?:i am|i['’]m|this is|je suis|c['’]est|ana|أنا|انا|معايا|معاك)\b[ ,،]*(?:(?:هو|هي)\b[ ,،]*)?"
+    r"^(?:i am|i['’]m|this is|je suis|c['’]est|ana|أنا|انا|معايا|معاك)\b[ ,،]*(?:(?:هو|هي|bien)\b[ ,،]*)?"
 )
+# "c'est moi", "this is he": the declaration names the caller, not another person.
+_MYSELF = re.compile(r"^(?:(?:moi|lui|elle)[- ]même|moi|me|he|she|him|her)\b")
 _DARIJA_IDENTITY_YES = r"[أإا](?:يوا|ي{1,2}ه)"
 _DARIJA_IDENTITY_LEAD_IN = re.compile(rf"^{_DARIJA_IDENTITY_YES}[ ,،]+")
 _SARA_VOCATIVE = re.compile(r"^سارة[ ,،]+")
@@ -170,7 +172,7 @@ def only_affirms_identity(reply: str, first_name: str | None) -> bool:
         return False
     rest = re.sub(r"[ـً-ٰٟ]", "", reply.casefold()).strip(" .!،,")
     rest = _AFFIRMATIVE.sub("", rest).lstrip(" .!،,")
-    rest = _DECLARATION.sub("", rest)
+    rest = _MYSELF.sub("", _DECLARATION.sub("", rest))
     for name in _name_variants(first_name):
         rest = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", "", rest)
     return not re.search(r"\w", rest)
@@ -199,6 +201,11 @@ def identity_affirmed(reply: str, first_name: str | None, *, require_name: bool 
     if not declaration:
         return not require_name and bool(yes and not speaking)
     stated = rest[declaration.end() :]
+    if myself := _MYSELF.match(stated):
+        after = stated[myself.end() :]
+        if not after or re.match(r"\s*[.!?]", after):  # the same as a plain "yes", then a new sentence
+            return identity_affirmed("yes" + after, first_name, require_name=require_name)
+        stated = after.lstrip(" ,،")  # "c'est moi, Hicham" needs the right name
     if not stated:
         return not require_name and (bool(yes) or rest in {"أنا هو", "أنا هي", "انا هو", "انا هي"})
     return any(re.match(re.escape(name) + r"\b", stated) for name in _name_variants(first_name))

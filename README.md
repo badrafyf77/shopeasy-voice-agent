@@ -6,7 +6,7 @@ Darija, French and English, follows callers who mix them, and works in the brows
 She can track an order, cancel it, prepare a return, explain a refund, answer policy questions, search the catalog,
 and open a ticket for a person to call back. Every refund waits for a manager's approval.
 
-**Last deploy gate: passed** (2026-12-19). 25 of 25 golden cases and 10 of 10 end-to-end conversations, with no
+**Last deploy gate: passed** (2026-12-23). 25 of 25 golden cases and 10 of 10 end-to-end conversations, with no
 safety failure. [Results and limits](docs/evaluation.md)
 
 ## How it works

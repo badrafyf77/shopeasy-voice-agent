@@ -68,7 +68,7 @@
       say: "Non, finalement je garde ma commande. Ne l’annulez pas."
     - id: request-proposal
       result: {tool: ask_brain, status: answered}
-      heard: 'peut.{0,18}(?:être )?annul|si vous le souhaitez|(?:souhaitez|voulez)-vous.{0,60}annul|ممكن.{0,16}تلغ|يمكن.{0,16}تلغ'
+      heard: 'peut.{0,18}(?:être )?annul|si vous le souhaitez|(?:souhaitez|voulez)-vous.{0,60}annul|annulation.{0,160}(?:souhaitez|voulez)-vous que je proc|ممكن.{0,16}تلغ|يمكن.{0,16}تلغ'
       say: "Préparez l’annulation, s’il vous plaît, et dites-moi les conditions avant de la faire."
 
 - id: return-jeans-store-credit

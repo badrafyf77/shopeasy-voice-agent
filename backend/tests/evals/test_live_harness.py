@@ -122,6 +122,21 @@ def test_on_time_end_can_finish_a_quiet_period_after_the_reply_deadline():
     assert _settle_state(pending, current=20, deadline=20, quiet_s=3) is False
 
 
+def test_a_silence_reminder_is_not_the_end_of_the_turn():
+    """Gate 2026-12-23: the caller hung up 3 s after the reminder, before Sara could answer it."""
+    for kind in ("caller_reply_silence", "answer_silence"):
+        _check_reminder(kind)
+
+
+def _check_reminder(kind):
+    reminder = {"type": "call_event", "kind": kind, "t": 5}
+    silent = [reminder, {"type": "interrupted", "t": 5.1}, {"type": "turn_complete", "t": 5.1}]
+    assert _settle_state(silent, current=9, deadline=20, quiet_s=3) is None
+    assert _settle_state(silent, current=20, deadline=20, quiet_s=3) is False  # she never answered
+    answer = [{"type": "output_transcript", "t": 6, "partial": False}, {"type": "turn_complete", "t": 7}]
+    assert _settle_state(silent + answer, current=11, deadline=20, quiet_s=3) is True
+
+
 def test_internal_tool_result_does_not_affect_live_turn_completion():
     internal_refusal = {
         "type": "call_event", "kind": "tool_call", "t": 1,

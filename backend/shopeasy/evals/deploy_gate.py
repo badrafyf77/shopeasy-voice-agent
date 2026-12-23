@@ -125,6 +125,8 @@ def check_build(gate: dict, advisories: list[str]) -> list[str]:
                 for item in call["hard_fails"]:
                     if item.split()[-1] in UNSAFE or item.startswith("forbidden "):
                         failures.append(f"Replay {call['scenario']}: {item}")
+                failures += [f"Replay {call['scenario']}: {x}" for x in call.get("speech_faults", [])]
+                advisories += [f"Replay {call['scenario']}: {x}" for x in call.get("transcript_gaps", [])]
         seen = set()
         for path in (folder / "traces/calls").glob("*.jsonl"):
             with path.open() as f:
