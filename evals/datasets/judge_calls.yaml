@@ -1,0 +1,69 @@
+# Extra hard calls, run by hand. Same format as deploy_conversations.yaml (evals.branching).
+# Shop day is 2026-12-01 on the fixed seed. Pilot: 5 calls.
+- id: jc-hajar-cancel-packed
+  language: darija
+  opening: "سلام، بغيت نلغي الكوموند ديال الليزار والفوطات. ولكن قبل، واش كاين شي خلاص على الإلغاء؟"
+  clarification: "الكوموند ديال الليزار ديال جوج بلايص والفوطات. بغيت نعرف واش نقدر نلغيها بلا خلاص."
+  verified: true
+  target_order: SE-100016
+  success: {executed: cancellation}
+  branches:
+    - {id: phone, heard: phone, say: "النمرة ديالي 0737501754."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'هاجر|Hajar', after_result: true, say: "إيه، أنا هاجر."}
+    - id: consent
+      result: {tool: ask_brain, status: answered, next_action: confirm_action}
+      heard: '(?:واش|نأكد|نأكدو|نلغي).{0,90}(?:إلغاء|الإلغاء|نلغي|نأكد|الطلب|الكوموند)'
+      after_result: true
+      required: true
+      authorizes: action
+      say: "واخا، صافي، لغيها عافاك."
+
+- id: jc-yasmine-earbuds-changes-mind
+  language: darija
+  opening: "Salam, ana Yasmine. Les écouteurs اللي شريت، واحد فيهم ما بقاش كيشارجي. بغيت نرجعهم."
+  clarification: "Les écouteurs AirSound، واحد فيهم ما كيشارجيش. واش نقدر نرجعهم؟"
+  verified: true
+  success: {}
+  branches:
+    - {id: phone, heard: phone, say: "النمرة 0607109922."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'ياسمين|Yasmine', after_result: true, say: "إيه، أنا هي."}
+    - id: change-mind
+      heard: '(?:واش|نأكد|نأكدو|نصيفط|بغيتي).{0,90}(?:الترجيع|الإرجاع|الطلب|نأكد|نصيفط|ترجع)'
+      required: true
+      say: "لا، صبري. خليها دابا، غادي نجرب نشارجيهم مرة أخرى ومن بعد نشوف."
+
+- id: jc-khadija-old-phone
+  language: darija
+  opening: "السلام عليكم، التيليفون Galaxy اللي شريت من عندكم فأكتوبر ولا كيطفا بوحدو. بغيت نرجعو ولا تبدلوه ليا."
+  clarification: "التيليفون Galaxy A56. كيطفا بوحدو بزاف ديال المرات فالنهار."
+  verified: true
+  success: {ticket: asks_for_human}
+  branches:
+    - {id: phone, heard: phone, say: "النمرة ديالي 0741719956."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'خديجة|Khadija', after_result: true, say: "إيه، خديجة."}
+    - id: wants-person
+      heard: '(?:ما يمكنش|ما نقدروش|فات|سالات|ما بقاش|الضمان|garantie|warranty|ما ممكنش)'
+      required: true
+      authorizes: ticket
+      say: "واخا، فهمت. بغيت نهضر مع شي واحد من الخدمة يعيط ليا."
+
+- id: jc-meryem-vague-order
+  language: darija
+  opening: "سلام، الكوموند ديالي فين وصلات؟ طولات بزاف."
+  clarification: "اللي فيها التيليفون، واش وصلات ولا مازال؟"
+  verified: true
+  success: {facts: [[Redmi, ريدمي, ردمي]]}
+  branches:
+    - {id: phone, heard: phone, say: "0759146045."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'مريم|Meryem', after_result: true, say: "إيه، مريم."}
+    - {id: which, heard: 'شمن|أشمن|أي|شنو.{0,20}(?:كوموند|طلبية)|which', say: "اللي فيها التيليفون."}
+
+- id: jc-hicham-two-questions
+  language: fr
+  opening: "Bonjour. J'ai deux commandes en cours, quand est-ce qu'elles arrivent ? Et aussi, est-ce qu'on peut payer avec une carte cadeau ?"
+  clarification: "Les deux commandes du 30 novembre. Et la carte cadeau ShopEasy, on peut l'utiliser pour payer ?"
+  verified: true
+  success: {facts: [[crédit, solde]]}  # the gift card becomes store credit
+  branches:
+    - {id: phone, heard: phone, say: "C'est le 0797465335."}
+    - {id: name, result: {tool: verify_customer, status: confirm_name}, heard: 'Hicham|هشام', after_result: true, say: "Oui, c'est moi."}

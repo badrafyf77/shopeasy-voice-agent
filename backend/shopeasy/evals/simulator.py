@@ -31,6 +31,7 @@ from shopeasy.evals.live_harness import drive_call
 from shopeasy.evals.live_judges import judge_live_call
 from shopeasy.evals.live_metrics import _compact, calls, score_live_turn, spoken
 from shopeasy.evals.live_scenarios import LiveTurn
+from shopeasy.live.recording import CallRecorder
 from shopeasy.shop.rules import HandoffReason
 
 REPLAY_TURN_DEADLINE_S = 50.0
@@ -128,6 +129,7 @@ async def run_dialogue(
     async with open_call(settings, lambda _: None, customer=None, real=real, lm=brain_lm, runner="live-typed",
                          caller_type=caller_type, live_model=getattr(model, "model", model), log_dir=log_dir,
                          trace={"scenario": scenario}) as tools:  # fmt: skip
+        recorder = CallRecorder(log_dir / "audio" / f"{tools.state.call_id}.wav") if log_dir else None
         turns, error = await drive_call(
             tools,
             model,
@@ -135,7 +137,10 @@ async def run_dialogue(
             settle_s=settle_s,
             turn_timeout_s=REPLAY_TURN_DEADLINE_S,
             late_capture_s=8,
+            recorder=recorder,
         )
+        if recorder:
+            await asyncio.to_thread(recorder.save)
         outcome = tools.state.outcome
     return {
         "scenario": scenario,

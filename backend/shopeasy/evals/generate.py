@@ -17,6 +17,7 @@ from typing import Literal
 import dspy
 
 from shopeasy.brain.cli import scratch_shop
+from shopeasy.brain.lm import make_lm
 from shopeasy.config import load_settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.evals.plan import Slot, plan_slots
@@ -51,7 +52,7 @@ class WriteCustomerTurn(dspy.Signature):
     request_en: str = dspy.OutputField(desc="The English request for the shop specialists")
 
 
-async def generate(slots: list[Slot], lm: dspy.LM, concurrency: int = 6) -> list[Scenario]:
+async def generate(slots: list[Slot], lm: dspy.LM, concurrency: int = 4) -> list[Scenario]:
     writer, gate = dspy.Predict(WriteCustomerTurn), asyncio.Semaphore(concurrency)
 
     async def one(slot: Slot) -> Scenario:
@@ -85,8 +86,7 @@ def main() -> None:
     if args.out.exists() and not (args.force or args.update):
         raise SystemExit(f"{args.out} exists (maybe already reviewed): pass --update or --force.")
     settings = load_settings()
-    lm = _fake_lm() if args.fake else dspy.LM(settings.judge_model, api_key=settings.openai_api_key,
-                                              temperature=1.0, max_tokens=16000)  # fmt: skip
+    lm = _fake_lm() if args.fake else make_lm(settings.judge_model, settings.openai_api_key, serving=False)
     with tempfile.TemporaryDirectory() as tmp:
         slots = plan_slots(connect(scratch_shop(settings.db_path, Path(tmp))))
     kept = {}

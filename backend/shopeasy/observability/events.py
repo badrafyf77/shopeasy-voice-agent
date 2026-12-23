@@ -4,9 +4,8 @@ for guardrail triggers, the security log. Text is PII-masked before it is writte
 from __future__ import annotations
 
 import asyncio
-import json
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -108,43 +107,3 @@ def purge_expired(
 
 def _safe(call_id: str) -> str:
     return "".join(c for c in call_id if c.isalnum() or c in "-_")[:64] or "unknown"
-
-
-# --- MLflow: autolog for the brain (DSPy + LangGraph), manual spans for the Live side --------------
-
-_tracing = {"on": False}
-
-
-def enable_tracing(tracking_uri: str, experiment: str = "shopeasy-calls") -> None:
-    """Call once at startup, before any `dspy.context(...)`: autolog adds a global DSPy callback that a
-    context opened earlier would hide (decision 0001)."""
-    import mlflow
-
-    mlflow.set_tracking_uri(tracking_uri)
-    mlflow.set_experiment(experiment)
-    mlflow.dspy.autolog()
-    mlflow.langchain.autolog()  # LangGraph nodes
-    _tracing["on"] = True
-
-
-def disable_tracing() -> None:
-    import mlflow
-
-    mlflow.dspy.autolog(disable=True)
-    mlflow.langchain.autolog(disable=True)
-    _tracing["on"] = False
-
-
-@contextmanager
-def span(name: str, **attributes: Any):
-    """An MLflow span when tracing is enabled, otherwise nothing (tests, offline dev)."""
-    if not _tracing["on"]:
-        yield None
-        return
-    import mlflow
-
-    with mlflow.start_span(name=name) as s:
-        s.set_attributes(
-            {k: json.dumps(v) if isinstance(v, dict | list) else v for k, v in attributes.items()}
-        )
-        yield s

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import dspy
 
+from shopeasy.brain.lm import make_lm
 from shopeasy.config import load_settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.evals.judges import Judges, agreement, answer_text, applies
@@ -78,7 +79,7 @@ def label(
     return added
 
 
-async def judge_labels(labels: list[dict], lm: dspy.LM, concurrency: int = 6) -> dict[str, dict]:
+async def judge_labels(labels: list[dict], lm: dspy.LM, concurrency: int = 4) -> dict[str, dict]:
     judges, gate = Judges(), asyncio.Semaphore(concurrency)
 
     async def one(lab: dict) -> tuple[str, dict]:
@@ -128,9 +129,7 @@ def main() -> None:
             verdicts = json.loads(VERDICTS.read_text())
         else:
             settings = load_settings()
-            lm = dspy.LM(
-                settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000
-            )
+            lm = make_lm(settings.judge_model, settings.openai_api_key, serving=False)
             verdicts = asyncio.run(judge_labels(labels, lm))
             cost = sum(h.get("cost") or 0 for h in lm.history)
             VERDICTS.parent.mkdir(parents=True, exist_ok=True)

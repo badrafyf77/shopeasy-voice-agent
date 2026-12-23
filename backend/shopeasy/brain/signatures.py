@@ -212,7 +212,7 @@ class FaqTask(SpecialistTask):
     repairs, account and security, privacy, promotions and gift cards, marketplace sellers, sizes,
     installation, product safety and support. Search the FAQ first. FAQ answers are short: if one does not
     answer every part of the question (what happens next, how, how long, who does it), also search the
-    help-center docs (search_docs: topics are the broad themes, details the exact things asked about).
+    help-center docs (search_docs).
     Answer only from what they say, keeping their conditions as written (what happens right away, what needs
     approval). Use customer_words to decide what the caller asked. When they open with the return policy
     and then specifically ask when they get a refund, cover refund eligibility in say and facts. Keep

@@ -11,7 +11,6 @@ both, so the whole brain can be evaluated or optimized as one program. Rules tha
 - Build the graph for each call (about 1 ms). Optimizers copy the module, and a copied compiled graph breaks.
 - Never name a module attribute `_compiled`: DSPy uses it.
 - `aforward` is the real implementation; `forward` only wraps it for synchronous callers.
-- Turn MLflow autolog on once at startup, before any `dspy.context`. Otherwise the DSPy spans are missing.
 
 ## 0002 · Native tool calling
 
@@ -74,7 +73,8 @@ date's facts. Lateness is computed in code. A call that crosses midnight keeps t
 ## 0009 · One trace per call, and recorded audio
 
 The JSONL call log is the trace. Real calls, scripts and simulations all write the same format, so one set of
-evaluators reads them all, with or without MLflow. Real calls are also saved as stereo audio, because some bugs cannot
+evaluators reads them all. MLflow also stored the raw prompts, but it was a second copy to run and purge, so it was
+removed on 2026-12-23. Real calls are also saved as stereo audio, because some bugs cannot
 be settled without hearing the call. Logs and audio are deleted after 30 days, except calls that carry a review label.
 The page asks "Was your problem solved?" after hang-up, so Sara does not have to.
 
@@ -94,13 +94,15 @@ facts the caller may ask next. One brain request gets 8 s, then the fallback mod
 Recorded waiting lines were part of this decision and have been removed: Sara now says one short introduction, then
 stays silent while the page shows progress.
 
-## 0012 · Help-center search with LightRAG
+## 0012 · Help-center search with vectors
 
 The FAQ was too short for questions like a TV that broke after two months. Twelve articles in `docs/shop-docs/` are
-indexed once (about $0.10), one section per chunk, and searched with a knowledge graph plus vectors. No LLM runs at
-query time. If the graph matches nothing, code falls back to vector search. On ten test questions the graph ranked no
-better than vectors alone, so a reranker is the next step if real calls miss. Articles and `shop/rules.py` can drift
-apart: change both, then rebuild the index.
+embedded one section at a time and ranked by similarity, with the same code as the FAQ and the catalog. The index is
+built at server start and rebuilt when an article changes.
+
+The first version used LightRAG, a knowledge graph plus vectors. On ten test questions the graph ranked no better than
+vectors alone, and it needed a paid, separate build, so it was removed on 2026-12-23. A reranker is the next step if real
+calls miss. Articles and `shop/rules.py` can drift apart: change both.
 
 ## 0013 · One Darija annotator
 
@@ -126,3 +128,9 @@ are corrected only with a matching calibration set ([evaluation](evaluation.md#j
 - **Sara reports attacks with a tool.** When she only refused aloud, the attempt was not counted.
 - **The refund reviewer keeps its separate reasoning step.** Other settings scored the same on six cases, too few to
   justify a change.
+
+## 0016 · DeepSeek on Modal is the default brain
+
+The default moved from `openai/gpt-6-luna` to DeepSeek V4.1 Flash 1214 Fast, the brain of the last passed gate. That gate
+ran with the model's own reasoning effort, so the default is now empty. Decision 0007's `low` was measured on
+`gpt-6-luna` and still applies to it.

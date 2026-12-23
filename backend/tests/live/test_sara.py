@@ -827,6 +827,38 @@ async def test_silent_third_party_request_gets_one_safety_preserving_reminder(tm
         assert [m.text for m in c.model.sent].count(RESUME_CALLER_CUE) == 1
 
 
+@pytest.mark.parametrize(
+    ("text", "seconds", "asked"),
+    [
+        ("You will receive the 329 DH", 1.0, 1),  # cut: she is asked for the end, once
+        ("You will receive the 329 DH", 6.0, 0),  # her audio goes on: only the transcript is short
+        ("You will receive 329 DH.", 1.0, 0),
+    ],
+)
+async def test_a_sentence_live_cuts_off_is_finished_once(tmp_path, text, seconds, asked):
+    """Gate 2026-12-23: Live ended its turn at "You will receive the 329 DH"."""
+    from google.adk.models.llm_response import LlmResponse
+    from shopeasy.live.agent import RESUME_SENTENCE_CUE
+
+    def speak(words):
+        blob = types.Blob(data=bytes(int(seconds * 24000) * 2), mime_type="audio/pcm;rate=24000")
+        audio = LlmResponse(content=types.Content(role="model", parts=[types.Part(inline_data=blob)]))
+        return [audio, *say(words)]
+
+    def respond(sent):
+        if sent.text == GREETING_CUE:
+            return say("Hello.")
+        if sent.text == RESUME_SENTENCE_CUE:
+            return speak("after the inspection")  # cut again: no second reminder, so no loop
+        return speak(text)
+
+    async with Call(tmp_path, respond=respond) as c:
+        await c.until(lambda: "Hello." in c.said())
+        await c.customer("How much will I get back?", text)
+        await asyncio.sleep(0.10)
+        assert [m.text for m in c.model.sent].count(RESUME_SENTENCE_CUE) == asked
+
+
 async def test_leaked_reasoning_is_hidden_and_cannot_report_a_caller_for_a_shop_question(tmp_path):
     """Gate 2026-12-19: Live's transcript carried 431 words of its reasoning beside 1.5 s of speech, then it
     reported an ordinary cancellation question as an attack while the name question was pending."""
@@ -955,6 +987,52 @@ def test_cancellation_offer_keeps_approval_on_the_refund_and_pickup_is_not_calle
     call.state.language = "darija"
     done = _for_sara(call, {"status": "done", "return_status": "pickup_scheduled"})["next"]
     assert "تتافقو على نهار الجمع" in done and "نهار التوصيل" not in done
+
+
+def test_a_status_question_is_answered_before_the_cancellation_offer():
+    """Gate 2026-12-23: "dites-moi ce qu'il en est avant de l'annuler" got only the offer."""
+    from types import SimpleNamespace
+
+    from shopeasy.brain.brain import _proposal_facts
+    from shopeasy.live.agent import _must_say
+
+    cancel = {"type": "cancellation", "order_id": "SE-1", "refund_needed": True, "refund_amount_dh": 8990}
+    order = {"order_id": "SE-1", "status": "confirmed", "items": [{"name": "ZenBook 14 laptop"}]}
+    state = {"case_file": {"orders": [order]}}
+    asked = "I want to cancel my latest order and know its status before cancelling."
+    facts = _proposal_facts(cancel, state, asked, asked)
+    assert facts[0] == "Your ZenBook 14 laptop order is confirmed and has not shipped yet."
+    points = _must_say(SimpleNamespace(case_file=None), {"next_action": "confirm_action", "facts": facts})
+    assert points[0] == "the order is confirmed and has not shipped yet"
+    plain = "Cancel my latest order."
+    assert "shipped" not in " ".join(_proposal_facts(cancel, state, plain + "\nTell him its status.", plain))
+
+
+def test_a_return_is_not_called_booked_without_a_record():
+    """Gate 2026-12-23: propose_return had failed for a missing RIB, and the facts said the return was booked."""
+    from shopeasy.brain.brain import _without_unrecorded_return
+
+    claim = "The Slim fit jeans return is booked as a courier pickup"
+    kept = ["329 DH will be refunded after inspection", "The carrier calls once the return is created"]
+    assert _without_unrecorded_return([claim, *kept], {"case_file": {"orders": [{"returns": []}]}}) == kept
+    recorded = {"case_file": {"orders": [{"returns": [{"return_id": "RT-1"}]}]}}
+    assert _without_unrecorded_return([claim], recorded) == [claim]
+
+
+def test_the_darija_name_question_does_not_guess_a_gender():
+    from types import SimpleNamespace
+
+    from shopeasy.core.identity import identity_affirmed, is_identity_question
+    from shopeasy.live.agent import _for_sara
+
+    call = SimpleNamespace(state=SimpleNamespace(language="darija", customer_id=None, open_proposals={}))
+    asked = _for_sara(call, {"status": "confirm_name", "first_name": "Imane"})["next"]
+    assert '"واش معايا إيمان؟"' in asked and "نتا" not in asked
+    assert is_identity_question("واش معايا إيمان؟", "Imane")
+    for yes in ("إيه، معاك إيمان.", "إيه، معاك.", "إيه، أنا إيمان.", "آه", "نعم، معاك إيمان"):
+        assert identity_affirmed(yes, "Imane"), yes
+    for no in ("لا، معاك سلمى.", "إيه، معاك سلمى.", "لا، أنا خوها."):
+        assert not identity_affirmed(no, "Imane"), no
 
 
 def test_must_say_points_come_from_the_shop_records():

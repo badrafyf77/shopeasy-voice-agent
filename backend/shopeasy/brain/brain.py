@@ -280,6 +280,23 @@ def _existing_return_facts(order: dict, item_id: str) -> list[str]:
     return facts
 
 
+_BOOKED = re.compile(
+    r"\breturn\b[^.]{0,40}\b(?:is|was|has been)\s+(?:now\s+|already\s+)?"
+    r"(?:booked|created|submitted|scheduled|registered|started)\b",
+    re.IGNORECASE,
+)
+_CONDITION = re.compile(r"\b(?:once|after|when|until|if|before)\b", re.IGNORECASE)
+
+
+def _without_unrecorded_return(lines: list[str], call_state: dict) -> list[str]:
+    """Drop "the return is booked" when the shop has no return for this caller (gate 2026-12-23: the proposal had
+    failed for a missing RIB). A condition ("once the return is created") is not such a claim."""
+    orders = (call_state.get("case_file") or {}).get("orders", [])
+    if any(o.get("returns") for o in orders):
+        return lines
+    return [x for x in lines if not _BOOKED.search(x) or _CONDITION.search(x)]
+
+
 async def _duplicate_return_answer(session: ShopSession, job: int) -> list[str]:
     # A duplicate refusal is authoritative. Refresh the matching order instead of relaying
     # generic return instructions, or taking the status from a different item or refund.
@@ -312,7 +329,11 @@ _ARRIVAL_QUESTION = re.compile(
 )
 
 
-def _proposal_facts(proposal: dict, call_state: dict, request_en: str = "") -> list[str]:
+_STATUS_QUESTION = re.compile(r"\bstatus\b|\bwhere (?:is|are|it)\b|\bshipped yet\b", re.IGNORECASE)
+_UNSHIPPED = {"pending": "waiting for confirmation", "confirmed": "confirmed", "packed": "packed"}
+
+
+def _proposal_facts(proposal: dict, call_state: dict, request_en: str = "", caller_en: str = "") -> list[str]:
     """Render the shop's action terms without relying on the specialist to copy amounts or methods."""
     if proposal["type"] == "return":
         method = {"card": "the same card", "store_credit": "store credit", "bank_transfer": "bank transfer"}
@@ -328,6 +349,9 @@ def _proposal_facts(proposal: dict, call_state: dict, request_en: str = "") -> l
     items = ", ".join(item["name"] for item in order.get("items", []))
     subject = f"your {items} order" if items else "this order"
     facts = []
+    # The caller's own request only: the supervisor's wording often mentions the status when nobody asked.
+    if _STATUS_QUESTION.search(caller_en) and (status := _UNSHIPPED.get(order.get("status"))):
+        facts.append(f"{subject[0].upper()}{subject[1:]} is {status} and has not shipped yet.")
     if _ARRIVAL_QUESTION.search(request_en):
         facts.extend(
             _delivery_brief(proposal["order_id"], call_state) or ["There is no confirmed delivery date."]
@@ -604,6 +628,8 @@ class ShopBrain(dspy.Module):
                         facts = await _duplicate_return_answer(session, job["job"])
                         if facts:
                             return {"answers": [{**base, "say": " ".join(facts), "facts": facts}]}
+                        for key in ("facts", "brief"):
+                            answer[key] = _without_unrecorded_return(answer[key], job["call_state"])
                     proposals = session.proposals_of(job["job"]) if session else []
                     if proposals:
                         answer["proposal"] = proposals[-1]
@@ -614,6 +640,7 @@ class ShopBrain(dspy.Module):
                                 answer["proposal"],
                                 job["call_state"],
                                 "\n".join((job["request_en"], job["question"])),
+                                job["request_en"],
                             )
                         ):
                             answer.update(say=" ".join(facts), facts=facts, brief=[])

@@ -9,7 +9,6 @@ import operator
 from typing import Annotated, Literal, TypedDict
 
 import dspy
-import mlflow
 import pytest
 from dspy.utils import DummyLM
 from langgraph.graph import END, START, StateGraph
@@ -88,10 +87,7 @@ FAKE_LM = DummyLM(
 
 
 @pytest.fixture(autouse=True)
-def fake_lm(request):
-    if request.node.name.startswith("test_mlflow"):
-        yield  # autolog must be enabled before entering dspy.context (decision 0001)
-        return
+def fake_lm():
     with dspy.context(lm=FAKE_LM):
         yield
 
@@ -145,23 +141,3 @@ def test_compile_updates_the_predictors_the_graph_uses(tmp_path):
     reloaded = Brain()
     reloaded.load(tmp_path / "brain.json")
     assert all(len(p.demos) == 2 for _, p in reloaded.named_predictors())
-
-
-async def test_mlflow_autolog_puts_graph_and_dspy_spans_in_one_trace(tmp_path):
-    mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
-    mlflow.set_experiment("spike-a")
-    mlflow.dspy.autolog()
-    mlflow.langchain.autolog()
-    try:
-        with dspy.context(lm=FAKE_LM):
-            await Brain().acall(request_en="where is my order")
-        mlflow.flush_trace_async_logging()
-        traces = mlflow.search_traces(return_type="list")
-    finally:
-        mlflow.dspy.autolog(disable=True)
-        mlflow.langchain.autolog(disable=True)
-
-    assert len(traces) == 1
-    names = [s.name for s in traces[0].data.spans]
-    assert {"LangGraph", "supervise", "orders", "faq"} <= set(names)
-    assert names.count("Predict.forward") == 3

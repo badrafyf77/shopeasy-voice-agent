@@ -7,6 +7,7 @@ from shopeasy.mcp_servers.common import asgi_client, http_app
 from shopeasy.mcp_servers.readonly.server import create_server as create_readonly
 from shopeasy.mcp_servers.readwrite.server import create_server as create_readwrite
 from shopeasy.shop.db import connect
+from shopeasy.shop.docs_rag import docs_index
 from shopeasy.shop.search import build_indexes
 from shopeasy.shop.service import Shop
 
@@ -35,7 +36,7 @@ def tokens(clock):
 def apps(shop_db, tokens):
     """App factories: a Starlette lifespan runs once per app, so each connection gets a fresh app."""
     conn = connect(shop_db)
-    shop = Shop(conn, *build_indexes(conn, "fake", None))
+    shop = Shop(conn, *build_indexes(conn, "fake", None), docs_index("fake", None))
     return {
         "ro": lambda: http_app(create_readonly(shop, tokens), HOSTS),
         "rw": lambda: http_app(create_readwrite(shop, tokens), HOSTS),

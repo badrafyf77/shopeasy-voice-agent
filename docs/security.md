@@ -32,8 +32,6 @@ Accepted risks (fake data, local only):
 - A bare Moroccan RIB is checked for format only (`shortcut:` comment in `rules.py`).
 - `/api/demo/customers` and a customer's inbox have no login: they show the fake demo data to the call page
   (`shortcut:` comment in `api/demo.py`). Turn them off or put them behind a login before real customers.
-- MLflow traces keep the brain's raw prompts (customer words, tool results) and are not purged by the
-  retention job. Dev only; a real deployment needs trace masking or a trace retention policy.
 
 ## 2. Injection
 

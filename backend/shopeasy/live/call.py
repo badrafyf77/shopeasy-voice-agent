@@ -35,19 +35,20 @@ from shopeasy.live.agent import (
     RESUME_CALLBACK_CUE,
     RESUME_CALLER_CUE,
     RESUME_LOOKUP_CUE,
+    RESUME_SENTENCE_CUE,
     TIME_WARNING_CUE,
     callback_offer_instruction,
     callback_reply_instruction,
 )
 from shopeasy.live.events import event_to_browser_messages
 from shopeasy.live.greeting import MIME, greeting_audio
-from shopeasy.live.recording import CallRecorder, pcm_seconds
+from shopeasy.live.recording import CallRecorder, cut_line, pcm_seconds
 from shopeasy.observability.trace import TRACE_ONLY
 
 log = logging.getLogger(__name__)
 Send = Callable[[dict], Awaitable[None]]
 ANSWER_SILENCE_S = 4.0
-CALLER_REPLY_SILENCE_S = 8.0
+CALLER_REPLY_SILENCE_S = 5.0  # 747 saved replies: 99% start within 1.6 s, the slowest within 5
 PHONE_TAIL_S = 1.5  # speech after the name question's text: at most 1.2 s in 12 calls; a number takes longer
 PROGRESS_STAGES = {
     "orders": "order",
@@ -130,6 +131,8 @@ class LiveCall:
         self._first_caller_frame = False
         self._served: str | None = None  # the Live model version the provider served
         self._sara_audio_s, self._sara_words = 0.0, 0  # this Sara turn (demo note #4)
+        self._line_from = self._line_to = 0.0  # when the first and last words of her current line arrived
+        self._resumed_turn: int | None = None  # the caller turn whose cut sentence she was asked to finish
         self._sara_turns = 0
         self._last_sara = ""  # Sara's last finished line, and whether this turn answers an echo of it
         self._echo_turn = False
@@ -582,13 +585,18 @@ class LiveCall:
             if self._action_confirmation_turn == self.tools.trace_turn:
                 self._action_reply += " " + message["text"]
         if kind == "output_transcript" and message["partial"]:  # chunks; the finished text repeats them
+            self._line_to = time.monotonic()
+            self._line_from = self._line_from or self._line_to
             self._flag(self.monitor.feed(message["text"]))
             self._spoke_since_ending = bool(self._ending)
         elif kind in ("turn_complete", "interrupted"):
+            cut = kind == "turn_complete" and self._stopped_mid_sentence()
+            self._line_from = 0.0
             if self._action_confirmation_turn == self.tools.trace_turn:
                 if kind == "interrupted" or _ACTION_CONFIRMATION_QUESTION.search(self._action_reply):
                     self._action_confirmation_turn = -1
                 elif self._action_reply:
+                    cut = False  # this reminder already asks for what is missing
                     self._resume_action_confirmation(self.tools.trace_turn)
             if (
                 kind == "turn_complete"
@@ -596,6 +604,7 @@ class LiveCall:
                 and self._reminded_turn != self.tools.trace_turn
                 and self.tools.delivery_callback_offer_missing()
             ):
+                cut = False
                 self._cancel_answer_reminder()
                 self._resume_answer(self.tools.trace_turn, callback=True)
             if (
@@ -605,7 +614,12 @@ class LiveCall:
                 and self.tools.resume_introduced_lookup()
             ):
                 # This cue never calls note_customer_turn or grants consent.
+                cut = False
                 cue(self._queue, RESUME_LOOKUP_CUE)
+            if cut and self._queue and not self._ending and self._resumed_turn != self.tools.trace_turn:
+                self._resumed_turn = self.tools.trace_turn  # once per caller turn
+                self.tools._emit("sentence_resumed", {"origin_turn": self.tools.trace_turn})
+                cue(self._queue, RESUME_SENTENCE_CUE)
             self._echo_turn = self._wait_turn = False
             self._sara_turn(interrupted=kind == "interrupted", dropped=bool(self._held))
             self._held, self._turn_text, self._held_s = [], False, None
@@ -617,6 +631,16 @@ class LiveCall:
         if self.tools.state.outcome == "ended_injection":
             self._end("injection_limit")
         return False
+
+    def _stopped_mid_sentence(self) -> bool:
+        """Live ended its turn inside a sentence (gate 2026-12-23: "You will receive the 329 DH"). A muted turn, a
+        running lookup, or a transcript that is only shorter than the speech does not count."""
+        if not (self._sara_audio_s and self._line_from and self._turn_text) or self.tools.waiting:
+            return False
+        if self._echo_turn or self._wait_turn:
+            return False
+        tail = self._line_from + self._sara_audio_s - self._line_to
+        return cut_line(self._last_sara, tail) == "cut"
 
     def _resume_action_confirmation(self, turn: int) -> None:
         self._cancel_answer_reminder()

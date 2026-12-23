@@ -6,9 +6,8 @@ How to debug a bad call, review real calls every week, and ship a change.
 
 1. **Read the trace.** Everything one call did is in `data/logs/calls/<call_id>.jsonl` (Docker: the
    `backend-data` volume, `/data/logs`): the masked transcript, every tool call with its status and time, the
-   brain's steps, the guardrail flags, handoffs, fallbacks. The brain's own trace (supervisor, specialists, the
-   full prompt and raw model output) is in MLflow (`MLFLOW_TRACKING_URI`, experiment `shopeasy-calls`).
-   Guardrail events are also in `security.jsonl`.
+   brain's steps, the guardrail flags, handoffs, fallbacks. Full prompts and raw model output are not
+   saved: reproduce the turn (step 2) to see them. Guardrail events are also in `security.jsonl`.
 2. **Reproduce it.** The brain in text, with the `request_en` from the `ask_brain` tool call:
    `uv run python -m shopeasy.brain.cli --customer C003 --real` (paid, a fraction of a cent). DSPy's dev cache
    returns the same answer for the same input; change the wording slightly for a fresh sample. Sara's side:
@@ -69,7 +68,7 @@ pending. See [Judges](evaluation.md#judges).
 | A `fallback` brain step | brain provider outage | `FallbackBrain` answered with the fallback model; if both fail, Sara apologizes and offers a person after 2 failures |
 | Answers are slow | routing, shop lookup, provider retry or reply audio | run `uv run python -m shopeasy.evals.latency data/logs/calls` and check the stages. The timings are server-side. |
 | A `template_leak` flag | the Live model spoke its chat template | log it; frequent = consider the fallback model |
-| `docs_unavailable` from `search_docs` | the help-center docs index is not built on this machine (`data/` is not in git) | `uv run python -m shopeasy.shop.docs_rag --build` (~$0.10, ~10 min); rebuild after editing `docs/shop-docs/` (decision 0012) |
+| `docs_unavailable` from `search_docs` | the help-center articles could not be embedded when the shop server started, usually because Gemini's free quota (1,000 embeddings a day, shared with live searches) was used up | restart `mcp-readonly` after the quota resets (decision 0012) |
 | A brain answer about warranty, installation, security… is wrong | the docs or the retrieval | `search_docs` results are in the trace (`Retrieve` steps); check the section, then `evals/datasets/docs_scenarios.yaml` |
 
 ## 4. Shipping a change

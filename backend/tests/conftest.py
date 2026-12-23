@@ -25,17 +25,6 @@ def shop_db(seeded_template, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def _dspy_configure_owner_per_test():
-    """DSPy lets only the first async task call dspy.configure (MLflow autolog does). Production does it
-    once at startup; each test runs in its own task, so release the owner after every test."""
-    yield
-    import importlib
-
-    dspy_settings = importlib.import_module("dspy.dsp.utils.settings")  # the module, not the instance
-    dspy_settings.config_owner_async_task = dspy_settings.config_owner_thread_id = None
-
-
-@pytest.fixture(autouse=True)
 def _no_writes_to_data(tmp_path, monkeypatch):
     """Call audio and review labels go to the test's folder, never to the repo's data/."""
     import dataclasses

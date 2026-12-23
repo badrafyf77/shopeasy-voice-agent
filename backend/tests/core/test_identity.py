@@ -1,7 +1,14 @@
 """Identity state machine (decision 0003): phone → name read back → customer confirms → verified."""
 
 import pytest
-from shopeasy.core.identity import Identity, normalize_phone, on_confirmation, on_phone, only_affirms_identity
+from shopeasy.core.identity import (
+    Identity,
+    identity_affirmed,
+    normalize_phone,
+    on_confirmation,
+    on_phone,
+    only_affirms_identity,
+)
 
 FOUND = ("C001", "Yasmine")
 
@@ -100,3 +107,41 @@ def test_spoken_identity_question_ignores_diacritics_but_requires_the_correct_na
 ])  # fmt: skip
 def test_a_reply_that_only_confirms_the_name(reply, only):
     assert only_affirms_identity(reply, "Karim") is only
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Oui, c'est moi.",
+        "Oui, c’est bien moi.",
+        "Oui, je suis bien Hicham.",
+        "Oui, c'est moi, Hicham.",
+        "Oui, c'est moi. Où sont mes commandes ?",
+        "Yes, this is me.",
+        "Yes, this is he.",
+    ],
+)
+def test_a_yes_followed_by_its_me_confirms_the_name(reply):
+    """Call cli-1805: "Oui, c'est moi." was refused because "moi" was read as another name."""
+    assert identity_affirmed(reply, "Hicham")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Oui, c'est moi, Karim.",
+        "Oui, c'est moi, son frère.",
+        "Oui, c'est moi. Je suis Karim.",
+        "Oui, c'est Karim.",
+        "Yes, I'm her brother.",
+        "Yes, this is her husband.",
+        "Non, c'est pas moi.",
+    ],
+)
+def test_its_me_never_hides_another_person(reply):
+    assert not identity_affirmed(reply, "Hicham")
+
+
+def test_its_me_alone_keeps_the_saved_request():
+    assert only_affirms_identity("Oui, c'est moi.", "Hicham")
+    assert not only_affirms_identity("Oui, c'est moi. Où sont mes commandes ?", "Hicham")

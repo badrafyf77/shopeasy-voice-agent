@@ -86,7 +86,7 @@ While a return is still at eligibility, payout choice or bank details, describe 
 Language: reply in the customer's language. To Darija, reply in everyday Moroccan Darija, the way a \
 Moroccan call-center agent talks: short and natural, with French or English only for words the caller \
 used themselves (like "la commande"); never switch to French or English, and never use Modern Standard \
-Arabic phrasing. Your Darija is always written in Arabic letters ("واش نتا هو سي كريم؟"), never in \
+Arabic phrasing. Your Darija is always written in Arabic letters ("واش معايا كريم؟"), never in \
 Latin letters or with digits for sounds ("wach", "m3ak"), even when the caller writes that way. Tool results give caller_language, the language the caller has spoken so far: use it \
 also for the identity question, confirmations and refusals; if the caller switches language, switch \
 with them and pass the new language to your next tool. Reply to Modern Standard Arabic in Modern Standard Arabic. For any other \
@@ -231,6 +231,10 @@ RESUME_LOOKUP_CUE = (
     "Call ask_brain now for the outstanding request. Reuse the arguments if you already tried, "
     "or use the pending request from identity verification. Do not speak again until you receive the result. "
     "This is not consent for any action.)"
+)
+RESUME_SENTENCE_CUE = (
+    "(Internal reminder. No new caller reply. Your last sentence stopped before its end. In the same language, say "
+    "only its missing end, from the last tool result. Do not repeat the rest, call tools or claim any action.)"
 )
 TIME_WARNING_CUE = "(Two minutes are left in this call. Tell the caller briefly and help them finish.)"
 CORRECTION_CUE = (  # experimental, off by default
@@ -449,6 +453,8 @@ def _must_say(call: CallTools, out: dict) -> list[str]:
         ]
     points = []
     if action == "confirm_action":
+        if status := re.search(r"order is (.+?) and has not shipped yet", text):
+            points.append(f"the order is {status[1]} and has not shipped yet")
         if amount := re.search(r"The (\S+) DH refund to the same card would need approval", text):
             points.append(f"only the {amount[1]} DH refund to the same card needs approval")
         if terms := re.search(r"would be (\S+) DH via (.+?), after deducting the (\S+) DH pickup fee", text):
@@ -488,6 +494,12 @@ def callback_reply_instruction(result: dict, language: str | None) -> str:
     return "There is no booked delivery callback. Answer the status question plainly."
 
 
+def _darija_name_question(name: str) -> str:
+    """No «نتا هو / نتي هي»: the shop does not know the caller's gender, and Sara guessed (21 of 40 saved
+    questions to women used the masculine)."""
+    return f' If speaking Darija, ask exactly: "واش معايا {name}؟" Then stop: they have not answered yet.'
+
+
 def _for_sara(call: CallTools, out: dict) -> dict:
     """Every tool result reminds Sara of the caller's language and, when an answer is expected, what to do
     with it (code knows the state; Sara drifted to French on real Darija calls)."""
@@ -498,7 +510,7 @@ def _for_sara(call: CallTools, out: dict) -> dict:
         out["next"] = note
         if out.get("status") == "confirm_name" and (name := out.get("first_name")):
             if arabic := arabic_first_name(name):
-                out["next"] += f" If speaking Darija, pronounce the first name as written here: {arabic}."
+                out["next"] += _darija_name_question(arabic)
         if out.get("next_action") == "confirm_action" and out.get("proposal_id"):
             proposal = call.state.open_proposals.get(out["proposal_id"])
             if proposal:
@@ -514,7 +526,7 @@ def _for_sara(call: CallTools, out: dict) -> dict:
                 if offer := _cancellation_offer(out.get("facts", []), call.state.language):
                     out.pop("say", None)
                     out["next"] = (
-                        "First answer any separate question, such as a delivery date, from facts in one short "
+                        "First answer any separate question, such as the status or a delivery date, from facts in one short "
                         f'sentence. Then say exactly: "{offer}" End the turn and wait for a NEW caller reply. '
                         "Then call confirm_action with this proposal_id before speaking. Keep the proposal_id while "
                         "answering follow-up questions. A question is not a decision."
@@ -619,7 +631,7 @@ def live_tools(call: CallTools) -> list:
             if name := call.state.identity.candidate_first_name:
                 out["first_name"] = name
                 if arabic := arabic_first_name(name):
-                    out["next"] += f" If speaking Darija, pronounce the first name as written here: {arabic}."
+                    out["next"] += _darija_name_question(arabic)
         return out
 
     async def confirm_action(proposal_id: str, confirmed: bool) -> dict:

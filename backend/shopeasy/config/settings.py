@@ -35,10 +35,9 @@ class Settings:
     fallback_live_model: str
     brain_model: str
     brain_fallback_model: str  # another provider, used when the brain model fails; "" = none
-    brain_reasoning_effort: str | None  # e.g. low; None = the model's default (decision 0007)
+    brain_reasoning_effort: str | None  # e.g. low; None = the model's default (decision 0016)
     judge_model: str
     embedding_model: str
-    mlflow_tracking_uri: str
     backend_host: str
     backend_port: int
     allowed_origins: tuple[str, ...]
@@ -83,12 +82,11 @@ def load_settings() -> Settings:
         admin_token=env("SHOPEASY_ADMIN_TOKEN", ""),
         live_model=env("SHOPEASY_LIVE_MODEL", "gemini-4-live"),  # picked by L2 evals (decision 0005)
         fallback_live_model=env("SHOPEASY_FALLBACK_LIVE_MODEL", "gemini-3.8-live"),
-        brain_model=env("SHOPEASY_BRAIN_MODEL", "openai/gpt-6-luna"),
-        brain_reasoning_effort=env("SHOPEASY_BRAIN_REASONING", "low") or None,  # decision 0007
+        brain_model=env("SHOPEASY_BRAIN_MODEL", "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast"),
+        brain_reasoning_effort=env("SHOPEASY_BRAIN_REASONING", "") or None,  # decision 0016
         brain_fallback_model=env("SHOPEASY_BRAIN_FALLBACK_MODEL", "gemini/gemini-3.8-flash"),
-        judge_model=env("SHOPEASY_JUDGE_MODEL", "openai/gpt-6.1-terra"),
-        embedding_model=env("SHOPEASY_EMBEDDING_MODEL", "openai/text-embedding-3-small"),
-        mlflow_tracking_uri=env("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"),
+        judge_model=env("SHOPEASY_JUDGE_MODEL", "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214"),
+        embedding_model=env("SHOPEASY_EMBEDDING_MODEL", "gemini/gemini-embedding-2"),
         backend_host=backend_host,
         backend_port=backend_port,
         allowed_origins=_csv(

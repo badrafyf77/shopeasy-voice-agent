@@ -6,7 +6,6 @@ services:
     image: shopeasy-backend:dev
     env_file: [{ path: .env.local, required: false }]
     environment:
-      MLFLOW_TRACKING_URI: http://mlflow:5000
       SHOPEASY_MCP_READONLY_URL: http://mcp-readonly:8001/mcp
       SHOPEASY_MCP_READWRITE_URL: http://mcp-readwrite:8002/mcp
       SHOPEASY_WORKFLOW_DB: /data/refund_workflows.db
@@ -20,7 +19,6 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     networks: [default, internal]
     depends_on:
-      mlflow: { condition: service_healthy }
       mcp-readonly: { condition: service_healthy }
       mcp-readwrite: { condition: service_healthy }
 
@@ -49,6 +47,7 @@ services:
       shop-init: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      start_period: 300s  # the first start embeds the corpus: Gemini's free tier takes 100 texts a minute
       interval: 10s
       timeout: 3s
       retries: 10
@@ -76,27 +75,10 @@ services:
     ports: ["127.0.0.1:8080:8080"]
     depends_on: [backend]
 
-  mlflow:
-    image: ghcr.io/mlflow/mlflow:v3.18.0
-    command: >
-      mlflow server --host 0.0.0.0 --port 5000
-      --backend-store-uri sqlite:////mlflow/mlflow.db
-      --artifacts-destination /mlflow/artifacts
-      --allowed-hosts mlflow:5000,localhost:5000,127.0.0.1:5000
-    volumes: [mlflow-data:/mlflow]
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
-      interval: 10s
-      timeout: 3s
-      retries: 10
-    ports: ["127.0.0.1:5000:5000"]
-    networks: [default, internal]
-
 networks:
   internal:
     internal: true
 
 volumes:
   backend-data:
-  mlflow-data:
   shop-data:

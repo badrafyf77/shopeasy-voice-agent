@@ -1,4 +1,4 @@
-# Help-center questions the FAQ does not answer: only the long docs (docs/shop-docs, LightRAG) do.
+# Help-center questions the FAQ does not answer: only the long docs (docs/shop-docs) do.
 # Checks that the FAQ specialist searches the docs and answers from them (Phase 13, 2026-12-09).
 # Not part of the gate's locked set: run with
 #   uv run python -m shopeasy.evals.run --dataset evals/datasets/docs_scenarios.yaml --split train,val,test --judges

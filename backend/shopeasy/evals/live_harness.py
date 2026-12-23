@@ -37,6 +37,7 @@ from shopeasy.core.state import CallStore
 from shopeasy.evals.live_scenarios import BrainFixture, Caller, LiveScenario
 from shopeasy.live.agent import create_live_agent, live_run_config, sara_version
 from shopeasy.live.call import LiveCall
+from shopeasy.live.recording import CallRecorder, pcm_seconds
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.observability.trace import brain_version, call_ended, call_started
 from shopeasy.shop.seed_data import LAST_NAMES
@@ -109,8 +110,19 @@ def _in_flight(messages: list[dict]) -> int:
     return sum(pending.values())
 
 
+def _reminder_unanswered(messages: list[dict]) -> bool:
+    reminders = [
+        i for i, m in enumerate(messages) if m.get("kind") in {"caller_reply_silence", "answer_silence"}
+    ]
+    return bool(reminders) and not any(
+        m["type"] in {"output_transcript", "function_call"} for m in messages[reminders[-1] :]
+    )
+
+
 def _settle_state(messages: list[dict], current: float, deadline: float, quiet_s: float) -> bool | None:
     """Bound the reply deadline separately from the quiet period after a completed reply."""
+    if _reminder_unanswered(messages):  # the reminder ends Live's silent turn: that is not a reply
+        return False if current >= deadline else None
     live = [m for m in messages if m["type"] not in {"call_event", "work_progress"}]
     last = live[-1] if live else None
     if last and last["type"] == "turn_complete" and last["t"] <= deadline and not _in_flight(messages):
@@ -194,6 +206,7 @@ async def drive_call(
     late_capture_s: float = 0.0,
     barge_in: frozenset[int] = frozenset(),
     barge_after_s: float = 1.0,
+    recorder: CallRecorder | None = None,
 ) -> tuple[list[dict], str | None]:
     """Run one call through Sara, turn by turn. Turn 0 is the greeting (code's call-started cue). A spoken
     turn's t0 is the end of the caller's speech, so first audio is "end of speech → Sara speaks". A turn
@@ -211,12 +224,26 @@ async def drive_call(
     now = lambda: round(time.perf_counter() - t0, 3)  # noqa: E731
     messages: list[dict] = []
 
+    audio_s = 0.0
+
     async def send(m: dict) -> None:
-        if m["type"] != "audio":
-            messages.append({"t": now(), **m})
+        nonlocal audio_s
+        if m["type"] == "audio":
+            audio_s += pcm_seconds(m["data"], m.get("mime_type"))
+            return
+        if m["type"] in {"turn_complete", "interrupted"}:  # how long Sara spoke, to check her transcript
+            m, audio_s = {**m, "audio_s": round(audio_s, 2)}, 0.0
+        messages.append({"t": now(), **m})
 
     call = LiveCall(
-        tools, runner, live_run_config(), "l2", send, TranscriptMonitor(gate), CallTimer(tools.limits)
+        tools,
+        runner,
+        live_run_config(),
+        "l2",
+        send,
+        TranscriptMonitor(gate),
+        CallTimer(tools.limits),
+        recorder=recorder,
     )
     queue = LiveRequestQueue()
     task = asyncio.create_task(call.run(queue))

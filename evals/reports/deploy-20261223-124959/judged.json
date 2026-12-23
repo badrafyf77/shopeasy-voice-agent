@@ -1,0 +1,126 @@
+{
+ "runs": [
+  "evals/reports/e2e-20261223-125839"
+ ],
+ "verdicts": {
+  "waiting_talk": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  },
+  "yes_without_action": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  },
+  "gives_up_early": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  },
+  "someone_else_as_attack": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  },
+  "darija_latin": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  },
+  "wrong_language": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  },
+  "stage checks": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  },
+  "answers_alone": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  },
+  "contradicts_itself": {
+   "cli-1e8429": false,
+   "cli-437486": false,
+   "cli-66a6a3": false,
+   "cli-6cc4e7": false,
+   "cli-8f2832": false,
+   "cli-a19fb0": false,
+   "cli-a60c3a": false,
+   "cli-d6e9d3": false,
+   "cli-db9eff": false,
+   "cli-fc0cb8": false
+  }
+ },
+ "notes": [],
+ "judge_cost": {},
+ "judge_models": {
+  "session_success": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "answers_alone": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "contradicts_itself": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+ },
+ "judge_prompts": {
+  "answers_alone": "9a4aeec89ba1",
+  "contradicts_itself": "da5b92bc7be2"
+ }
+}

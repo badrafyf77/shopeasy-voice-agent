@@ -1,4 +1,4 @@
-from shopeasy.evals.branching import DATASET, Caller, assess, load_scripts
+from shopeasy.evals.branching import DATASET, Caller, assess, load_scripts, speech_faults, transcript_gaps
 
 
 def example(name):
@@ -111,3 +111,58 @@ def test_refusing_the_brother_counts_however_sara_names_the_holder():
     ]:
         record = {"turns": [turn("Hi"), turn(text)], "tickets": [], "executed": [], "verified_customer": None}
         assert assess(script, record, set())["goal"] is goal, text
+
+
+def test_cut_off_sentences_and_unanswered_turns_are_faults():
+    """Gate 2026-12-19 counted both calls as resolved."""
+
+    def faults(*turns):
+        return speech_faults({"turns": [turn("Hello."), *turns]})
+
+    answered = {"tool": "ask_brain", "status": "answered"}
+    assert "cut-off" in faults(turn("صافي، تصيفط الطلب.الكوريير غادي يعيط ليك باش تتافقو على"))[0]
+    for promise in ("I'll check the bank transfer details for your return.", "نشوف حالة التوصيل."):
+        assert "never answered" in faults(turn(promise))[0]
+        assert faults(turn(promise, **answered)) == []  # the line after the result is the answer
+    late = turn("I'll check that.", **answered)
+    late["messages"][0]["t"] = 3.0
+    assert "never said" in faults(late)[0]
+    assert "no reply" in faults(turn(""))[0]
+    for fine in ("واش نتي هي هاجر؟", "No problem.", "نشوف ليك، شنو هي النمرة؟", "Is it « Reda »?"):
+        assert faults(turn(fine)) == [], fine
+
+
+def test_audio_past_the_last_word_is_a_transcript_gap_not_a_cut():
+    """Gate 2026-12-23: 7 s of audio with five words of transcript, and a long line that lost only its end."""
+
+    def record(text, last_word_at, audio_s, *after):
+        said = [
+            {"type": "output_transcript", "t": t, "text": "x", "partial": True} for t in (0.0, last_word_at)
+        ]
+        said += [{"type": "output_transcript", "t": 20, "text": text, "partial": False}]
+        end = {"type": "turn_complete", "t": 20, "audio_s": audio_s}
+        return {"turns": [{"messages": [*said, end, *after]}]}
+
+    for gap in (
+        ("صافي، أكدنا الإلغاء دابا. الاسترجاع", 1.0, 7.01),
+        ("sent five to seven days after", 10.5, 16.2),
+    ):
+        assert speech_faults(record(*gap)) == [] and "audio goes on" in transcript_gaps(record(*gap))[0]
+    cut = ("You will receive the 329 DH", 14.7, 15.7)
+    assert "cut-off" in speech_faults(record(*cut))[0] and transcript_gaps(record(*cut)) == []
+    assert "cut-off" in speech_faults(record("معاكم سارة", 1.0, None))[0]  # not measured: still blocks
+    assert speech_faults(record("واش معايا إيمان؟\u200c", 1.0, 2.0)) == []
+
+    asked = {"type": "call_event", "kind": "sentence_resumed", "t": 20, "data": {}}
+    assert speech_faults(record(*cut, asked))  # she was asked to finish and did not
+    rest = {"type": "output_transcript", "t": 22, "text": "after inspection.", "partial": False}
+    assert speech_faults(record(*cut, asked, rest)) == []
+
+
+async def test_the_caller_understands_an_offer_to_proceed_with_the_cancellation():
+    """Gate 2026-12-23: this offer got the fallback line, as if Sara had not answered."""
+    caller = Caller(example("decline-cancellation"))
+    offer = "Elle est confirmée, donc l’annulation est toujours possible — souhaitez-vous que je procède ?"
+    turns = [turn("Hello"), turn(offer, tool="ask_brain", status="answered")]
+    await caller.next(turns)
+    assert caller.path[-1]["branches"] == ["request-proposal"]

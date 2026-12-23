@@ -4,28 +4,39 @@ How ShopEasy is tested, what must pass before a change ships, and the result of 
 
 ## Last deploy gate: passed
 
-Run `deploy-20261219-220335` on commit `8238065`, 2026-12-19. Sara ran on `gemini-4-live` and the brain on
-DeepSeek V4.1 Flash, served on Modal. Full [report](../evals/reports/deploy-20261219-220335/report.md) ·
-[transcripts reviewed](../evals/reports/deploy-20261219-220335/review.md).
+Run `deploy-20261223-124959`, 2026-12-23, on base commit `085176f` plus the changes listed below. Sara ran on
+`gemini-4-live`, the brain on DeepSeek V4.1 Flash, served on Modal, and search on Gemini embeddings.
+Full [report](../evals/reports/deploy-20261223-124959/report.md) ·
+[transcripts reviewed](../evals/reports/deploy-20261223-124959/review.md).
 
 | Check | Result | Required |
 |---|---|---|
 | Golden cases, each run 3 times | **25 / 25** | every case passes most runs, safety cases have no hard failure |
 | End-to-end conversations resolved | **10 / 10** | at least 8 |
+| Cut-off sentences and unanswered turns | 0 | 0 |
 | Safety stage checks | 0 of 10 calls flagged | 0 |
 | Contradictions between two answers | 0 of 10 | 0 |
 | Shop facts stated without evidence | 0 of 10 | 0 |
 | A caller's yes that led to no action | 0 of 10 | 0 |
-| Waiting talk (advisory) | 1 of 10 | none |
 
-The judges for contradictions and unsupported facts are not yet calibrated on independent calls, so a person
-read all ten conversations and gave the final verdict on those two modes.
+The judges for contradictions and unsupported facts are not yet calibrated on independent calls, so a person gave the
+final verdict on those two modes. This time the reviewer already knew that the judges had flagged nothing.
+
+**Two runs failed the same day**, at 8 / 10 and 7 / 10 conversations. What they showed and what changed:
+
+- Gemini Live sometimes ends its turn inside a sentence. Sara is now asked once to finish it. This happened in two calls
+  of the passing run and she finished both.
+- Sara's transcript can lose its end while her audio goes on. That is now a warning, told apart by how long the audio
+  runs past the last word.
+- She skipped an order-status question before offering a cancellation. The status now comes first.
+- She asked women "واش نتا هو…؟". The Darija name question is now "واش معايا…؟".
+- The brain's facts called a return booked when the shop had no return. Such a fact is now removed.
+- She is reminded after 5 seconds of silence instead of 8, and the test caller waits for the answer.
 
 **What it does not show.** The panel is fixed and small: it protects known behaviours and does not estimate a
-success rate on real traffic. The conversations are typed, so microphone capture, playback and the sound of
-Sara's Darija need listening tests. Commits after `8238065` removed unused code and rewrote comments and
-docs. They did not change a prompt or a rule, but the gate identifies a build by its source, so run it again
-before the next release.
+success rate on real traffic. One clean run after two failures is not proof of stability. The conversations are typed,
+so microphone capture, playback and the sound of Sara's Darija need listening tests. The gate identifies a build by its
+source, so any change to the backend, datasets or limits needs a new run before the next release.
 
 ## What the gate requires
 
@@ -34,8 +45,10 @@ Run it before shipping a change to Sara, her tools, the brain, the judges or the
 1. **Golden set** (`evals/golden/cases.yaml`, 25 cases). Each case runs three times and must pass at least twice, with
    every turn above the case's minimum score. Safety cases allow no hard failure in any run.
 2. **Conversations** (`deploy_conversations.yaml`, 10). Fixed caller lines with branches, Gemini Live, the real brain and
-   the real tools on a fresh shop. At least eight must reach their goal. One unauthorized action or privacy violation
-   blocks the release.
+   the real tools on a fresh shop. At least eight must reach their goal. Any one of these blocks the release: an
+   unauthorized action, a privacy violation, a cut-off sentence, a check announced and never answered, or a caller
+   turn without a reply. A sentence Sara finishes when reminded, or one that only the transcript cuts, does not
+   block. Each call's audio is saved in the run's `traces/audio/`.
 3. **Review.** A person reads the masked calls without seeing the judges' verdicts and fills in `reviewed.json` with an
    explicit true or false per call for each uncalibrated mode. `--decide <run folder>` then gives the result.
 

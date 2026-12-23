@@ -49,7 +49,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 ┌──────────────────────────── CODE LAYER (FastAPI backend) ────────────────────────────────────┐
 │ CallState · identity state machine · per-call JWT · limits config · call timer               │
 │ Output gate on every BrainAnswer: speaking checks + Presidio PII masking                       │
-│ Transcript monitor on Live's output · per-call JSONL + MLflow spans · events to agent brain   │
+│ Transcript monitor on Live's output · per-call JSONL trace · events to agent brain           │
 │ LLMs interpret requests; code patterns double-check consent, identity and callback replies   │
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ ShopBrain.acall(request_en, customer_words, language, call_state)
@@ -64,7 +64,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │        Returns&Refunds [ReAct]: list_my_orders · get_order · get_return_policy ·              │
 │                                 propose_return · propose_refund · search_docs                 │
 │                                 → RefundReviewer [DSPy CoT]                                   │
-│        FAQ           [ReAct]: search_faq · search_docs (help-center docs, LightRAG, 0012)     │
+│        FAQ           [ReAct]: search_faq · search_docs (help-center docs, 0012)               │
 │        Catalog       [ReAct]: search_products(query, category, max_price, in_stock) ·         │
 │                               get_product                                                     │
 │   └─ merge (code) → BrainAnswer{say, facts, brief, next_action, proposal_id,                    │
@@ -74,7 +74,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
                ▼
 ┌──── mcp-readonly ────────────────────────┐   ┌──── mcp-readwrite (proposals only) ────────────┐
 │ orders · deliveries · FAQ · policies ·   │
-│ help-center docs (LightRAG graph+vector) │   │ create proposals · execute a confirmed proposal │
+│ help-center docs (semantic search)       │   │ create proposals · execute a confirmed proposal │
 │ catalog (filters + semantic search)      │   │ tickets · notifications (inbox) · audit log     │
 └──────────────────────────── SQLite (WAL, shared Docker volume) ─────────────────────────────────┘
 
@@ -173,10 +173,10 @@ Model ids are settings (`.env.example`).
 | Role | Default | Used by the last passed gate |
 |---|---|---|
 | Sara (Live) | `gemini-4-live`, fallback `gemini-3.8-live` (decision 0005) | `gemini-4-live` |
-| Supervisor, specialists, reviewer | `openai/gpt-6-luna`, low reasoning effort (decision 0007) | DeepSeek V4.1 Flash 1214 Fast on Modal |
+| Supervisor, specialists, reviewer | DeepSeek V4.1 Flash 1214 Fast on Modal, its default reasoning effort (decision 0016) | same |
 | Brain fallback | `gemini/gemini-3.8-flash`, used by `FallbackBrain` on a provider outage | none |
-| Judges and simulated customers | `openai/gpt-6.1-terra`; `contradicts_itself` on Kimi K3.1 Pro (Modal) | DeepSeek V4.1 Flash 1214 on Modal |
-| Embeddings | `openai/text-embedding-3-small` (corpus embedded once, cached) | same |
+| Judges and simulated customers | DeepSeek V4.1 Flash 1214 on Modal; `contradicts_itself` on Kimi K3.1 Pro (Modal) | DeepSeek V4.1 Flash 1214 on Modal |
+| Embeddings | `gemini/gemini-embedding-2` (corpus embedded once, cached) | same |
 | Test audio (French, English) | `gemini-3.8-flash-tts` | not used |
 
 ## 8. Privacy (Law 09-08 in spirit, fake data only)
@@ -193,7 +193,7 @@ Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEAS
 | Backend | FastAPI: WebSocket and REST |
 | Frontend | Next.js (App Router, TypeScript), Tailwind, shadcn/ui |
 | Data | SQLite (WAL), deterministic seed: 30 customers, 99 products in 6 categories, about 135 orders, 28 FAQ entries |
-| Observability | JSONL trace per call, MLflow 3.18 |
+| Observability | JSONL trace per call |
 | Run | Docker Compose, local only |
 
 ## 10. Not included
