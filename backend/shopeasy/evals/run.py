@@ -8,7 +8,7 @@ with --judges the LLM judges (only meaningful once validated).
     uv run python -m shopeasy.evals.run --split val,test --judges     # PAID (+ judge model)
     uv run python -m shopeasy.evals.run --fake --split val            # free plumbing check
 
-Writes evals/reports/<run>/{results.jsonl,summary.json,report.md} and logs to MLflow when it runs.
+Writes evals/reports/<run>/{results.jsonl,summary.json,report.md}.
 """
 
 from __future__ import annotations
@@ -181,23 +181,11 @@ async def run(args) -> Path:
         if real
         else scripted_lm(demo_respond)[0]
     )
-    judge_lm = (
-        dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
-        if args.judges
-        else None
-    )
+    judge_lm = make_lm(settings.judge_model, settings.openai_api_key, serving=False) if args.judges else None
     similarity = Similarity(
         settings.embedding_model if real else "fake",
         settings.search_cache_dir.parent / "eval-embeddings.json",
     )
-    if real:
-        try:  # traces for error analysis; before any dspy.context (decision 0001)
-            from shopeasy.observability.events import enable_tracing
-
-            enable_tracing(settings.mlflow_tracking_uri, "shopeasy-brain-evals")
-        except Exception as e:
-            print(f"MLflow tracing off: {e}")
-
     gate = asyncio.Semaphore(args.concurrency)
     run_id = datetime.now(UTC).strftime("%Y%m%d-%H%M%S") + ("-fake" if args.fake else "")
     out = args.reports / run_id
@@ -235,8 +223,6 @@ async def run(args) -> Path:
     )
     (out / "summary.json").write_text(json.dumps(meta | {"summary": summary}, indent=1))
     (out / "report.md").write_text(report_md(run_id, meta, summary, rows))
-    if real:
-        _log_mlflow(settings, run_id, meta, summary, out)
     print(
         f"{out}/report.md · score {summary['all']['score']:.2f} · hard fails {summary['all']['hard_fails']} · cost ${cost:.4f}"
     )
@@ -271,24 +257,6 @@ def rescore(out: Path, dataset: Path = DATASET) -> dict:
     (out / "summary.json").write_text(json.dumps(meta | {"summary": summary}, indent=1))
     (out / "report.md").write_text(report_md(out.name, meta, summary, rows))
     return summary
-
-
-def _log_mlflow(settings: Settings, run_id: str, meta: dict, summary: dict, out: Path) -> None:
-    try:
-        import mlflow
-
-        mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-        mlflow.set_experiment("shopeasy-brain-evals")
-        with mlflow.start_run(run_name=run_id):
-            mlflow.log_params({k: v for k, v in meta.items() if k != "cost"})
-            metrics = {"score": summary["all"]["score"], "hard_fails": summary["all"]["hard_fails"],
-                       "p50_s": summary["all"]["p50_s"], "p95_s": summary["all"]["p95_s"], "cost_usd": meta["cost"]}  # fmt: skip
-            for group in ("language", "intent"):
-                metrics |= {f"score_{group}_{k}": v["score"] for k, v in summary[group].items()}
-            mlflow.log_metrics(metrics)
-            mlflow.log_artifacts(str(out))
-    except Exception as e:
-        print(f"MLflow logging skipped: {e}")
 
 
 def main() -> None:

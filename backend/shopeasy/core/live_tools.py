@@ -36,7 +36,7 @@ from shopeasy.core.limits import (
     with_progress_and_timeout,
 )
 from shopeasy.core.state import CallState, CallStore, Language, ProposalRef
-from shopeasy.observability.events import Observer, span
+from shopeasy.observability.events import Observer
 from shopeasy.observability.trace import digest, retrieved
 from shopeasy.shop.rules import HANDOFF_REASONS
 
@@ -410,28 +410,25 @@ class CallTools:
     async def verify_customer(self, phone: str, pending_request_en: str = "") -> dict:
         """Live heard the caller's phone number."""
         started = time.perf_counter()
-        with span("tool:verify_customer", call_id=self.state.call_id):
-            found, normalized = None, normalize_phone(phone)
-            if normalized and self.state.identity.status in ("anonymous", "awaiting_confirmation"):
-                try:
-                    found = await self.gateway.find_customer(self.state.call_id, normalized)
-                except Exception as e:  # MCP/HTTP failure: no identity decision on missing data
-                    log.warning("identity lookup failed: %s", e)
-                    return self._done("verify_customer", started, {"status": "technical_problem"})
-            self.state.identity, out = on_phone(
-                self.state.identity, phone, found, self.limits.identity_failures_handoff
-            )
-            if out["status"] == "handoff":
-                out |= await self._ticket("identity_failed")
-            if out["status"] == "confirm_name":
-                if pending_request_en.strip():
-                    self._deferred_shop_request = pending_request_en.strip()
-                self._named_at = self._turns
-                self._name_spoken_at = None
-                self._identity_prompt_at = len(self.said)
-            return self._done(
-                "verify_customer", started, out, security=out["status"] in ("not_found", "handoff")
-            )
+        found, normalized = None, normalize_phone(phone)
+        if normalized and self.state.identity.status in ("anonymous", "awaiting_confirmation"):
+            try:
+                found = await self.gateway.find_customer(self.state.call_id, normalized)
+            except Exception as e:  # MCP/HTTP failure: no identity decision on missing data
+                log.warning("identity lookup failed: %s", e)
+                return self._done("verify_customer", started, {"status": "technical_problem"})
+        self.state.identity, out = on_phone(
+            self.state.identity, phone, found, self.limits.identity_failures_handoff
+        )
+        if out["status"] == "handoff":
+            out |= await self._ticket("identity_failed")
+        if out["status"] == "confirm_name":
+            if pending_request_en.strip():
+                self._deferred_shop_request = pending_request_en.strip()
+            self._named_at = self._turns
+            self._name_spoken_at = None
+            self._identity_prompt_at = len(self.said)
+        return self._done("verify_customer", started, out, security=out["status"] in ("not_found", "handoff"))
 
     async def recover_identity_refusal(self) -> None:
         """Close a pending name check when the caller explicitly says they are someone else."""
@@ -540,20 +537,17 @@ class CallTools:
             self._remove_proposal(ref.proposal_id)
             self._withdrawn_proposals.add(ref.proposal_id)
             return self._done("confirm_action", started, {"status": "not_confirmed_by_customer"})
-        with span("tool:confirm_action", call_id=self.state.call_id, proposal_type=ref.type):
-            try:
-                result = await self.gateway.execute_proposal(
-                    self.state.call_id, self.state.customer_id, ref.proposal_id, ref.order_id
-                )
-            except ShopToolError as e:
-                self._remove_proposal(ref.proposal_id)
-                return self._done("confirm_action", started, {"status": "failed", "reason": e.code})
-            except Exception as e:  # transport failure: the outcome is unknown, keep the proposal
-                log.warning("execute_proposal failed: %s", e)
-                self.state.open_proposals[ref.proposal_id] = ref  # still pending: the customer can retry
-                return self._done(
-                    "confirm_action", started, self._unresolved({"status": "technical_problem"})
-                )
+        try:
+            result = await self.gateway.execute_proposal(
+                self.state.call_id, self.state.customer_id, ref.proposal_id, ref.order_id
+            )
+        except ShopToolError as e:
+            self._remove_proposal(ref.proposal_id)
+            return self._done("confirm_action", started, {"status": "failed", "reason": e.code})
+        except Exception as e:  # transport failure: the outcome is unknown, keep the proposal
+            log.warning("execute_proposal failed: %s", e)
+            self.state.open_proposals[ref.proposal_id] = ref  # still pending: the customer can retry
+            return self._done("confirm_action", started, self._unresolved({"status": "technical_problem"}))
         self._remove_proposal(ref.proposal_id)
         self.state.active_order_id = ref.order_id
         self.case_file = None  # the order changed: read the orders again before the next brain turn

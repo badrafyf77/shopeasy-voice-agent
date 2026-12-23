@@ -535,36 +535,6 @@ def test_startup_refuses_lms_without_native_function_calling():
         check_native_tool_calling(brain)
 
 
-async def test_one_brain_call_is_one_mlflow_trace_with_graph_and_dspy_spans(ask, tmp_path):
-    import mlflow
-    from shopeasy.observability import events
-
-    def respond(body):
-        if "ask_faq" in tool_names(body):
-            return [function_call("ask_faq", {"question": "q"})]
-        return submit("ok") if tool_outputs(body) else [function_call("search_faq", {"query": "q"})]
-
-    events.enable_tracing(f"sqlite:///{tmp_path}/mlflow.db", "test-brain")  # before any dspy.context
-    try:
-        brain, _ = brain_with(respond)
-        await ask(brain, "q")
-        mlflow.flush_trace_async_logging()
-        [trace] = mlflow.search_traces(return_type="list")
-        names = [s.name for s in trace.data.spans]
-        assert names[0] == "ShopBrain.forward"
-        assert {
-            "LangGraph",
-            "supervisor",
-            "faq",
-            "merge",
-            "ReAct.forward",
-            "Tool.search_faq",
-            "LM.__call__",
-        } <= set(names)
-    finally:
-        events.disable_tracing()
-
-
 async def test_ticket_summarizer_writes_english_and_french():
     from shopeasy.brain.fake_lm import demo_respond
     from shopeasy.brain.summary import TicketSummarizer
@@ -660,7 +630,9 @@ def test_build_brain_adds_a_fallback_copy_on_the_other_provider(tmp_path):
     from shopeasy.brain.brain import build_brain
     from shopeasy.config import load_settings
 
-    settings = dataclasses.replace(load_settings(), google_api_key="g", openai_api_key="o")
+    settings = dataclasses.replace(
+        load_settings(), google_api_key="g", openai_api_key="o", brain_model="openai/gpt-6-luna"
+    )
     brain = build_brain(dataclasses.replace(settings, brain_fallback_model="gemini/gemini-3.8-flash"),
                         serving=True, program_path=tmp_path / "none.json")  # fmt: skip
     assert {p.lm.model for _, p in brain.primary.named_predictors()} == {settings.brain_model}
@@ -681,7 +653,9 @@ def test_a_stuck_brain_step_gives_up_quickly_and_goes_to_the_fallback(tmp_path):
     from shopeasy.brain.brain import build_brain
     from shopeasy.config import load_settings
 
-    settings = dataclasses.replace(load_settings(), google_api_key="g", openai_api_key="o")
+    settings = dataclasses.replace(
+        load_settings(), google_api_key="g", openai_api_key="o", brain_model="openai/gpt-6-luna"
+    )
     step_s = settings.limits["brain"]["lm_step_timeout_s"]
     assert 5 <= step_s <= 10  # normal steps took up to 5.6 s on the 2026-12-08/09 calls (p95 4.3 s)
     brain = build_brain(dataclasses.replace(settings, brain_fallback_model="gemini/gemini-3.8-flash"),

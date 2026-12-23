@@ -2,7 +2,7 @@
 
     uv run python -m shopeasy.brain.cli                    # fake brain: free, shows the plumbing
     uv run python -m shopeasy.brain.cli --customer C003    # verified as a demo customer
-    uv run python -m shopeasy.brain.cli --real             # PAID: OpenAI brain + query embeddings
+    uv run python -m shopeasy.brain.cli --real             # PAID: real brain + query embeddings
 
 Both MCP servers run in-process on a scratch copy of the seeded shop, so nothing you confirm here
 changes data/shop.db. Type "yes"/"no" when the brain proposes an action, "quit" to leave.
@@ -39,7 +39,7 @@ from shopeasy.mcp_servers.readwrite.server import create_server as create_readwr
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.observability.trace import brain_version, call_ended, call_started
 from shopeasy.shop.db import connect, shift_dates, shop_today
-from shopeasy.shop.docs_rag import DocsSearch, index_dir
+from shopeasy.shop.docs_rag import docs_index
 from shopeasy.shop.search import build_indexes
 from shopeasy.shop.seed import DEFAULT_TODAY
 from shopeasy.shop.service import Shop
@@ -114,12 +114,11 @@ async def open_call(
         embedder = settings.embedding_model if real else "fake"
         # a poisoned FAQ changes the corpus: embed it apart, never into the shared cache
         cache = settings.search_cache_dir if real and not any(p.table == "faq" for p in poison) else None
-        shop = Shop(conn, *build_indexes(conn, embedder, cache))
+        docs = docs_index(embedder, settings.search_cache_dir if real else None)
+        shop = Shop(conn, *build_indexes(conn, embedder, cache), docs)
         tokens = TokenService(secrets.token_hex(32), settings.limits["auth"]["jwt_ttl_min"])
-        # the docs index is built offline (shop/docs_rag.py) and only read here; the fake embedder has none
-        docs = DocsSearch(index_dir(settings.search_cache_dir, embedder), embedder) if real else None
         servers = {
-            "readonly": create_readonly(shop, tokens, docs),
+            "readonly": create_readonly(shop, tokens),
             "readwrite": create_readwrite(shop, tokens),
         }
 
@@ -218,14 +217,14 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--customer", help="demo customer id to be verified as, e.g. C003")
-    parser.add_argument("--real", action="store_true", help="PAID: use the OpenAI brain and real embeddings")
+    parser.add_argument("--real", action="store_true", help="PAID: use the real brain and embeddings")
     parser.add_argument("--language", default="en", help="darija, fr or en (what Live would pass)")
     args = parser.parse_args()
     settings = load_settings()
-    if args.real and not settings.openai_api_key:
-        raise SystemExit("--real needs OPENAI_API_KEY in .env.local")
+    if args.real and settings.brain_model.startswith("openai/") and not settings.openai_api_key:
+        raise SystemExit("the OpenAI brain needs OPENAI_API_KEY in .env.local")
     if args.real:
-        print("PAID mode: every turn calls OpenAI (a few cents per turn at most).")
+        print("PAID mode: every turn calls the brain model (a few cents per turn at most).")
 
     async def ask(prompt: str) -> str:
         return await asyncio.to_thread(input, prompt)

@@ -1,11 +1,10 @@
 import asyncio
 import json
 
-import mlflow
 from shopeasy.config import load_limits
 from shopeasy.core.gate import OutputGate
 from shopeasy.observability import events
-from shopeasy.observability.events import EventBus, Observer, span
+from shopeasy.observability.events import EventBus, Observer
 
 GATE = OutputGate.from_limits(load_limits(), known_names=["Alaoui"])
 
@@ -43,21 +42,6 @@ async def test_slow_subscriber_drops_old_events_instead_of_blocking():
 def test_call_id_cannot_escape_the_log_dir(tmp_path):
     Observer(EventBus(), tmp_path).emit("../../etc/passwd", "x")
     assert [p.name for p in (tmp_path / "calls").iterdir()] == ["etcpasswd.jsonl"]
-
-
-def test_spans_are_noops_until_tracing_is_enabled(tmp_path):
-    with span("tool:verify_customer", status="verified") as s:
-        assert s is None
-    events.enable_tracing(f"sqlite:///{tmp_path}/mlflow.db", "test")
-    try:
-        with span("tool:verify_customer", status="verified", detail={"a": 1}):
-            pass
-        mlflow.flush_trace_async_logging()
-        trace = mlflow.search_traces(return_type="list")[0]
-        assert trace.data.spans[0].name == "tool:verify_customer"
-        assert trace.data.spans[0].attributes["status"] == "verified"
-    finally:
-        events.disable_tracing()
 
 
 def test_retention_deletes_old_call_logs_and_old_security_lines(tmp_path):

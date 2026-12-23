@@ -39,7 +39,7 @@ from shopeasy.live.agent import create_live_agent, live_run_config, sara_version
 from shopeasy.live.call import LiveCall
 from shopeasy.live.recording import CallRecorder
 from shopeasy.mcp_servers.common import token_service
-from shopeasy.observability.events import EventBus, Observer, enable_tracing, purge_expired
+from shopeasy.observability.events import EventBus, Observer, purge_expired
 from shopeasy.observability.trace import brain_version, call_ended, call_started
 from shopeasy.shop.seed_data import LAST_NAMES
 
@@ -66,11 +66,7 @@ runtime: Runtime | None = None
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     global runtime
-    # The brain: loaded once. Tracing first: autolog must be on before any dspy.context.
-    try:
-        enable_tracing(settings.mlflow_tracking_uri)
-    except Exception as e:  # no MLflow (local dev without compose): run untraced
-        logger.warning("MLflow tracing is off: %s", e)
+    # The brain: loaded once.
     configure_serving_cache()
     gateway = ShopGateway(settings.mcp_readonly_url, settings.mcp_readwrite_url, token_service(settings))
     app.state.gateway = gateway

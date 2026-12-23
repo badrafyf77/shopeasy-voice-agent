@@ -20,9 +20,6 @@ htmlcov/
 # shop DB, search cache, manifest, audio: all generated or private
 data/
 mlruns/
-mlflow-data/
-/mlflow.db
-/mlflow.db-*
 .dspy_cache/
 
 # os / editors

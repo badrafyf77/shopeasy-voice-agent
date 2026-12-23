@@ -2,7 +2,7 @@ FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.10 /uv /usr/local/bin/uv
 
 WORKDIR /app
-ENV PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy MLFLOW_DISABLE_AGENT_HINT=1
+ENV PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 
 # Dependencies first so code edits do not reinstall them.
 COPY pyproject.toml uv.lock README.md .python-version ./
@@ -10,6 +10,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-ins
 
 COPY backend ./backend
 COPY config ./config
+COPY docs/shop-docs ./docs/shop-docs
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"

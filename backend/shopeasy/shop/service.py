@@ -19,6 +19,7 @@ from datetime import date
 
 from shopeasy.shop import rules
 from shopeasy.shop.db import shop_today, utc_now
+from shopeasy.shop.docs_rag import corpus
 from shopeasy.shop.search import SemanticIndex
 
 CALLBACK_PROMISE = "A person will call you back within 24 hours, on business days from 9:00 to 18:00."
@@ -71,8 +72,9 @@ class Shop:
         conn: sqlite3.Connection,
         products: SemanticIndex | None = None,
         faq: SemanticIndex | None = None,
+        docs: SemanticIndex | None = None,
     ):
-        self.conn, self.products, self.faq = conn, products, faq
+        self.conn, self.products, self.faq, self.docs = conn, products, faq, docs
 
     # --- guards -----------------------------------------------------------------------------------
 
@@ -268,6 +270,12 @@ class Shop:
             {"faq_id": i, "question": rows[i][f"question_{lang}"], "answer": rows[i][f"answer_{lang}"]}
             for i in ids
         ]
+
+    def search_docs(self, query: str, k: int = 8) -> list[dict]:
+        if self.docs is None:
+            raise ShopError("docs_unavailable", "the help-center docs are not indexed; use search_faq")
+        texts = dict(corpus())
+        return [{"source": i, "text": texts[i]} for i in self.docs.rank(query)[:k]]
 
     def search_products(
         self,

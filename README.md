@@ -47,25 +47,26 @@ More detail: [architecture](docs/ARCHITECTURE.md) · [security and privacy](docs
 | Part | Technology |
 |---|---|
 | Voice | Gemini Live, Google ADK |
-| Agent brain | LangGraph, DSPy, native tool calling; model set by configuration (OpenAI, or DeepSeek on Modal) |
+| Agent brain | LangGraph, DSPy, native tool calling; DeepSeek on Modal by default (model set by configuration) |
 | Tools | Two MCP servers with per-call JWTs |
-| Search | LightRAG on the help center, embeddings for the FAQ and catalog |
+| Search | Vector search over the help center, FAQ and catalog, called by the agents as a tool |
 | Backend | Python 3.12, FastAPI, SQLite, Presidio for masking personal data |
 | Frontend | Next.js, TypeScript, Tailwind, shadcn/ui |
-| Operations | Docker Compose, MLflow, GitHub Actions |
+| Operations | Docker Compose, GitHub Actions |
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/), Docker, a Google API key and an OpenAI API key.
+You need [uv](https://docs.astral.sh/uv/), Docker, a Google API key and DeepSeek V4.1 Flash endpoints on [Modal](https://modal.com).
 
-1. Copy the settings file, then fill in `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `SHOPEASY_JWT_SECRET` (at least 32 bytes)
-   and `SHOPEASY_ADMIN_TOKEN`:
+1. Copy the settings file, then fill in `GOOGLE_API_KEY`, `MODAL_KEY`, `MODAL_SECRET`, `MODAL_BRAIN_BASE_URL`, `MODAL_BASE_URL`,
+   `SHOPEASY_JWT_SECRET` (at least 32 bytes) and `SHOPEASY_ADMIN_TOKEN`:
 
    ```bash
    cp .env.example .env.local
    ```
 
-2. Start everything. The shop database is created on the first run:
+2. Start everything. The first run creates the shop database and the search index, which takes a few minutes on the
+   free Gemini tier. That tier allows 1,000 embeddings a day: past it, help, FAQ and catalog searches fail until it resets:
 
    ```bash
    docker compose up --build
@@ -78,18 +79,8 @@ You need [uv](https://docs.astral.sh/uv/), Docker, a Google API key and an OpenA
 |---|---|
 | Call Sara | http://127.0.0.1:8080/call |
 | Manager desk (admin token) | http://127.0.0.1:8080/manager |
-| MLflow | http://127.0.0.1:5000 |
 
 Calls use your API keys and are recorded to a local volume. Set `SHOPEASY_RECORD_CALLS=false` to turn recording off.
-
-### Help-center search
-
-Long help-center answers need an index, which is not in git. Building it costs about $0.10. Without it, Sara still
-answers from the FAQ.
-
-```bash
-uv run python -m shopeasy.shop.docs_rag --build
-```
 
 ## Development without Docker
 
@@ -159,7 +150,7 @@ contradictions and unsupported facts. See [evaluation](docs/evaluation.md) for t
 | `backend/shopeasy/mcp_servers/` | The read-only and read-write MCP servers |
 | `backend/shopeasy/shop/` | Shop data, business rules, search |
 | `backend/shopeasy/api/` | WebSocket and REST endpoints |
-| `backend/shopeasy/observability/` | Call traces, security log, MLflow |
+| `backend/shopeasy/observability/` | Call traces, security log |
 | `backend/shopeasy/evals/` | Runners, metrics, judges, deploy gate, monitoring |
 | `backend/tests/` | Test suite |
 | `frontend/` | Call page, manager desk, recording page |

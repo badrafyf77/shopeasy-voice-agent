@@ -32,6 +32,8 @@ WEIGHTS = {  # agreed business value; overall = weighted mean of the parts that 
 
 CONTENT = ("facts", "similarity")
 CONTENT_CAP = 0.5
+# shortcut: 0.8 was set for OpenAI vectors. With gemini-embedding-2, two different FAQ answers already score
+# ~0.73 (0.39 before), so this part is lenient; recalibrate before comparing FAQ scores with older runs.
 SIMILAR = 0.8  # cosine at which an answer counts as fully similar to the gold one (>0.8 strong)
 
 

@@ -6,6 +6,7 @@ import dspy
 import httpx2
 import pytest
 from shopeasy.core.tokens import TokenService
+from shopeasy.shop.docs_rag import corpus
 
 from tests.mcp_harness import connected, raw_status
 
@@ -214,10 +215,21 @@ async def test_page_reads_go_through_mcp_with_a_system_token(apps, tokens):
     assert (await gateway.inbox("C001"))[0]["title"] == "Refund approved"
 
 
-async def test_search_docs_says_when_the_docs_are_not_indexed(apps, tokens):
-    """The harness server has no docs index: the specialist gets a readable error and can use search_faq."""
-    async with connected(apps["ro"], tokens.issue("call-1"), "mcp-readonly") as c:
-        out = await c.call_tool(
-            "search_docs", {"query": "tv warranty", "topics": ["warranty"], "details": ["tv"]}
+async def test_search_docs_returns_whole_sections_with_their_source(apps, tokens):
+    out = ok(
+        await ro(
+            apps,
+            tokens.issue("call-1"),
+            "search_docs",
+            query="How do I return an item? How to start a return",
         )
-    assert out.is_error and "docs_unavailable" in out.content[0].text
+    )
+    assert len(out["passages"]) == 8
+    assert out["passages"][0]["source"] == "03-returns.md § 5. How to start a return"
+    assert out["passages"][0]["text"] == dict(corpus())[out["passages"][0]["source"]]
+
+
+async def test_search_docs_says_when_the_docs_are_not_indexed(apps, tokens):
+    """The specialist gets a readable error and can use search_faq."""
+    apps["shop"].docs = None
+    assert error(await ro(apps, tokens.issue("call-1"), "search_docs", query="tv")) == "docs_unavailable"

@@ -14,7 +14,8 @@ def test_defaults_bind_to_loopback_and_load_limits():
         "http://127.0.0.1:8080",
         "http://localhost:8080",
     }
-    assert s.brain_model == "openai/gpt-6-luna"
+    assert s.brain_model == "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast"
+    assert s.brain_reasoning_effort is None
     assert s.limits["brain"]["specialist_react_turns"] == 4
 
 

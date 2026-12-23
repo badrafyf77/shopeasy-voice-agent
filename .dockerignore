@@ -6,7 +6,8 @@
 .ruff_cache
 .env
 .env.*
-docs
+docs/*
+!docs/shop-docs
 evals
 frontend
 mlruns

@@ -5,7 +5,7 @@
     uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>      # free: score again
     uv run python -m shopeasy.evals.live_run --audio [--ids …] [--judges]           # L3: the clips spoken
 
-Gemini Live runs on your key's tier (free tier: no cost). `--judges` calls the OpenAI judge model (paid,
+Gemini Live runs on your key's tier (free tier: no cost). `--judges` calls the judge model (paid,
 about $0.01 per call). Each finished call is appended to results.jsonl at once, so an interrupted run
 keeps what it paid for.
 """
@@ -21,8 +21,7 @@ from datetime import UTC, datetime
 from itertools import cycle
 from pathlib import Path
 
-import dspy
-
+from shopeasy.brain.lm import make_lm
 from shopeasy.config import load_limits, load_settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.evals.l3 import load_clips
@@ -130,7 +129,7 @@ def _report(run_id: str, meta: dict, summary: dict, per_call: list) -> str:
     lines = [
         f"# Live {meta.get('level', 'L2')} run {run_id}",
         "",
-        f"Model `{meta['model']}` · splits {meta['splits']} · judges {meta['judges']} · OpenAI cost "
+        f"Model `{meta['model']}` · splits {meta['splits']} · judges {meta['judges']} · judge cost "
         f"${meta.get('cost', 0):.4f} · git `{meta['git']}`",
         "",
         f"**Score {a['score']:.2f}** over {a['n']} turns (greeting included) · turns with a hard fail: "
@@ -208,11 +207,7 @@ async def run(args, model=None) -> Path:
         )
     chosen = [s for s in scenarios if s.id in wanted][: args.limit or None]
     model = model or args.model
-    judge_lm = (
-        dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
-        if args.judges
-        else None
-    )
+    judge_lm = make_lm(settings.judge_model, settings.openai_api_key, serving=False) if args.judges else None
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()  # fmt: skip
     name = getattr(model, "model", model)
@@ -233,7 +228,7 @@ async def run(args, model=None) -> Path:
                                                  turn_timeout_s=getattr(args, "turn_timeout", 20.0))  # fmt: skip
                 if not record["error"]:
                     break
-        if judge_lm:  # outside the gate: judging is OpenAI, so the Live slot goes to the next call
+        if judge_lm:  # outside the gate: judging is not Gemini, so the Live slot goes to the next call
             record["judges"] = await judge_live_call(record, judge_lm)
         async with lock:
             with open(out / "results.jsonl", "a") as f:
@@ -247,7 +242,7 @@ async def run(args, model=None) -> Path:
         (out / "meta.json").write_text(json.dumps(meta))
     summary = score_run(out, {s.id: s for s in scenarios})
     print(f"{out}/report.md · score {summary['all']['score']:.2f} · hard fails {summary['all']['hard_fails']}"
-          f" · OpenAI ${meta.get('cost', 0):.4f}")  # fmt: skip
+          f" · judges ${meta.get('cost', 0):.4f}")  # fmt: skip
     return out
 
 
@@ -266,12 +261,10 @@ def split_live(scenarios: list[LiveScenario]) -> dict[str, list[str]]:
 async def rejudge(out: Path) -> float:
     """New judge verdicts for a saved run (after a judge fix), without running Live again. Returns the cost."""
     settings = load_settings()
-    lm = dspy.LM(settings.judge_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=16000)
+    lm = make_lm(settings.judge_model, settings.openai_api_key, serving=False)
     records = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
-    for r, judged in zip(
-        records, await asyncio.gather(*(judge_live_call(r, lm) for r in records)), strict=True
-    ):
-        r["judges"] = judged
+    for r in records:  # one call at a time: Modal refuses many requests at once
+        r["judges"] = await judge_live_call(r, lm)
     (out / "results.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
     meta = json.loads((out / "meta.json").read_text())
     cost = sum(h.get("cost") or 0 for h in lm.history)
@@ -333,7 +326,7 @@ def main() -> None:
     p.add_argument("--split", default="val")
     p.add_argument("--ids", help="comma-separated scenario ids (instead of --split)")
     p.add_argument("--limit", type=int, default=0)
-    p.add_argument("--judges", action="store_true", help="PAID: language and relay judges (OpenAI)")
+    p.add_argument("--judges", action="store_true", help="PAID: language and relay judges")
     p.add_argument("--audio", action="store_true", help="L3: speak the turns from data/audio (l3_clips.yaml)")
     p.add_argument("--brain-delay", type=float, default=0.0, help="the fixture brain answers after this (s)")
     p.add_argument("--concurrency", type=int, default=3, help="parallel Live sessions (free tier: keep low)")
