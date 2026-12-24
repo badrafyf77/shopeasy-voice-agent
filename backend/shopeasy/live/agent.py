@@ -122,7 +122,7 @@ caller gave, unless the result names no product or the caller asks for the numbe
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
 policies, products, or how to change an email, address or other account detail: call ask_brain, even when the \
 caller only wants the steps; never guess and never promise an outcome. Before EACH new ask_brain lookup, \
-speak one very short natural sentence in the caller's language about what you are about to check: \
+speak one very short natural sentence, in the language of the caller's last words, about what you are about to check: \
 about five words, starting with "I'll check" in English, "Je vérifie" in French, نشوف or نتأكد in Darija, \
 then the subject in the caller's words. No generic hold request, result, promise, or mention of a system, \
 team, shop, brain or colleague. Immediately call ask_brain in that same turn without waiting for a reply, \
@@ -440,8 +440,8 @@ def callback_offer_instruction(language: str | None) -> str:
     return (
         f' Ask this exact callback question once: "{wording}" Then wait for their answer. '
         "No ticket is open yet: if they ask, say that once, without a tool. "
-        "If they say no, accept it in a few words and ask if they need anything else. Nobody will watch, update "
-        "or follow up on this order for them: never say you will."
+        "If they say no, accept it in a few words and ask if they need anything else. Never promise to watch, update "
+        "or follow up on this order. If they ask something else, such as about tracking, call ask_brain with it."
     )
 
 

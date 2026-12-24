@@ -1166,7 +1166,8 @@ def test_sara_is_told_the_french_callback_time_and_never_to_promise_a_follow_up(
     assert "callback_time" not in _for_sara(call, {"status": "answered", "say": "La livraison est gratuite."})
     call.state.language = "en"
     late = _for_sara(call, {"status": "answered", "next_action": "offer_callback", "say": "It is late."})
-    assert "never say you will" in late["next"] and "callback_time" not in late
+    assert "Never promise to watch" in late["next"] and "callback_time" not in late
+    assert "such as about tracking, call ask_brain" in late["next"]  # she said "there is no tracking" herself
 
 
 async def test_the_french_callback_time_reaches_sara_through_a_lookup(tmp_path):
