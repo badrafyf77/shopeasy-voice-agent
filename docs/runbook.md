@@ -66,6 +66,8 @@ pending. See [Judges](evaluation.md#judges).
 | Darija caller answered in French | known language drift | log the call as an example |
 | "Live session failed" in the browser | the Live model is down or over quota | a failure before the call starts switches to `gemini-3.8-live` automatically; otherwise check the key's quota (free tier) |
 | A `fallback` brain step | brain provider outage | `FallbackBrain` answered with the fallback model; if both fail, Sara apologizes and offers a person after 2 failures |
+| The caller hears that all lines are busy | 4 calls are active | wait, or raise `call.max_active` in `config/limits.yaml` if the brain's provider allows more requests at once |
+| A refund says "approved, not paid yet" | the shop could not be reached after the approval | click **Pay now** on the manager page: it finishes the same decision and never pays twice |
 | Answers are slow | routing, shop lookup, provider retry or reply audio | run `uv run python -m shopeasy.evals.latency data/logs/calls` and check the stages. The timings are server-side. |
 | A `template_leak` flag | the Live model spoke its chat template | log it; frequent = consider the fallback model |
 | `docs_unavailable` from `search_docs` | the help-center articles could not be embedded when the shop server started, usually because Gemini's free quota (1,000 embeddings a day, shared with live searches) was used up | restart `mcp-readonly` after the quota resets (decision 0012) |

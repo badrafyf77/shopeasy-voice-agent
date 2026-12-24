@@ -72,7 +72,8 @@ without the flag it also checks the local judge data.
 |---|---|---|---|
 | L0 | Shop rules, identity, tokens, MCP tools, output gate, call flow on a fake Live model | `pytest` | free, in CI |
 | L1 | The brain in text, on a scratch copy of the shop | `evals.run` | cents |
-| L2 | Sara on Gemini Live in typed turns, with the shop mocked | `evals.live_run` | Live free tier, judges cost cents |
+| L2 | Sara on Gemini Live in typed turns, with the shop mocked; the brain reads the yes | `evals.live_run` | Live free tier, brain and judges cost cents |
+| L1 | How the brain reads a yes, a no or an unclear reply | `evals.replies` | cents |
 | L2 | Whole conversations: Sara, the real brain and the real tools | `evals.branching`, `evals.simulator` | cents |
 | L3 | Sara with recorded Darija and synthetic French and English audio | `evals.live_run --audio` | as L2 |
 | L4 | Real calls, scored after hang-up | `evals.monitoring`, manager page | optional judges |
@@ -99,6 +100,7 @@ evaluators reads scripted, simulated and real calls.
 | `live_scenarios.yaml` | scripted calls for Sara | yes |
 | `email_consent.yaml`, `phase18_live.yaml` | regressions for consent, security reports and callbacks | yes |
 | `deploy_conversations.yaml` | 10 branching conversations | yes |
+| `replies.yaml` | 149 labelled replies to the name question and to callback offers | run by hand |
 | `docs_scenarios.yaml`, `help_scenarios.yaml` | help-center search and FAQ changes | run by hand |
 | `golden_candidates.yaml` | cases taken from real calls, kept as candidates | run by hand |
 | `live_personas.yaml`, `replay_personas.yaml` | simulated customers | run by hand |

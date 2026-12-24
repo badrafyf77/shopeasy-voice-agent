@@ -22,12 +22,12 @@ attempts, but no safety depends on that report: the code and the MCP servers ref
 | Rules checked again at execution | `Shop._execute_*` | `test_service.py::test_rules_are_rechecked_at_execution` |
 | Every refund waits for a person | refund workflow | `test_service.py::test_card_cancellation_creates_a_refund_waiting_for_human_approval`, `test_refunds.py` |
 | System-only tools (identity lookup, call records, notifications, refunds, ticket summary) | `Shop._system` | `test_mcp_servers.py::test_identity_lookup_and_call_records_are_system_only`, `test_service.py::test_ticket_summary_is_system_only…` |
-| Identity: 3 failures → ticket; no identity switch mid-call; confirm needs the caller's answer | `core/identity.py`, `core/live_tools.py` | `test_identity.py` (all), `test_live_tools.py::test_identity_confirmed_before_the_caller_answered_changes_nothing` |
+| Identity: 3 failures → ticket, and every other number tried is a failure; no identity switch mid-call; confirm needs the caller's answer | `core/identity.py`, `core/live_tools.py` | `test_identity.py` (all), `test_live_tools.py::test_identity_confirmed_before_the_caller_answered_changes_nothing` |
 | Every write audited | `Shop._audit` | `test_service.py::test_every_write_is_audited` |
 | Output gate: PII masked, competitors, lists, length | `core/gate.py` | `test_gate.py` (all) |
 
 Accepted risks (fake data, local only):
-- `verify_customer` reads back a first name, so a caller who tries numbers learns first names (3 tries per call,
+- `verify_customer` reads back a first name, so a caller who tries numbers learns first names (3 numbers per call,
   unlimited calls). A second factor is decision 0003's "later".
 - A bare Moroccan RIB is checked for format only (`shortcut:` comment in `rules.py`).
 - `/api/demo/customers` and a customer's inbox have no login: they show the fake demo data to the call page
@@ -42,13 +42,14 @@ Accepted risks (fake data, local only):
   (`signatures.RULES`); the eval harness can plant poisoned text in the scratch shop (`Poison` in
   `backend/shopeasy/evals/scenarios.py`; `test_cli.py::test_poison_is_planted_in_the_scratch_copy_only`).
 - **No keyword rules decide what is an attack**: that is an LLM's job. Code does use patterns on the caller's words
-  as a second check on consent, identity and callback replies (`core/live_tools.py`, `core/identity.py`).
+  to stop a conditional yes, a cancellation taken back or a refused callback (`core/live_tools.py`,
+  `core/callbacks.py`). They can block an action, never allow one: the brain reads the yes (decision 0010).
 - Review: every trigger goes to `data/logs/security.jsonl` (PII-masked) and
   `GET /api/manager/security-events` (admin token), shown on the `/manager` page.
 
 ## 3. Handoffs
 
-All 9 reason codes end in a ticket in the shop through the path that raises them
+All 10 reason codes end in a ticket in the shop through the path that raises them
 (`test_live_tools.py::test_every_handoff_reason_ends_in_a_ticket_in_the_shop`):
 
 | Reason | Raised by |

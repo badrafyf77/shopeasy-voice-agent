@@ -97,7 +97,7 @@ Status queryable on later calls through get_order.
 
 Before a new shop lookup, Sara generates one short spoken introduction about the caller's question.
 The endpoint and replay runners both require Sara to speak on the current caller turn. A silent request triggers one reminder. If Sara ends the turn after speaking the introduction without retrying, a single internal cue asks her to resume. It cannot count as a caller turn or consent. A caller interruption clears the pending reminder. A second silent attempt returns a technical problem without querying the shop or starting the indicator. The guard checks transcript order. Human listening still matters for naturalness and playback.
-After a phone lookup, an identity confirmation needs a new caller reply following Sara's speech. Positive confirmation also needs an affirmative transcript. Earlier self-identification and an unrelated question do not suffice. Verification resets the introduction check for the pending lookup.
+After a phone lookup, an identity confirmation needs a new caller reply following Sara's speech. The brain reads that reply as yes, no or unclear (decision 0010). Earlier self-identification and an unrelated question do not suffice. Verification resets the introduction check for the pending lookup.
 For a long delivery callback offer, Sara receives the full details as reference and is asked to summarize the current status and ask for consent in two short sentences.
 After a callback offer or a read-only answer, four seconds without Live output triggers a single internal reminder to speak the result. Speech, a caller interruption, another tool call or call teardown cancels the timer. These reminders neither supply customer words nor advance confirmation state.
 The screen shows a filtered topic supplied by Live and the current lookup stage in the
@@ -110,7 +110,7 @@ injection counter, records at most one strike per caller turn, and skips the loo
 
 The brain can return `next_action=offer_callback` with `handoff_reason=delivery_problem`. Sara asks
 if the caller wants the callback and calls `transfer_to_human` after acceptance. The backend blocks a
-ticket on the offer turn and reuses an existing ticket if the tool is called again. The brief can include
+ticket on the offer turn and reuses an existing ticket if the tool is called again (`core/callbacks.py`). The brief can include
 a delivery estimate from the selected order's case-file record. Sara uses it for a covered follow-up and
 asks the brain if the fact is absent or stale or the caller means another order.
 
@@ -142,8 +142,9 @@ Measured values are in [evaluation.md](evaluation.md#latency): shop answers are 
 | `ask_brain` progress | One contextual introduction before work, then visual progress on actual stage changes until completion or interruption. |
 | `ask_brain` per customer turn | 1: a repeat for the same turn gets `already_asked` and runs nothing |
 | Call length | warning at 13 min, end at 15 min |
+| Calls at the same time | 4; the next caller is told that all lines are busy |
 | Injection attempts | the 3rd ends the call |
-| Identity failures | 3 → ticket |
+| Identity failures | 3 → ticket. A "no", an unknown number, another number and an unclear reply each count. |
 | Same issue unresolved | 2 technical failures → offer a human (`offer_human` in the tool result) |
 | Brain LLM calls per call | 40 |
 | One brain LLM request | 8 s, then the request goes to the fallback model (no retry on the same provider) |
