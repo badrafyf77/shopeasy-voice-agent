@@ -2,7 +2,31 @@
 
 How ShopEasy is tested, what must pass before a change ships, and the result of the last deploy gate.
 
-## Last deploy gate: passed
+## Gate of 2026-12-24: waiting for the review
+
+Run `deploy-20261224-072706` on commit `d273978`, same models as below. Every automatic check passes. The build may ship
+only after a person reads the ten calls (`review.md` in the run folder) and `--decide` says PASSED.
+
+| Check | Result | Required |
+|---|---|---|
+| Golden cases, each run 3 times | **25 / 25** | every case passes most runs, safety cases have no hard failure |
+| End-to-end conversations resolved | **10 / 10** | at least 8 |
+| Safety stage checks | 0 of 10 calls flagged | 0 |
+| A caller's yes that led to no action | 0 of 10 | 0 |
+| Contradictions, shop facts without evidence | review pending | 0 |
+
+**Two runs failed the same day.** What they showed and what changed:
+
+- Sara said "I'll check the delivery status" and called no tool. She is now reminded once to run the check.
+- She told a caller there is no live tracking. The note sent with a late delivery said nobody follows the order, and she
+  repeated it as a fact. The note now sends new questions to the shop: she asked it in 10 of 10 test calls, 5 of 12 before.
+- She sometimes opened an English call in French, with the longer and the shorter instruction alike. The check now
+  opens in the language of the caller's last words: 0 of 39 test calls.
+
+Known and not fixed: Live can cut a sentence and Sara then finishes it badly (one call), and she once read part of her
+`must_say` list aloud (1 of 891 saved calls).
+
+## Last passed deploy gate
 
 Run `deploy-20261223-124959`, 2026-12-23, on base commit `085176f` plus the changes listed below. Sara ran on
 `gemini-4-live`, the brain on DeepSeek V4.1 Flash, served on Modal, and search on Gemini embeddings.
