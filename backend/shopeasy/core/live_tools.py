@@ -1,7 +1,7 @@
 """Code side of Gemini Live's fast tools (ARCHITECTURE §2); `live/agent.py` declares them to ADK.
 
 Live only decides *when* to call them; every decision is made here: the identity state machine,
-which proposals exist, what gets executed, when a ticket is created. Results are small dicts with a
+which proposals exist, what gets executed. Callbacks and tickets are in `callbacks.py`. Results are small dicts with a
 `status` that Sara's instruction maps to what she says.
 """
 
@@ -12,11 +12,18 @@ import logging
 import re
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 from typing import Literal, get_args
 
 from dspy import LMError
 
+from shopeasy.core.callbacks import (
+    CALLBACK_QUESTION,
+    CARRIER_FOLLOWUP_OFFER,
+    CONDITIONAL_CONSENT,
+    CallbackOffer,
+    Callbacks,
+    callback_blocked,
+)
 from shopeasy.core.gate import OutputGate, for_live
 from shopeasy.core.gateway import ShopGateway, ShopToolError
 from shopeasy.core.identity import (
@@ -37,13 +44,11 @@ from shopeasy.core.limits import (
 from shopeasy.core.state import CallState, CallStore, Language, ProposalRef
 from shopeasy.observability.events import Observer
 from shopeasy.observability.trace import digest, retrieved
-from shopeasy.shop.rules import HANDOFF_REASONS
 
 log = logging.getLogger(__name__)
 
 # What the brain is asked about the caller's reply (decision 0010).
 NAME_QUESTION = "Is the caller {name}, the holder of this account?"
-CALLBACK_QUESTION = "Does the caller want a person from the shop to call them back?"
 
 # Only explicit final refusals qualify for this shortcut. Questions, conditional language
 # and requests with additional clauses continue through normal intent handling.
@@ -66,73 +71,10 @@ _CANCELLATION_INFORMATION = re.compile(
     re.IGNORECASE,
 )
 
-_DELIVERY_PROBLEM = re.compile(
-    r"\b(?:late|delayed)\b|(?:hasn.t|has not|never) arrived|en retard|(?:مازال|ما زال) ما وصل|تأخر|تعطل",
-    re.IGNORECASE,
-)
-
-_CONDITIONAL_CONSENT = re.compile(
-    r"\b(?:only if|but only|but without|unless|provided that|à condition|seulement si|mais sans|"
-    r"walakin bla|غير إلا|ولكن بلا|بشرط)\b",
-    re.IGNORECASE,
-)
-
-_CALLBACK_WITHDRAWAL = re.compile(
-    r"do not call|don['’]t call|don['’]t want (?:a|the) callback|no callback|ne me rappelez pas|"
-    r"ما تعيطوش ليا|بلا ما تعيطو|ما بغيتش (?:العيطة|الكول باك|تعيطو)",
-    re.IGNORECASE,
-)
-
-_CARRIER_FOLLOWUP_OFFER = re.compile(
-    r"\b(?:would you like|do you want|shall i|may i)\b[^.!?]*\b"
-    r"(?:follow up with|chase|check with|contact) (?:the )?carrier\b[^.!?]*\?",
-    re.IGNORECASE,
-)
-_SPOKEN_CALLBACK_OFFER = re.compile(
-    r"(?:would you like|do you want|souhaitez-vous|voulez-vous|هل تريد|واش|(?:إلى|إلا|يلا) بغيتي|(?:يلا|إلا|إلى) وافقتي)"
-    r"[^.!?؟]*?(?:call ?back|call you|rappel|follow up with the carrier|يتابع|يتصل|[ين]عيط|[ين]تاصل|[ين]تواصل)",
-    re.IGNORECASE,
-)
-
-
-def callback_blocked(text: str) -> bool:
-    """Words that stop a yes to a callback: a condition, or taking it back. They can never make one."""
-    return bool(_CONDITIONAL_CONSENT.search(text) or _CALLBACK_WITHDRAWAL.search(text))
-
-
-_CALLBACK_STATUS_QUESTION = re.compile(
-    r"\b(?:have you|did you|was there|is there|is a callback|will (?:someone|anyone)|when will|"
-    r"est.ce qu.un|avez.vous|quand est.ce|واش (?:حليت(?:و|ي)?|فتحت(?:و|ي)?|تفتحات|غادي يعيط)|إمتى غادي)\b",
-    re.IGNORECASE,
-)
-# Decides whether the brain is asked about a callback, never what the caller answered.
-_TICKET_OR_CALLBACK = re.compile(
-    r"ticket|call|rappel|تيكي|تذكرة|عي\u0651?ط|تا?صل|اتصال|كول باك|\b[tyn]?3[aeiy]{1,3}[t6]", re.IGNORECASE
-)
-
-
-_CALLBACK_DECLINE = re.compile(
-    r"(?:no[,. ]+)?(?:thanks[,. ]+)?(?:i (?:do not|don.t) want a callback|please don.t call me back)"
-    r"|no(?:[ ,]+thank(?:s| you))?"
-    r"|non(?:[ ,]+merci)?|ne me rappelez pas"
-    r"|لا(?:[، ]+شكرا)?|ما تعيطوش ليا"
-)
-
-
-def _declines_callback(text: str) -> bool:
-    return _CALLBACK_DECLINE.fullmatch(text.strip().casefold().rstrip(".! ")) is not None
-
 
 def _withdraws_cancellation(text: str) -> bool:
     text = text.strip().casefold().rstrip(".! ")
     return bool(_CANCELLATION_WITHDRAWAL.fullmatch(text) or _DARIJA_REVERSED_CANCELLATION.search(text))
-
-
-@dataclass
-class CallbackOffer:
-    reason: str
-    issued_turn: int
-    spoken_turn: int | None = None
 
 
 class CallTools:
@@ -161,16 +103,9 @@ class CallTools:
         self.live_dialogue = live_dialogue
         self._intro_requested_at = -1
         self._intro_resumed_at = -1
-        self._callback: str | None = None
-        self._callback_declined_at: int | None = None
-        self._callback_offer: CallbackOffer | None = None
-        self._delivery_attempt: tuple[int, dict] | None = None
-        self._callback_status_at: int | None = None
         self._deferred_shop_request: str | None = None
         self._resumed_shop_request: str | None = None
         self._verified_lookup_at = -1
-        self._ticket_lock = asyncio.Lock()
-        self._reason: str | None = None  # the ticket's reason code
         self._trace_turn = 0  # transcript turns exclude CLI's implicit identity confirmation
         self._lookup: dict = {}
         self._doing = "idle"
@@ -206,7 +141,7 @@ class CallTools:
         self.case_file: dict | None = (
             None  # the verified customer's orders, read once (change A); None: unread
         )
-        self.ticket_summary: str | None = None
+        self.callbacks = Callbacks(self)
 
     @property
     def trace_turn(self) -> int:
@@ -258,9 +193,7 @@ class CallTools:
         self._last_customer_words = text
         self._resumed_shop_request = None
         self._customer_turn_started = time.monotonic()
-        if self._callback_offer and (_declines_callback(text) or _CALLBACK_WITHDRAWAL.search(text)):
-            self._callback_declined_at = self._turns + 1
-            self._callback_offer = None
+        self.callbacks.note_customer_turn(text)
         if text:
             self.said.append(f"customer: {text}")
         if _withdraws_cancellation(text):
@@ -279,11 +212,7 @@ class CallTools:
         self.said.append(f"sara: {text}")
         if text.strip():
             self._last_spoken_at = self._turns
-            if offer := self._callback_offer:
-                if _SPOKEN_CALLBACK_OFFER.search(text):
-                    offer.spoken_turn = self._turns
-                elif offer.spoken_turn == self._turns and text.rstrip().endswith(("?", "؟")):
-                    offer.spoken_turn = None
+            self.callbacks.note_sara(text)
             if (
                 self.state.identity.status == "awaiting_confirmation"
                 and is_identity_question(text, self.state.identity.candidate_first_name)
@@ -358,7 +287,7 @@ class CallTools:
             self.state.identity, phone, found, self.limits.identity_failures_handoff
         )
         if out["status"] == "handoff":
-            out |= await self._ticket("identity_failed")
+            out |= await self.callbacks.ticket("identity_failed")
         if out["status"] == "confirm_name":
             if pending_request_en.strip():
                 self._deferred_shop_request = pending_request_en.strip()
@@ -404,7 +333,7 @@ class CallTools:
                         )
                     if out["status"] == "handoff":
                         self._deferred_shop_request = None
-                        out |= await self._ticket("identity_failed")
+                        out |= await self.callbacks.ticket("identity_failed")
                     return self._done("confirm_identity", started, out, security=True)
                 confirmed = answer == "yes"
         if self.state.identity.status == "awaiting_confirmation" and not await self._answered_since(
@@ -419,8 +348,8 @@ class CallTools:
             self._verified_at = self._turns
             self._last_spoken_at = None
             await self.store.save(self.state)
-            if await self._wants_delivery_callback():
-                ticket = await self._book_delivery_callback(self._turns)
+            if await self.callbacks.wants_delivery():
+                ticket = await self.callbacks.book_delivery(self._turns)
                 if ticket.get("ticket_id"):
                     out["requested_callback"] = ticket["callback"]
             if self._deferred_shop_request:
@@ -433,7 +362,7 @@ class CallTools:
         elif out["status"] in ("not_confirmed", "handoff"):
             self._deferred_shop_request = None
         if out["status"] == "handoff":
-            out |= await self._ticket("identity_failed")
+            out |= await self.callbacks.ticket("identity_failed")
         return self._done(
             "confirm_identity", started, out, security=out["status"] in ("not_confirmed", "handoff")
         )
@@ -515,7 +444,7 @@ class CallTools:
     async def _customer_agreed(self, ref: ProposalRef) -> bool | None:
         """Sara's "confirmed" is not enough: she took "the djellaba one" for a yes (seen in real voice calls).
         The brain reads the customer's words; None means it could not, and nothing runs (decision 0010)."""
-        if _CONDITIONAL_CONSENT.search(self._last_customer_words):
+        if CONDITIONAL_CONSENT.search(self._last_customer_words):
             # A condition changes the terms. Ask for a fresh, unconditional decision.
             return False
         if self.brain is None:  # no brain, no proposals in production: only the action tools' own tests
@@ -639,7 +568,7 @@ class CallTools:
             for proposal_id in [p for p, offered in self._offered_at.items() if offered == turn]:
                 self._remove_proposal(proposal_id)
             if result.get("next_action") == "offer_callback":
-                self._callback_offer = None
+                self.callbacks.offer = None
             if result.get("status") == "answered" and self.exchanges:
                 self.exchanges.pop()
 
@@ -703,7 +632,7 @@ class CallTools:
                 },
             )
             return
-        if self._callback_declined_at == self._turns:
+        if self.callbacks.declined_at == self._turns:
             self._asked_at = self._turns
             yield self._done("ask_brain", started, {"status": "callback_declined"})
             return
@@ -772,7 +701,7 @@ class CallTools:
                     self._emit("ask_brain_progress", {"status": update["status"], "attempt": attempt,
                                                       "doing": self._doing})  # fmt: skip
                 if self._provider_fallback_started and not self._lookup_superseded:
-                    self._callback_offer = CallbackOffer("technical_failure", turn)
+                    self.callbacks.offer = CallbackOffer("technical_failure", turn)
                     self.waiting = False
                     yield self._done(
                         "ask_brain", started, self._unresolved({"status": "provider_unavailable"})
@@ -782,7 +711,7 @@ class CallTools:
             if self._lookup_superseded:
                 yield self._done("ask_brain", started, {"status": "lookup_superseded"})
                 return
-            self._callback_offer = CallbackOffer("technical_failure", turn)
+            self.callbacks.offer = CallbackOffer("technical_failure", turn)
             yield self._done("ask_brain", started, self._unresolved({"status": "timeout"}))
         except asyncio.CancelledError:
             if not self._lookup_superseded:
@@ -816,7 +745,7 @@ class CallTools:
         steps: list[str] = []
         session = None
         call_state = s.for_prompt()
-        if s.ticket_id and self._reason == "delivery_problem":
+        if s.ticket_id and self.callbacks.reason == "delivery_problem":
             call_state["delivery_callback_already_arranged"] = True
         if self._verified_at == turn:
             call_state["identity_confirmed_this_turn"] = True
@@ -880,7 +809,7 @@ class CallTools:
                 raise
             log.exception("brain failed")
             if isinstance(error, LMError):
-                self._callback_offer = CallbackOffer("technical_failure", turn)
+                self.callbacks.offer = CallbackOffer("technical_failure", turn)
                 return self._unresolved({"status": "provider_unavailable"})
             return self._unresolved({"status": "technical_problem"})
         charge_brain_calls(s, self.limits, pred.lm_calls)
@@ -901,7 +830,7 @@ class CallTools:
             self.register_proposal(pred.proposal, offer=pred.answer.say)
             s.active_order_id = pred.proposal.order_id
         answer = pred.answer
-        if answer.next_action == "ask_customer" and _CARRIER_FOLLOWUP_OFFER.search(answer.say):
+        if answer.next_action == "ask_customer" and CARRIER_FOLLOWUP_OFFER.search(answer.say):
             # A specialist can phrase this as a question without setting offer_delivery_callback.
             answer = answer.model_copy(
                 update={"next_action": "offer_callback", "handoff_reason": "delivery_problem"}
@@ -922,7 +851,7 @@ class CallTools:
         if getattr(pred, "failed", False):
             out = self._unresolved(out)
         if checked.answer.next_action == "handoff":  # the ticket comes from code, not from Live's next move
-            ticket = await self._ticket(checked.answer.handoff_reason or "technical_failure")
+            ticket = await self.callbacks.ticket(checked.answer.handoff_reason or "technical_failure")
             if ticket.get("ticket_error"):
                 out = {"status": "ticket_error"}
             else:
@@ -930,12 +859,12 @@ class CallTools:
                 if checked.answer.handoff_reason == "out_of_scope":
                     out["say"] = "Our customer service team handles this request. " + ticket["callback"]
         elif checked.answer.next_action == "offer_callback":
-            if self.state.ticket_id and self._reason == checked.answer.handoff_reason:
+            if self.state.ticket_id and self.callbacks.reason == checked.answer.handoff_reason:
                 out.pop("next_action", None)
                 out.pop("handoff_reason", None)
                 out["callback_already_arranged"] = True
             else:
-                self._callback_offer = CallbackOffer(checked.answer.handoff_reason or "asks_for_human", turn)
+                self.callbacks.offer = CallbackOffer(checked.answer.handoff_reason or "asks_for_human", turn)
         if end_call:
             out["end_call"] = True
         return out
@@ -980,237 +909,9 @@ class CallTools:
             return out | {"offer_human": True}
         return out
 
-    # --- handoff ----------------------------------------------------------------------------------
-
-    async def callback_status(self) -> dict:
-        """Read the callback recorded for this call without opening a ticket."""
-        started = time.perf_counter()
-        self._callback_status_at = self._turns
-        offer = self._callback_offer
-        if self.state.ticket_id:
-            result = (
-                {"status": "ticket_for_different_issue"}
-                if offer and offer.reason == "delivery_problem" and self._reason != offer.reason
-                else {"status": "ticket_created", "callback": self._callback}
-            )
-        elif self.state.customer_id is None and await self._wants_delivery_callback():
-            result = {"status": "callback_request_pending"}
-        elif self._callback_offer:
-            result = {"status": "callback_awaiting_acceptance"}
-        else:
-            result = {"status": "callback_not_requested"}
-        return self._done("callback_status", started, result)
-
     def answered_before_checking(self) -> bool:
         """Sara already spoke to the caller in this turn."""
         return self._last_spoken_at == self._turns
-
-    async def delivery_callback_status_for_reply(self) -> dict | None:
-        """Recover a missed status check using the current delivery callback's recorded state."""
-        offer = self._callback_offer
-        text = self._last_customer_words
-        if (
-            (self._reason == "delivery_problem" or (offer and offer.reason == "delivery_problem"))
-            and self._callback_status_at != self._turns
-            and _CALLBACK_STATUS_QUESTION.search(text)
-            and _TICKET_OR_CALLBACK.search(text)
-            and (await self._reply("callback"))[0] != "yes"
-        ):
-            return await self.callback_status()
-        return None
-
-    def _callback_candidates(self) -> list[str]:
-        candidates = []
-        if self.state.identity.status == "awaiting_confirmation" or self._verified_at == self._turns:
-            candidates.extend(
-                line.removeprefix("customer: ")
-                for line in self.said[: self._identity_prompt_at][-6:]
-                if line.startswith("customer: ")
-            )
-        return [*candidates, self._last_customer_words]
-
-    def _callback_in_play(self) -> bool:
-        """This turn may hold a yes or no to a callback, so it is worth asking the brain."""
-        offer = self._callback_offer
-        asked_at = offer and (offer.spoken_turn if self.live_dialogue else offer.issued_turn)
-        return (asked_at is not None and self._turns > asked_at) or any(
-            _TICKET_OR_CALLBACK.search(line) for line in self._callback_candidates()
-        )
-
-    def _callback_reason(self, default: str) -> str:
-        if self._callback_offer:
-            return self._callback_offer.reason
-        late = any(_DELIVERY_PROBLEM.search(line) for line in self._callback_candidates())
-        return "delivery_problem" if late else default
-
-    async def _wants_delivery_callback(self) -> bool:
-        """The caller asked for a callback about a late delivery, possibly before the name question."""
-        return (
-            self._callback_in_play()
-            and self._callback_reason("asks_for_human") == "delivery_problem"
-            and (await self._reply("callback"))[0] == "yes"
-        )
-
-    def delivery_callback_offer_missing(self) -> bool:
-        offer = self._callback_offer
-        return bool(
-            offer
-            and offer.reason == "delivery_problem"
-            and offer.issued_turn == self._turns
-            and offer.spoken_turn != self._turns
-            and not self.state.ticket_id
-        )
-
-    async def _book_delivery_callback(self, consent_turn: int, *, recovery: bool = False) -> dict | None:
-        """`consent_turn` is the caller turn the brain read as a yes."""
-        async with self._ticket_lock:
-            if self.state.ticket_id:
-                if recovery:
-                    return None
-                if self._reason != "delivery_problem":
-                    return {"different_issue": True}
-                return await self._create_ticket("delivery_problem")
-            if self.state.identity.status == "awaiting_confirmation" or (
-                self.live_dialogue and not self.state.customer_id and self._callback_offer is None
-            ):
-                return {"status": "callback_request_pending"}
-            if self._turns != consent_turn:
-                return {"status": "callback_needs_consent"}
-            attempt = self._delivery_attempt
-            if attempt and attempt[0] == consent_turn:
-                return None if recovery else attempt[1]
-            result = await self._create_ticket("delivery_problem")
-            self._delivery_attempt = consent_turn, result
-            if result.get("ticket_error") and self._turns == consent_turn:
-                self._callback_offer = CallbackOffer("delivery_problem", consent_turn)
-            return result
-
-    async def recover_accepted_callback(self) -> dict | None:
-        """Book a requested callback if the voice model starts replying without a receipt."""
-        if self.state.identity.status == "awaiting_confirmation" or not self._callback_in_play():
-            return None
-        answer, _ = await self._reply("callback")
-        if answer == "no":
-            self._callback_offer = None
-        if answer != "yes":
-            return None
-        reason = self._callback_reason("asks_for_human")
-        started = time.perf_counter()
-        if reason == "delivery_problem":
-            result = await self._book_delivery_callback(self._turns, recovery=True)
-            if result is None or result.get("status"):
-                return None
-        else:
-            async with self._ticket_lock:
-                if self.state.ticket_id:
-                    return None
-                result = await self._create_ticket(reason)
-        if result.get("ticket_id"):
-            self._done("transfer_to_human", started, {"status": "ticket_created", **result})
-        self._emit("callback_recovered", {"reason": reason, "confirmed": bool(result.get("ticket_id"))})
-        return result
-
-    async def transfer_to_human(self, reason: str) -> dict:
-        started = time.perf_counter()
-        if reason not in HANDOFF_REASONS:
-            return self._done(
-                "transfer_to_human", started, {"status": "invalid_reason", "valid": list(HANDOFF_REASONS)}
-            )
-        if reason != "call_time_limit" and (
-            _declines_callback(self._last_customer_words)
-            or _CALLBACK_WITHDRAWAL.search(self._last_customer_words)
-        ):
-            self._callback_offer = None
-            return self._done("transfer_to_human", started, {"status": "callback_declined"})
-        if reason in {"delivery_problem", "asks_for_human", "technical_failure"}:
-            offer = self._callback_offer
-            attempt = self._delivery_attempt
-            if (
-                offer
-                and offer.reason == "delivery_problem"
-                and attempt
-                and attempt[0] == self._turns
-                and attempt[1].get("ticket_error")
-            ):
-                return self._done("transfer_to_human", started, {"status": "ticket_error", **attempt[1]})
-            unanswered = offer and not await self._answered_since(offer.issued_turn)
-            if unanswered and not self._callback_in_play():  # else they asked before it was offered
-                return self._done("transfer_to_human", started, {"status": "wait_for_answer"})
-            answer, _ = await self._reply("callback")
-            if answer == "no":
-                self._callback_offer = None
-                return self._done("transfer_to_human", started, {"status": "callback_declined"})
-            if answer == "unclear" or (answer == "error" and unanswered):
-                status = "wait_for_answer" if unanswered else "callback_needs_consent"
-                return self._done("transfer_to_human", started, {"status": status})
-            # "error" counts as the yes Sara heard: with the brain down, a person is the only help left
-            reason = self._callback_reason(reason)
-        if reason == "delivery_problem":
-            out = await self._book_delivery_callback(self._turns)
-            if out.get("status"):
-                return self._done("transfer_to_human", started, out)
-        else:
-            out = await self._ticket(reason, match_reason=True)
-        if out.get("different_issue"):
-            return self._done("transfer_to_human", started, {"status": "ticket_for_different_issue"})
-        status = "ticket_error" if out.get("ticket_error") else "ticket_created"
-        return self._done("transfer_to_human", started, {"status": status, **out})
-
-    async def _ticket(self, reason: str, *, match_reason: bool = False) -> dict:
-        """One ticket per call; later handoffs reuse it."""
-        async with self._ticket_lock:
-            if match_reason and self.state.ticket_id and self._reason != reason:
-                return {"different_issue": True}
-            return await self._create_ticket(reason)
-
-    async def _create_ticket(self, reason: str) -> dict:
-        if self.state.ticket_id is None:
-            try:
-                t = await self.gateway.create_ticket(
-                    self.state.call_id, self.state.customer_id, reason, self._summary(reason)
-                )
-            except Exception as e:
-                log.error("ticket creation failed: %s", e)
-                return {"ticket_id": None, "ticket_error": True}
-            self.state.ticket_id, self.state.outcome = t["ticket_id"], "handoff"
-            self._reason = reason
-            self._callback = t["callback"]
-            self._emit("handoff", {"reason": reason, "ticket_id": t["ticket_id"]})
-            await self.store.save(self.state)
-        return {"ticket_id": self.state.ticket_id, "callback": self._callback}
-
-    async def finish(self) -> None:
-        """After the call: replace the ticket's template summary with the staff note (EN + FR, masked).
-        On failure the template stays."""
-        s = self.state
-        if s.ticket_id is None or self.summarizer is None:
-            return
-        try:
-            note = await self.summarizer.acall(
-                reason=self._reason or "technical_failure",
-                call_state=s.for_prompt() | {"counters": s.counters.model_dump()},
-                exchanges=self.exchanges[-10:],
-            )
-            if self.gate:
-                note = self.gate.mask(note)[0]
-            await self.gateway.set_ticket_summary(s.call_id, s.ticket_id, note)
-            self.ticket_summary = note
-        except Exception as e:  # the template summary is still on the ticket
-            log.warning("ticket summary failed for %s: %s", s.call_id, e)
-
-    def _summary(self, reason: str) -> str:
-        # the summary until the call ends; then `finish()` writes the DSPy staff note (EN + FR)
-        s = self.state
-        last = next((e["request"] for e in reversed(self.exchanges) if "request" in e), None)
-        who = (
-            f"verified customer {s.customer_id} ({s.identity.first_name})"
-            if s.customer_id
-            else "unverified caller"
-        )
-        return (
-            f"Reason: {reason}. Caller: {who}. Language: {s.language or 'unknown'}. "
-            f"Goal: {s.goal or last or 'not stated'}. Active order: {s.active_order_id or 'none'}."
-        )
 
 
 def _unfinished_turn(

@@ -257,7 +257,7 @@ async def _run_call(websocket: WebSocket, rt: Runtime, state: CallState) -> None
             await rt.store.end(state.call_id, "hung_up")
         except Exception:  # the shop's row is not updated; the note, the audio and the log below still are
             logger.exception("Call record not saved for %s", state.call_id)
-        await tools.finish()  # the staff note for a handoff ticket, once the caller is gone
+        await tools.callbacks.finish()  # the staff note for a handoff ticket, once the caller is gone
         try:
             if recorder and (audio := await asyncio.to_thread(recorder.save)):
                 tools._emit("audio_saved", audio)

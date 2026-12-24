@@ -16,7 +16,8 @@ import yaml
 
 from shopeasy.brain.brain import build_brain
 from shopeasy.config.settings import REPO_ROOT, load_settings
-from shopeasy.core.live_tools import CALLBACK_QUESTION, NAME_QUESTION, callback_blocked
+from shopeasy.core.callbacks import CALLBACK_QUESTION, callback_blocked
+from shopeasy.core.live_tools import NAME_QUESTION
 
 DATASET = REPO_ROOT / "evals" / "datasets" / "replies.yaml"
 OFFER = ["customer: علاش تأخر التوصيل؟", "sara: إلى بغيتي نطلب من شي واحد من الفريق يعيط ليك؟"]

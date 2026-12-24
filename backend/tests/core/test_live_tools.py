@@ -195,10 +195,10 @@ async def test_shop_refusal_and_transport_failure(setup):
 
 async def test_transfer_to_human(setup):
     tools, gw, _, _ = setup
-    assert (await tools.transfer_to_human("because"))["status"] == "invalid_reason"
+    assert (await tools.callbacks.transfer_to_human("because"))["status"] == "invalid_reason"
     await verified(tools)
     tools.state.goal = "refund for a double charge"
-    out = await tools.transfer_to_human("payment_dispute")
+    out = await tools.callbacks.transfer_to_human("payment_dispute")
     assert out["status"] == "ticket_created" and out["ticket_id"] == "TK-1"
     customer, reason, summary = gw.tickets[0]
     assert (customer, reason) == ("C001", "payment_dispute") and "double charge" in summary
@@ -233,7 +233,7 @@ async def test_end_to_end_with_the_real_mcp_servers(apps, tokens, tmp_path):
     assert out["status"] == "done" and out["order_status"] == "cancelled"
     assert shop.conn.execute("SELECT status FROM orders WHERE id = ?", (order,)).fetchone()[0] == "cancelled"
 
-    ticket = await tools.transfer_to_human("asks_for_human")
+    ticket = await tools.callbacks.transfer_to_human("asks_for_human")
     assert (
         shop.conn.execute("SELECT customer_id FROM tickets WHERE id = ?", (ticket["ticket_id"],)).fetchone()[
             0
@@ -482,21 +482,22 @@ async def test_long_delivery_answer_preserves_callback_and_waits_for_acceptance(
            "colleague to follow up with the carrier and call you back.")  # fmt: skip
     answer = BrainAnswer(say=say, next_action="offer_callback", handoff_reason="delivery_problem")
     tools = tools_with(setup, FakeBrain(answer), dataclasses.replace(LIMITS, answer_wait_s=0.01))
-    assert await tools.callback_status() == {"status": "callback_not_requested"}
+    assert await tools.callbacks.status() == {"status": "callback_not_requested"}
     result = (await updates(tools))[-1]
     assert result["say"] == say
     assert result["next_action"] == "offer_callback" and result["handoff_reason"] == "delivery_problem"
-    assert await tools.callback_status() == {"status": "callback_awaiting_acceptance"}
+    assert await tools.callbacks.status() == {"status": "callback_awaiting_acceptance"}
     assert not setup[1].tickets
-    assert (await tools.transfer_to_human("delivery_problem"))["status"] == "wait_for_answer"
+    assert (await tools.callbacks.transfer_to_human("delivery_problem"))["status"] == "wait_for_answer"
     assert not setup[1].tickets
     tools.note_customer_turn("Yes, please have a colleague call me back.")
     first, second = await asyncio.gather(
-        tools.transfer_to_human("delivery_problem"), tools.transfer_to_human("delivery_problem")
+        tools.callbacks.transfer_to_human("delivery_problem"),
+        tools.callbacks.transfer_to_human("delivery_problem"),
     )
     assert first == second and first["status"] == "ticket_created"
     assert len(setup[1].tickets) == 1 and setup[1].tickets[0][1] == "delivery_problem"
-    assert await tools.callback_status() == {"status": "ticket_created", "callback": first["callback"]}
+    assert await tools.callbacks.status() == {"status": "ticket_created", "callback": first["callback"]}
 
 
 @pytest.mark.parametrize("live_dialogue", [False, True])
@@ -507,18 +508,18 @@ async def test_pending_delivery_callback_status_and_verification_share_one_ticke
     tools.live_dialogue = live_dialogue
     tools.note_customer_turn(asked)
     if live_dialogue:
-        pending = await tools.transfer_to_human("delivery_problem")
+        pending = await tools.callbacks.transfer_to_human("delivery_problem")
         assert pending["status"] == "callback_request_pending" and not gateway.tickets
     tools.note_customer_turn("0612345678")
     await tools.verify_customer("0612345678")
     tools.note_sara("واش معاك ياسمين؟")
     tools.note_customer_turn(named)
-    assert await tools.callback_status() == {"status": "callback_request_pending"}
+    assert await tools.callbacks.status() == {"status": "callback_request_pending"}
     assert not gateway.tickets
     verified = await tools.confirm_identity(True)
     assert verified["status"] == "verified" and verified["requested_callback"]
-    assert (await tools.callback_status())["status"] == "ticket_created"
-    assert (await tools.transfer_to_human("delivery_problem"))["status"] == "ticket_created"
+    assert (await tools.callbacks.status())["status"] == "ticket_created"
+    assert (await tools.callbacks.transfer_to_human("delivery_problem"))["status"] == "ticket_created"
     assert len(gateway.tickets) == 1
 
 
@@ -538,7 +539,7 @@ async def test_explicit_delivery_callback_survives_verification_and_a_same_turn_
     await tools.confirm_identity(True)
     [offer] = [out async for out in tools.ask_brain("Check the order", "yes", "en")]
     assert offer["next_action"] == "offer_callback"
-    created = await tools.transfer_to_human("delivery_problem")
+    created = await tools.callbacks.transfer_to_human("delivery_problem")
     assert created["status"] == "ticket_created"
     assert len(setup[1].tickets) == 1
 
@@ -554,8 +555,8 @@ async def test_explicit_callback_decline_creates_no_ticket_even_if_live_calls_th
     )
     await updates(tools)
     tools.note_customer_turn("No, thanks. I do not want a callback.")
-    assert await tools.transfer_to_human("delivery_problem") == {"status": "callback_declined"}
-    assert await tools.callback_status() == {"status": "callback_not_requested"}
+    assert await tools.callbacks.transfer_to_human("delivery_problem") == {"status": "callback_declined"}
+    assert await tools.callbacks.status() == {"status": "callback_not_requested"}
     assert [r async for r in tools.ask_brain("Record callback preference", "No thanks", "en")] == [
         {"status": "callback_declined"}
     ]
@@ -566,10 +567,12 @@ async def test_explicit_callback_decline_creates_no_ticket_even_if_live_calls_th
 async def test_unrelated_ticket_does_not_confirm_a_new_callback(setup):
     tools, gateway, _, _ = setup
     tools.note_customer_turn("I need a callback about a double charge.")
-    first = await tools.transfer_to_human("payment_dispute")
+    first = await tools.callbacks.transfer_to_human("payment_dispute")
     assert first["status"] == "ticket_created"
     tools.note_customer_turn("Can someone also call me about the late delivery?")
-    assert await tools.transfer_to_human("delivery_problem") == {"status": "ticket_for_different_issue"}
+    assert await tools.callbacks.transfer_to_human("delivery_problem") == {
+        "status": "ticket_for_different_issue"
+    }
     assert len(gateway.tickets) == 1
 
 
@@ -669,10 +672,10 @@ async def test_provider_failure_offers_a_callback_without_creating_a_ticket(setu
 
     tools = tools_with(setup, Unavailable())
     assert (await updates(tools))[0] == {"status": "provider_unavailable"}
-    assert await tools.transfer_to_human("technical_failure") == {"status": "wait_for_answer"}
+    assert await tools.callbacks.transfer_to_human("technical_failure") == {"status": "wait_for_answer"}
     assert setup[1].tickets == []
     tools.note_customer_turn("Yes, please call me back.")
-    assert (await tools.transfer_to_human("technical_failure"))["status"] == "ticket_created"
+    assert (await tools.callbacks.transfer_to_human("technical_failure"))["status"] == "ticket_created"
     assert len(setup[1].tickets) == 1
 
 
@@ -931,16 +934,16 @@ async def test_finish_writes_a_masked_staff_note_on_the_ticket(setup):
     )
     await updates(t, request="I was charged twice")
     assert "Goal: I was charged twice" in gw.tickets[0][2]  # the template, during the call
-    await t.finish()
+    await t.callbacks.finish()
     [kw] = summarizer.calls
     assert kw["reason"] == "payment_dispute" and kw["exchanges"][0]["request"] == "I was charged twice"
-    assert written[0][0] == "TK-1" and "0612345678" not in written[0][1] and t.ticket_summary
+    assert written[0][0] == "TK-1" and "0612345678" not in written[0][1] and t.callbacks.ticket_summary
 
     broken = CallTools(tools.state, tools.store, gw, LIMITS, summarizer=FakeSummarizer(RuntimeError("down")))
-    await broken.finish()  # no crash; the template stays
+    await broken.callbacks.finish()  # no crash; the template stays
     no_ticket = FakeSummarizer()
     tools.state.ticket_id = None
-    await CallTools(tools.state, tools.store, gw, LIMITS, summarizer=no_ticket).finish()
+    await CallTools(tools.state, tools.store, gw, LIMITS, summarizer=no_ticket).callbacks.finish()
     assert no_ticket.calls == []
 
 
@@ -962,9 +965,9 @@ async def test_every_handoff_reason_ends_in_a_ticket_in_the_shop(reason, apps, t
         assert (await updates(call))[-1]["status"] == "timeout"
         assert call.state.ticket_id is None
         call.note_customer_turn("Yes, please call me back.")
-        out = await call.transfer_to_human(reason)
+        out = await call.callbacks.transfer_to_human(reason)
     elif reason == "call_time_limit":  # what LiveCall does at 15 minutes (tests/live/test_sara.py)
-        out = await tools().transfer_to_human(reason)
+        out = await tools().callbacks.transfer_to_human(reason)
     else:  # the brain's supervisor hands off (brain evals check it picks the right code)
         answer = BrainAnswer(say="A colleague will call you.", next_action="handoff", handoff_reason=reason)
         out = (await updates(tools(FakeBrain(answer))))[-1]
@@ -1202,18 +1205,18 @@ async def test_delivery_offer_waits_for_consent_and_keeps_reason(setup):
     acceptance, on_condition = "صراحة بغيت.", "نقبل العيطة بشرط تعيطو ليا اليوم."
     tools = tools_with(setup, FakeBrain(answer, reads={acceptance: "yes", on_condition: "yes"}))
     tools.note_customer_turn("علاش تأخر التوصيل، واش فتحتو ليا تيكي؟")
-    assert (await tools.transfer_to_human("asks_for_human"))["status"] == "callback_needs_consent"
+    assert (await tools.callbacks.transfer_to_human("asks_for_human"))["status"] == "callback_needs_consent"
     await updates(tools)
     tools.note_customer_turn("Will someone call me back?")
-    assert (await tools.transfer_to_human("asks_for_human"))["status"] == "callback_needs_consent"
+    assert (await tools.callbacks.transfer_to_human("asks_for_human"))["status"] == "callback_needs_consent"
     tools.note_customer_turn("Yes, but only if you can call today.")
-    assert await tools.recover_accepted_callback() is None
+    assert await tools.callbacks.recover_accepted() is None
     tools.note_customer_turn(on_condition)  # the brain misses the condition: the word list blocks it
-    assert await tools.recover_accepted_callback() is None
+    assert await tools.callbacks.recover_accepted() is None
     assert not setup[1].tickets
     tools.note_customer_turn(acceptance)
-    assert (await tools.recover_accepted_callback())["ticket_id"]
-    assert (await tools.transfer_to_human("asks_for_human"))["status"] == "ticket_created"
+    assert (await tools.callbacks.recover_accepted())["ticket_id"]
+    assert (await tools.callbacks.transfer_to_human("asks_for_human"))["status"] == "ticket_created"
     assert [ticket[1] for ticket in setup[1].tickets] == ["delivery_problem"]
 
 
@@ -1237,15 +1240,15 @@ async def test_live_delivery_consent_with_status_and_timing_questions(setup, rep
     tools.note_sara("إلى بغيتي نطلب من شي واحد من الفريق يعيط ليك؟")
     tools.note_customer_turn(reply)
 
-    result = await tools.recover_accepted_callback()
+    result = await tools.callbacks.recover_accepted()
     if read == "yes":
         assert result and result["ticket_id"]
-        assert (await tools.transfer_to_human("asks_for_human"))["ticket_id"] == result["ticket_id"]
+        assert (await tools.callbacks.transfer_to_human("asks_for_human"))["ticket_id"] == result["ticket_id"]
         assert [ticket[1] for ticket in setup[1].tickets] == ["delivery_problem"]
     else:
         assert result is None
         refused = {"no": "callback_declined", "unclear": "callback_needs_consent"}[read]
-        assert (await tools.transfer_to_human("delivery_problem"))["status"] == refused
+        assert (await tools.callbacks.transfer_to_human("delivery_problem"))["status"] == refused
         assert not setup[1].tickets
 
 
@@ -1269,7 +1272,7 @@ async def test_carrier_followup_question_keeps_delivery_reason_on_both_paths(set
     await updates(tools)
     tools.note_customer_turn("Yes, and when will someone call?")
     recovered, called = await asyncio.gather(
-        tools.recover_accepted_callback(), tools.transfer_to_human("asks_for_human")
+        tools.callbacks.recover_accepted(), tools.callbacks.transfer_to_human("asks_for_human")
     )
     assert recovered and recovered["ticket_id"] == called["ticket_id"]
     assert [ticket[1] for ticket in setup[1].tickets] == ["delivery_problem"]
@@ -1288,8 +1291,8 @@ async def test_callback_status_question_after_offer_does_not_book(setup):
     )
     await updates(tools)
     tools.note_customer_turn("When will someone call?")
-    assert await tools.recover_accepted_callback() is None
-    assert (await tools.transfer_to_human("delivery_problem"))["status"] == "callback_needs_consent"
+    assert await tools.callbacks.recover_accepted() is None
+    assert (await tools.callbacks.transfer_to_human("delivery_problem"))["status"] == "callback_needs_consent"
     assert not setup[1].tickets
 
 
@@ -1304,7 +1307,7 @@ async def test_short_live_yes_requires_a_spoken_callback_offer(setup, offer_spok
     assert offer["next_action"] == "offer_callback"
     tools.note_sara("Would you like a callback?" if offer_spoken else "Did you get the tracking message?")
     tools.note_customer_turn("Yes.")
-    receipt = await tools.recover_accepted_callback()
+    receipt = await tools.callbacks.recover_accepted()
     assert bool(receipt) == offer_spoken
     assert bool(setup[1].tickets) == offer_spoken
 
@@ -1325,20 +1328,20 @@ async def test_delivery_booking_failure_requires_a_new_caller_turn_before_retry(
 
     monkeypatch.setattr(gateway, "create_ticket", fail_once)
     tools.note_customer_turn("Yes, and when will someone call?")
-    recovered = await tools.recover_accepted_callback()
+    recovered = await tools.callbacks.recover_accepted()
     assert recovered["ticket_error"]
-    assert (await tools.transfer_to_human("delivery_problem"))["status"] == "ticket_error"
+    assert (await tools.callbacks.transfer_to_human("delivery_problem"))["status"] == "ticket_error"
     assert len(attempts) == 1 and not gateway.tickets
 
     tools.note_customer_turn("I want a callback.")
-    assert (await tools.transfer_to_human("delivery_problem"))["status"] == "ticket_created"
+    assert (await tools.callbacks.transfer_to_human("delivery_problem"))["status"] == "ticket_created"
     assert len(attempts) == 2 and len(gateway.tickets) == 1
 
 
 async def test_delivery_callback_tool_requires_consent_without_an_offer(setup):
     tools = tools_with(setup, FakeBrain())
     tools.note_customer_turn("My delivery is late.")
-    assert (await tools.transfer_to_human("delivery_problem"))["status"] == "callback_needs_consent"
+    assert (await tools.callbacks.transfer_to_human("delivery_problem"))["status"] == "callback_needs_consent"
     assert not setup[1].tickets
 
 
@@ -1346,11 +1349,11 @@ async def test_recovers_standalone_callback_without_a_prior_offer(setup):
     words = "ما عنديش الرقم دابا، واش ممكن شي واحد يعيّط ليا من بعد ونكمّلو؟"
     tools = tools_with(setup, FakeBrain(reads={words: "yes"}))
     tools.note_customer_turn("واش غادي يعيط ليا شي حد من عندكم؟")
-    assert await tools.recover_accepted_callback() is None
+    assert await tools.callbacks.recover_accepted() is None
     tools.note_customer_turn(words)
-    assert (await tools.recover_accepted_callback())["ticket_id"]
+    assert (await tools.callbacks.recover_accepted())["ticket_id"]
     assert [ticket[1] for ticket in setup[1].tickets] == ["asks_for_human"]
-    assert (await tools.transfer_to_human("asks_for_human"))["status"] == "ticket_created"
+    assert (await tools.callbacks.transfer_to_human("asks_for_human"))["status"] == "ticket_created"
     assert len(setup[1].tickets) == 1
 
 
@@ -1358,15 +1361,15 @@ async def test_a_turn_about_something_else_never_asks_the_brain_about_a_callback
     brain = FakeBrain()
     tools = tools_with(setup, brain)
     tools.note_customer_turn("How much is delivery?")
-    assert await tools.recover_accepted_callback() is None and not brain.questions
+    assert await tools.callbacks.recover_accepted() is None and not brain.questions
 
 
 async def test_a_ticket_still_opens_when_the_brain_is_down_but_only_if_sara_asks_for_it(setup):
     words = "Yes, please call me back."
     tools = tools_with(setup, FakeBrain(reads={words: ConnectionError("provider down")}))
     tools.note_customer_turn(words)
-    assert await tools.recover_accepted_callback() is None and not setup[1].tickets
-    assert (await tools.transfer_to_human("technical_failure"))["status"] == "ticket_created"
+    assert await tools.callbacks.recover_accepted() is None and not setup[1].tickets
+    assert (await tools.callbacks.transfer_to_human("technical_failure"))["status"] == "ticket_created"
 
 
 async def test_lookup_stops_retry_when_the_original_turn_has_too_little_time(setup):

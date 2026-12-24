@@ -803,7 +803,7 @@ def live_tools(call: CallTools) -> list:
         Use asks_for_human for a requested support callback to supply missing bank details.
         Use payment_dispute only when the caller disputes a payment.
         Returns ticket_created with callback (tell them) · wait_for_answer · ticket_error · invalid_reason."""
-        out = _for_sara(call, await call.transfer_to_human(reason))
+        out = _for_sara(call, await call.callbacks.transfer_to_human(reason))
         if out["status"] == "wait_for_answer":
             out["next"] = NEXT["callback_needs_consent"]
         return out
@@ -811,7 +811,7 @@ def live_tools(call: CallTools) -> list:
     async def callback_status() -> dict:
         """Check whether a ticket or callback already exists for this call. Use on status questions.
         This only reads the current status. It does not create a ticket."""
-        out = _for_sara(call, await call.callback_status())
+        out = _for_sara(call, await call.callbacks.status())
         if call.answered_before_checking() and not call.state.ticket_id:
             out["next"] = "You already told the caller this. Say nothing more and wait for their reply."
         return out

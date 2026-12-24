@@ -1193,5 +1193,5 @@ async def test_a_ticket_question_is_answered_once(tmp_path):
         assert "no ticket has been opened" in (await status())["next"]
         c.tools.note_sara("No ticket is open yet.")
         assert "Say nothing more" in (await status())["next"]
-        c.tools.state.ticket_id, c.tools._callback = "TK-1", "within 24 hours"
+        c.tools.state.ticket_id, c.tools.callbacks._window = "TK-1", "within 24 hours"
         assert "within 24 hours" in (await status())["next"]  # a booked callback is always reported

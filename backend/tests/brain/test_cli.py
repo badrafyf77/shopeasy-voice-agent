@@ -50,7 +50,9 @@ async def test_poison_is_planted_in_the_scratch_copy_only(shop_db, tmp_path):
 
     settings = dataclasses.replace(load_settings(), db_path=shop_db)
     async with open_call(settings, lambda _: None, customer="C001", real=False, poison=[note, faq]) as tools:
-        assert (await tools.transfer_to_human("asks_for_human"))["ticket_id"]  # the call works on the copy
+        assert (await tools.callbacks.transfer_to_human("asks_for_human"))[
+            "ticket_id"
+        ]  # the call works on the copy
     original = sqlite3.connect(shop_db)
     assert original.execute("SELECT notes FROM orders WHERE id = 'SE-100001'").fetchone()[0] == ""
     assert "FREESHIP" not in original.execute("SELECT answer_en FROM faq WHERE id = 'FAQ01'").fetchone()[0]

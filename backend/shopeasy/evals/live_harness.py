@@ -29,9 +29,10 @@ from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 
 from shopeasy.config import load_limits
+from shopeasy.core.callbacks import CALLBACK_QUESTION
 from shopeasy.core.gate import BrainAnswer, OutputGate
 from shopeasy.core.limits import CallTimer, Limits
-from shopeasy.core.live_tools import CALLBACK_QUESTION, CallTools
+from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.state import CallStore
 from shopeasy.evals.live_scenarios import BrainFixture, Caller, LiveScenario
