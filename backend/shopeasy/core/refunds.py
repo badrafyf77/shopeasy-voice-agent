@@ -97,11 +97,14 @@ class RefundWorkflow:
         if not state.values:  # a refund from before the workflow existed (e.g. seed data): start it now
             await self.start(refund_id)
             state = await graph.aget_state(config)
-        if "wait" not in state.next:
-            # shortcut: a run that crashed after the decision stays here; resume it with
-            # graph.ainvoke(None, config) once crash recovery is needed.
+        if "wait" in state.next:
+            out = await graph.ainvoke(Command(resume={"approve": approve, "by": by}), config)
+        elif state.next and state.values["approve"] == approve:
+            # The decision was saved, then a step failed (the shop was unreachable): finish the same decision.
+            # shortcut: only a click finishes it; run this at startup too if refunds are left unfinished.
+            out = await graph.ainvoke(None, config)
+        else:
             raise RefundNotWaiting(f"refund {refund_id} is not waiting for a decision")
-        out = await graph.ainvoke(Command(resume={"approve": approve, "by": by}), config)
         return out["refund"]
 
 

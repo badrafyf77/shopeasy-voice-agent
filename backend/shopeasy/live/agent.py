@@ -386,17 +386,15 @@ _CANCELLATION_OFFER = {
 _UNNAMED_ORDER = {"en": "this order", "fr": "cette commande", "darija": "هاد الكوموند"}
 
 
-def _cancellation_offer(facts: list[str], language: str | None) -> str:
-    """The cancellation offer in the caller's language, from the facts the brain's code wrote (`_proposal_facts`)."""
-    text = " ".join(facts)
-    prepared = re.search(r"The cancellation for (?:your (.+?) order|this order) is prepared", text)
-    if not prepared or language not in _CANCELLATION_OFFER:
+def _cancellation_offer(terms: dict | None, language: str | None) -> str:
+    """The cancellation offer in the caller's language, from the shop's terms (`gate.ActionTerms`)."""
+    if terms is None or language not in _CANCELLATION_OFFER:
         return ""
     ready, refund, cash, question = _CANCELLATION_OFFER[language]
-    parts = [ready.format(item=prepared[1] or _UNNAMED_ORDER[language])]
-    if amount := re.search(r"The (\S+) DH refund to the same card would need approval", text):
-        parts.append(refund.format(amount=amount[1]))
-    elif "cash-on-delivery" in text:
+    parts = [ready.format(item=terms.get("item") or _UNNAMED_ORDER[language])]
+    if "refund_dh" in terms:
+        parts.append(refund.format(amount=terms["refund_dh"]))
+    elif terms.get("cash_on_delivery"):
         parts.append(cash)
     return " ".join([*parts, question])
 
@@ -451,18 +449,18 @@ def _must_say(call: CallTools, out: dict) -> list[str]:
             f"the return is STILL OPEN, last day {_day(quote['deadline'])}",
             f"net refund {quote['refund_after_inspection_dh']} DH {fee}",
         ]
-    points = []
-    if action == "confirm_action":
-        if status := re.search(r"order is (.+?) and has not shipped yet", text):
-            points.append(f"the order is {status[1]} and has not shipped yet")
-        if amount := re.search(r"The (\S+) DH refund to the same card would need approval", text):
-            points.append(f"only the {amount[1]} DH refund to the same card needs approval")
-        if terms := re.search(r"would be (\S+) DH via (.+?), after deducting the (\S+) DH pickup fee", text):
-            points += [
-                f"net refund {terms[1]} DH via {terms[2]}",
-                f"{terms[3]} DH pickup fee already deducted",
-                "paid after inspection and approval",
-            ]
+    terms = out.get("terms")
+    if action != "confirm_action" or not terms:
+        return []
+    if "pickup_fee_dh" in terms:
+        return [
+            f"net refund {terms['refund_dh']} DH via {terms['refund_to']}",
+            f"{terms['pickup_fee_dh']} DH pickup fee already deducted",
+            "paid after inspection and approval",
+        ]
+    points = [f"the order is {terms['status']} and has not shipped yet"] if "status" in terms else []
+    if "refund_dh" in terms:
+        points.append(f"only the {terms['refund_dh']} DH refund to {terms['refund_to']} needs approval")
     return points
 
 
@@ -523,7 +521,7 @@ def _for_sara(call: CallTools, out: dict) -> dict:
                     "only after submission."
                 )
             if proposal and proposal.type == "cancellation":
-                if offer := _cancellation_offer(out.get("facts", []), call.state.language):
+                if offer := _cancellation_offer(out.get("terms"), call.state.language):
                     out.pop("say", None)
                     out["next"] = (
                         "First answer any separate question, such as the status or a delivery date, from facts in one short "
@@ -621,7 +619,8 @@ def live_tools(call: CallTools) -> list:
         Anything that is not an answer, like a new question, is not a yes: ask again instead of calling this.
         Returns status: verified · not_confirmed (ask for the phone number again) · handoff (tell them
         the callback) · no_pending_check · wait_for_answer (the caller has not answered yet: wait for
-        their answer, then call again)."""
+        their answer, then call again) · technical_problem (apologize and ask the name question again; with
+        offer_human: true, offer that a person calls them back)."""
         out = _for_sara(call, await call.confirm_identity(confirmed))
         if out["status"] == "wait_for_answer":
             out["next"] = (
@@ -693,8 +692,7 @@ def live_tools(call: CallTools) -> list:
         if (
             out.get("status") == "answered"
             and not out.get("next_action")
-            and any(f.startswith("The cancelled order (") for f in facts)
-            and any(f.startswith("The returned item (") for f in facts)
+            and {r["subject"] for r in out.get("refund_facts", [])} == {"cancelled order", "returned item"}
         ):
             out["next"] = (
                 "Give two short clauses, one per refund. Say both amounts and their respective statuses. "
@@ -794,6 +792,7 @@ def live_tools(call: CallTools) -> list:
                     "and the date."
                 )
             out["must_say"] = points  # last, so nothing follows it
+        out.pop("terms", None)  # already in facts, next and must_say
         return out
 
     async def transfer_to_human(reason: HandoffReason) -> dict:
@@ -809,10 +808,10 @@ def live_tools(call: CallTools) -> list:
             out["next"] = NEXT["callback_needs_consent"]
         return out
 
-    def callback_status() -> dict:
+    async def callback_status() -> dict:
         """Check whether a ticket or callback already exists for this call. Use on status questions.
         This only reads the current status. It does not create a ticket."""
-        out = _for_sara(call, call.callback_status())
+        out = _for_sara(call, await call.callback_status())
         if call.answered_before_checking() and not call.state.ticket_id:
             out["next"] = "You already told the caller this. Say nothing more and wait for their reply."
         return out

@@ -11,6 +11,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-ins
 COPY backend ./backend
 COPY config ./config
 COPY docs/shop-docs ./docs/shop-docs
+COPY evals/rubrics ./evals/rubrics
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"

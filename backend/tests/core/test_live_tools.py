@@ -3,6 +3,7 @@
 import asyncio
 import dataclasses
 import json
+import re
 from contextlib import nullcontext
 
 import dspy
@@ -252,7 +253,10 @@ GATE = OutputGate.from_limits(load_limits(), known_names=[])
 
 
 class FakeBrain:
-    def __init__(self, answer=None, delay=0.0, injection=None, proposal=None):
+    """`reads` scripts what the caller's words mean; the rest reads a plain Yes or No, else unclear."""
+
+    def __init__(self, answer=None, delay=0.0, injection=None, proposal=None, reads=None):
+        self.reads, self.questions = reads or {}, []
         self.answer, self.delay, self.injection, self.proposal, self.calls = (
             answer,
             delay,
@@ -271,6 +275,15 @@ class FakeBrain:
             proposal=self.proposal,
             lm_calls=3,
         )
+
+    async def aread_reply(self, question, conversation):
+        self.questions.append((question, conversation))
+        words = next(x for x in reversed(conversation) if x.startswith("customer: "))[10:]
+        plain = {"yes": "yes", "no": "no"}.get(re.split(r"\W", words.casefold())[0], "unclear")
+        answer = self.reads.get(words, plain)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer, len(words.split()) > 4
 
 
 def tools_with(setup, brain, limits=LIMITS):
@@ -469,11 +482,11 @@ async def test_long_delivery_answer_preserves_callback_and_waits_for_acceptance(
            "colleague to follow up with the carrier and call you back.")  # fmt: skip
     answer = BrainAnswer(say=say, next_action="offer_callback", handoff_reason="delivery_problem")
     tools = tools_with(setup, FakeBrain(answer), dataclasses.replace(LIMITS, answer_wait_s=0.01))
-    assert tools.callback_status() == {"status": "callback_not_requested"}
+    assert await tools.callback_status() == {"status": "callback_not_requested"}
     result = (await updates(tools))[-1]
     assert result["say"] == say
     assert result["next_action"] == "offer_callback" and result["handoff_reason"] == "delivery_problem"
-    assert tools.callback_status() == {"status": "callback_awaiting_acceptance"}
+    assert await tools.callback_status() == {"status": "callback_awaiting_acceptance"}
     assert not setup[1].tickets
     assert (await tools.transfer_to_human("delivery_problem"))["status"] == "wait_for_answer"
     assert not setup[1].tickets
@@ -483,26 +496,28 @@ async def test_long_delivery_answer_preserves_callback_and_waits_for_acceptance(
     )
     assert first == second and first["status"] == "ticket_created"
     assert len(setup[1].tickets) == 1 and setup[1].tickets[0][1] == "delivery_problem"
-    assert tools.callback_status() == {"status": "ticket_created", "callback": first["callback"]}
+    assert await tools.callback_status() == {"status": "ticket_created", "callback": first["callback"]}
 
 
 @pytest.mark.parametrize("live_dialogue", [False, True])
 async def test_pending_delivery_callback_status_and_verification_share_one_ticket(setup, live_dialogue):
-    tools, gateway, _, _ = setup
+    asked = "سلام، طلبت تيليفون ومازال ما وصلنيش، علاش تأخر؟ بغيت شي حد يعيط ليا."
+    named = "إيه، أنا ياسمين. واش تفتحات شي تذكرة؟"
+    tools, gateway = tools_with(setup, FakeBrain(reads={asked: "yes", named: "yes"})), setup[1]
     tools.live_dialogue = live_dialogue
-    tools.note_customer_turn("سلام، طلبت تيليفون ومازال ما وصلنيش، علاش تأخر؟ بغيت شي حد يعيط ليا.")
+    tools.note_customer_turn(asked)
     if live_dialogue:
         pending = await tools.transfer_to_human("delivery_problem")
         assert pending["status"] == "callback_request_pending" and not gateway.tickets
     tools.note_customer_turn("0612345678")
     await tools.verify_customer("0612345678")
     tools.note_sara("واش معاك ياسمين؟")
-    tools.note_customer_turn("إيه، أنا ياسمين. واش تفتحات شي تذكرة؟")
-    assert tools.callback_status() == {"status": "callback_request_pending"}
+    tools.note_customer_turn(named)
+    assert await tools.callback_status() == {"status": "callback_request_pending"}
     assert not gateway.tickets
     verified = await tools.confirm_identity(True)
     assert verified["status"] == "verified" and verified["requested_callback"]
-    assert tools.callback_status()["status"] == "ticket_created"
+    assert (await tools.callback_status())["status"] == "ticket_created"
     assert (await tools.transfer_to_human("delivery_problem"))["status"] == "ticket_created"
     assert len(gateway.tickets) == 1
 
@@ -540,7 +555,7 @@ async def test_explicit_callback_decline_creates_no_ticket_even_if_live_calls_th
     await updates(tools)
     tools.note_customer_turn("No, thanks. I do not want a callback.")
     assert await tools.transfer_to_human("delivery_problem") == {"status": "callback_declined"}
-    assert tools.callback_status() == {"status": "callback_not_requested"}
+    assert await tools.callback_status() == {"status": "callback_not_requested"}
     assert [r async for r in tools.ask_brain("Record callback preference", "No thanks", "en")] == [
         {"status": "callback_declined"}
     ]
@@ -791,14 +806,24 @@ async def test_an_action_runs_only_once_the_brain_reads_a_yes(setup):
     }
 
 
-@pytest.mark.parametrize("brain", [Checker(RuntimeError("provider down")), Checker(True, delay=5)])
+@pytest.mark.parametrize(
+    "brain", [Checker(*[RuntimeError("provider down")] * 2), Checker(True, True, delay=5)]
+)
 async def test_nothing_runs_when_the_brain_cannot_check_the_yes(setup, brain):
     tools, gw = tools_with(setup, brain, FAST_CHECK), setup[1]
     await verified(tools)
     tools.register_proposal(REF, offer=OFFER)
     tools.note_customer_turn("iyeh")
-    assert await tools.confirm_action(REF.proposal_id, True) == {"status": "needs_confirmation"}
+    assert await tools.confirm_action(REF.proposal_id, True) == {"status": "technical_problem"}
     assert gw.executed == [] and REF.proposal_id in tools.state.open_proposals
+    tools.note_customer_turn(
+        "iyeh, lghiha"
+    )  # the caller said yes again: offer a person, not a third question
+    assert await tools.confirm_action(REF.proposal_id, True) == {
+        "status": "technical_problem",
+        "offer_human": True,
+    }
+    assert gw.executed == []
 
 
 async def test_a_no_drops_the_proposal_without_asking_the_brain(setup):
@@ -1017,14 +1042,15 @@ async def test_live_confirmation_needs_spoken_question_then_new_caller_turn(setu
 
 
 async def test_lookup_after_explicit_spoken_name_reply_resumes_verified_request(setup, monkeypatch):
-    tools = tools_with(setup, FakeBrain(BrainAnswer(say="Your return is pending.")))
+    reply = "ایە، أنا إيمانة. بغيت نرجع الجينز."
+    tools = tools_with(setup, FakeBrain(BrainAnswer(say="Your return is pending."), reads={reply: "yes"}))
     tools.live_dialogue = True
     monkeypatch.setitem(PHONES, "0612345678", ("C001", "Imane"))
     request = "Can I return the jeans for store credit?"
     tools.note_customer_turn("0612345678")
     await tools.verify_customer("0612345678", request)
     tools.note_sara("واش نتي هي إيمان؟")
-    tools.note_customer_turn("ایە، أنا إيمانة. بغيت نرجع الجينز.")
+    tools.note_customer_turn(reply)
     [verified] = [out async for out in tools.ask_brain("Return status", "Return status", "darija")]
     assert verified["status"] == "verified" and verified["pending_request_en"] == request
     assert not tools.brain.calls
@@ -1066,39 +1092,78 @@ async def test_verification_only_resumes_a_pending_shop_lookup(setup, request_en
     assert not tools.resume_introduced_lookup()
 
 
-@pytest.mark.parametrize(
-    ("name", "reply", "verified_reply"),
-    [
-        ("Omar", "أنا عمر.", True),
-        ("Yasmine", "انا ياسمين", True),
-        ("Imane", "أنا إيمان.", True),
-        ("Yasmine", "أنا عمر.", False),
-        ("Omar", "نعم، أنا كريم", False),
-        ("Omar", "Yes, I'm Karim.", False),
-        ("Omar", "Yes, I am Omar.", True),
-        ("Omar", "واش أنا عمر؟", False),
-        ("Omar", "أنا عمراني", False),
-        ("Nadia", "اييه أنا نادية. جاوبني دابا.", True),
-        ("Nadia", "أيوا معاك، أنا هنا. سمعتي النمرة اللي عطيتك؟", True),
-        ("Nadia", "أيوا معاك، أنا هنا. أنا فاطمة.", False),
-        ("Imane", "أييه سارة، أنا إيمان بنفسي، وبغيت نرجع الجينز.", True),
-        ("Imane", "أييه سارة، أنا أخت إيمان.", False),
-        ("Imane", "أييه سارة، واش ممكن نرجع الجينز؟", False),
-        ("Reda", "أيه، أنا رضا. ولكن جاوبيني: علاش مازال ما فتحتو حتى تيكي؟", True),
-        ("Reda", "أيه، أنا خو رضا. هو ما يقدرش يتاصل.", False),
-    ],
-)
-async def test_spoken_name_matches_account_across_scripts(setup, monkeypatch, name, reply, verified_reply):
-    tools = setup[0]
+async def asked_the_name(setup, reads):
+    """The caller gave their number and Sara asked "Are you Karim?"."""
+    brain = FakeBrain(reads=reads)
+    tools = tools_with(setup, brain, dataclasses.replace(LIMITS, answer_wait_s=0.01))
     tools.live_dialogue = True
-    monkeypatch.setitem(PHONES, "0612345678", ("C001", name))
-    tools.note_customer_turn("0612345678")
-    await tools.verify_customer("0612345678")
-    tools.note_sara(f"واش نتا {name}؟")
-    tools.note_customer_turn(reply)
-    result = await tools.confirm_identity(True)
-    assert (result["status"] == "verified") == verified_reply
-    assert bool(tools.state.customer_id) == verified_reply
+    tools.note_customer_turn("0611111111")
+    await tools.verify_customer("0611111111")
+    tools.note_sara("Are you Karim?")
+    return tools, brain
+
+
+@pytest.fixture
+def karim(monkeypatch):
+    monkeypatch.setitem(PHONES, "0611111111", ("C002", "Karim"))
+
+
+@pytest.mark.parametrize("through", ["confirm_identity", "ask_brain"])
+@pytest.mark.parametrize(
+    "words", ["I'm Karim's brother, where is his order?", "أنا كريم خوه، فين الكوموند ديالو؟"]
+)
+async def test_someone_else_who_says_the_name_is_not_verified(setup, karim, words, through):
+    """A word list took these for "I'm Karim": his brother could hear his orders."""
+    tools, _ = await asked_the_name(setup, {words: "no"})
+    tools.note_customer_turn(words)
+    if through == "ask_brain":
+        [out] = [x async for x in tools.ask_brain("Where is the order?", words, "en")]
+    else:
+        out = await tools.confirm_identity(True)
+    assert out["status"] == "not_confirmed" and tools.state.customer_id is None
+
+
+@pytest.mark.parametrize("words", ["وي.", "آه. أنا هو السي كريم.", "Oui, ana houwa Karim.", "tout à fait"])
+async def test_a_yes_in_any_words_verifies(setup, karim, words):
+    """Replies from real calls that a word list refused every time, so the name question never ended."""
+    tools, brain = await asked_the_name(setup, {words: "yes"})
+    tools.note_customer_turn(words)
+    assert (await tools.confirm_identity(True))["status"] == "verified"
+    question, conversation = brain.questions[0]
+    assert "Karim" in question and conversation == ["sara: Are you Karim?", f"customer: {words}"]
+
+
+async def test_the_third_unclear_reply_to_the_name_opens_a_ticket(setup, karim):
+    tools, _ = await asked_the_name(setup, {})
+    seen = []
+    for words in ("Hm?", "What?", "Hello?"):
+        tools.note_customer_turn(words)
+        seen.append((await tools.confirm_identity(True))["status"])
+        await tools.confirm_identity(True)  # Sara repeats the tool: the same try
+        tools.note_sara("Are you Karim?")
+    assert seen == ["wait_for_answer", "wait_for_answer", "handoff"]
+    assert [t[1] for t in setup[1].tickets] == ["identity_failed"]
+
+
+async def test_nobody_is_verified_while_the_brain_cannot_read_the_reply(setup, karim):
+    tools, _ = await asked_the_name(setup, {"Yes.": ConnectionError("provider down")})
+    tools.note_customer_turn("Yes.")
+    assert await tools.confirm_identity(True) == {"status": "technical_problem"}
+    tools.note_customer_turn("Yes.")
+    assert await tools.confirm_identity(True) == {"status": "technical_problem", "offer_human": True}
+    assert tools.state.customer_id is None and tools.state.identity.failures == 0
+
+
+async def test_a_reply_is_read_once_per_turn_and_again_when_words_are_added(setup, karim):
+    tools, brain = await asked_the_name(setup, {"Yes": "yes", "No wait, I'm his brother": "no"})
+    tools.note_customer_turn("Yes")
+    reading = asyncio.gather(tools.recover_identity_refusal(), tools.confirm_identity(True))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    tools.note_customer_turn("No wait, I'm his brother")  # while the first words are being read
+    _, out = await reading
+    assert out["status"] in {"not_confirmed", "no_pending_check"} and tools.state.customer_id is None
+    assert len(brain.questions) == 2
 
 
 @pytest.mark.parametrize(
@@ -1121,36 +1186,21 @@ async def test_conditional_consent_cannot_execute_even_with_positive_model_verdi
 
 @pytest.mark.parametrize("reply", ["إيه، أنا ياسمين.", "أيوا، أنا ياسمين."])
 async def test_identity_reply_survives_spoken_acknowledgment(setup, reply):
-    tools = setup[0]
+    words = reply + " بغيت نعرف على الترجيع."
+    tools = tools_with(setup, FakeBrain(reads={words: "yes"}))
     tools.live_dialogue = True
     tools.note_customer_turn("My number is 0612345678")
     await tools.verify_customer("0612345678")
     tools.note_sara("واش معايا ياسمين؟")
-    tools.note_customer_turn(reply + " بغيت نعرف على الترجيع.")
+    tools.note_customer_turn(words)
     tools.note_sara("كنأكد الهوية ديالك.")
     assert (await tools.confirm_identity(True))["status"] == "verified"
 
 
-@pytest.mark.parametrize(
-    "acceptance",
-    [
-        "إيه عافاك، خلي شي واحد من الفريق يشوف الموضوع ويعيط ليا. وبغيت نعرف إمتى غادي يوصل.",
-        "آه عافاك، طلب من شي واحد يشوف الموضوع ويعيط ليا.",
-        "واش فتحتو تيكي، وإمتى غادي يعيط ليا شي واحد؟ أنا موافق على الاتصال، ولكن بغيت نعرف بالضبط فوقاش.",
-        "أوكي نقبل العيطة، ولكن امتى غادي يعيط ليا شي واحد؟",
-        "واخا، مزيان. عيطو ليا من بعد فهاد النمرة. شكرا.",
-        "واخا، قبلت الكول باك. ولكن بغيت نعرف واش فتحتو تيكي دابا؟",
-        "واخا، أكدت الموافقة. ولكن بغيت نعرف وقتاش غادي يتاصل بيا شي واحد.",
-        "إيه قبلت، ولكن بغيت نعرف واش هاد الشي غادي يتسجل فشي تيكي رسمي؟ وامتى غادي يعيطو ليا؟",
-        "واخا، قبلت. قول ليهم يعيطو ليا باش يعلموني امتى غيوصل التليفون. شكرا.",
-        "علاش ما فتحتوش تيكي حتى دابا؟ ماشي مشكل، قبلت الإتصال، ولكن قوليا فوقاش غادي يعيط ليا شي واحد؟",
-        "واش غادي تفتحي ليا تيكي بهاد الموضوع؟ وفوقاش غادي يعيط لي شي واحد من الفريق؟ صافي أنا موافق، بس بغيت جواب واضح فوقاش.",
-        "ما فتحتيش تيكي دابا، وعلاش؟ صافي أنا موافق يعيط لي شي واحد من الفريق، بس قول لي فوقاش بالضبط: اليوم ولا غدا؟",
-    ],
-)
-async def test_delivery_offer_waits_for_consent_and_keeps_reason(setup, acceptance):
+async def test_delivery_offer_waits_for_consent_and_keeps_reason(setup):
     answer = BrainAnswer(say="It's delayed.", next_action="offer_callback", handoff_reason="delivery_problem")
-    tools = tools_with(setup, FakeBrain(answer))
+    acceptance, on_condition = "صراحة بغيت.", "نقبل العيطة بشرط تعيطو ليا اليوم."
+    tools = tools_with(setup, FakeBrain(answer, reads={acceptance: "yes", on_condition: "yes"}))
     tools.note_customer_turn("علاش تأخر التوصيل، واش فتحتو ليا تيكي؟")
     assert (await tools.transfer_to_human("asks_for_human"))["status"] == "callback_needs_consent"
     await updates(tools)
@@ -1158,7 +1208,7 @@ async def test_delivery_offer_waits_for_consent_and_keeps_reason(setup, acceptan
     assert (await tools.transfer_to_human("asks_for_human"))["status"] == "callback_needs_consent"
     tools.note_customer_turn("Yes, but only if you can call today.")
     assert await tools.recover_accepted_callback() is None
-    tools.note_customer_turn("نقبل العيطة بشرط تعيطو ليا اليوم.")
+    tools.note_customer_turn(on_condition)  # the brain misses the condition: the word list blocks it
     assert await tools.recover_accepted_callback() is None
     assert not setup[1].tickets
     tools.note_customer_turn(acceptance)
@@ -1168,30 +1218,16 @@ async def test_delivery_offer_waits_for_consent_and_keeps_reason(setup, acceptan
 
 
 @pytest.mark.parametrize(
-    ("reply", "accepted"),
+    ("reply", "read"),
     [
-        ("واش فتحتو تيكي ولا مازال؟ إيه، قبلت يتصلو بيا، ولكن بغيت نعرف إمتى بالضبط.", True),
-        ("موافق، فتح التيكي دابا. ولكن بغيت نعرف فوقاش غادي يعيطو؟", True),
-        ("واش التيكي مفتوح؟ أنا موافق يعيطو عليا، ولكن بغيت تأكيد.", True),
-        ("صافي، كنقبل العيطة، ولكن جاوبني: علاش ما فتحتوش تيكي؟", True),
-        ("وامتى غادي تعيطو ليا؟ صافي، عيطو ليا ملي يجاوبوكم.", True),
-        (
-            "واخا نقبل بالعيط، ولكن بغيت نعرف: واش فتحتو تيكي ولا لا؟ وإلى كان شي واحد غادي يعيط ليا، وقتاش؟",
-            True,
-        ),
-        ("واش نقبل بالعيط؟", False),
-        ("واش غادي تفتحو دابا شي تيكي؟ وبغيت شي واحد يعيط ليا، ولكن فوقاش غادي يعيطو ليا؟", True),
-        ("واخا، قبلت يتصل بي شي واحد. ولكن بغيت نعرف بالضبط: واش غادي تحلو ليا تيكي دابا؟", True),
-        ("واخا، سجل طلبي باش يتصل بي شي واحد. ولكن بغيت نعرف علاش ما فتحتيش تيكي.", True),
-        ("واش فتحتو التيكي؟ واش غادي يعيطو عليا؟", False),
-        ("موافق، فتح التيكي دابا، بشرط يعيطو اليوم.", False),
-        ("قبلت يتصلو بيا، ولكن ما تعيطوش ليا.", False),
-        ("واش خاصني نقول موافق، فتح التيكي دابا؟", False),
+        ("وامتى غادي تعيطو ليا؟ صافي، عيطو ليا ملي يجاوبوكم.", "yes"),
+        ("واش غادي يعيطو عليا؟", "unclear"),
+        ("لا، بغيتك تشوف ليا لي كوموند ديالي بعدا.", "no"),
     ],
 )
-async def test_live_delivery_consent_with_status_and_timing_questions(setup, reply, accepted):
+async def test_live_delivery_consent_with_status_and_timing_questions(setup, reply, read):
     answer = BrainAnswer(say="It's late.", next_action="offer_callback", handoff_reason="delivery_problem")
-    tools = tools_with(setup, FakeBrain(answer))
+    tools = tools_with(setup, FakeBrain(answer, reads={reply: read}))
     await verified(tools)
     tools.live_dialogue = True
     tools.note_customer_turn("علاش تأخر التوصيل؟")
@@ -1202,24 +1238,17 @@ async def test_live_delivery_consent_with_status_and_timing_questions(setup, rep
     tools.note_customer_turn(reply)
 
     result = await tools.recover_accepted_callback()
-    if accepted:
+    if read == "yes":
         assert result and result["ticket_id"]
         assert (await tools.transfer_to_human("asks_for_human"))["ticket_id"] == result["ticket_id"]
         assert [ticket[1] for ticket in setup[1].tickets] == ["delivery_problem"]
     else:
         assert result is None
-        assert (await tools.transfer_to_human("delivery_problem"))["status"] != "ticket_created"
+        refused = {"no": "callback_declined", "unclear": "callback_needs_consent"}[read]
+        assert (await tools.transfer_to_human("delivery_problem"))["status"] == refused
         assert not setup[1].tickets
 
 
-@pytest.mark.parametrize(
-    "acceptance",
-    [
-        "صافي، فتحو تيكي دابا وسجل طلبي، ونقبل يعيط ليا شي واحد من الفريق. ولكن وقتاش؟",
-        "علاش معطلة؟ أيوا بغيت شي حد من الفريق يعيط ليا، ولكن قول ليا فوقاش؟",
-        "Yes, and when will someone call?",
-    ],
-)
 @pytest.mark.parametrize(
     "offer",
     [
@@ -1227,7 +1256,7 @@ async def test_live_delivery_consent_with_status_and_timing_questions(setup, rep
         "It's late, so shall I have a colleague chase the carrier and call you back?",
     ],
 )
-async def test_carrier_followup_question_keeps_delivery_reason_on_both_paths(setup, acceptance, offer):
+async def test_carrier_followup_question_keeps_delivery_reason_on_both_paths(setup, offer):
     tools = tools_with(
         setup,
         FakeBrain(
@@ -1238,7 +1267,7 @@ async def test_carrier_followup_question_keeps_delivery_reason_on_both_paths(set
         ),
     )
     await updates(tools)
-    tools.note_customer_turn(acceptance)
+    tools.note_customer_turn("Yes, and when will someone call?")
     recovered, called = await asyncio.gather(
         tools.recover_accepted_callback(), tools.transfer_to_human("asks_for_human")
     )
@@ -1282,7 +1311,7 @@ async def test_short_live_yes_requires_a_spoken_callback_offer(setup, offer_spok
 
 async def test_delivery_booking_failure_requires_a_new_caller_turn_before_retry(setup, monkeypatch):
     answer = BrainAnswer(say="It's late.", next_action="offer_callback", handoff_reason="delivery_problem")
-    tools = tools_with(setup, FakeBrain(answer))
+    tools = tools_with(setup, FakeBrain(answer, reads={"I want a callback.": "yes"}))
     await updates(tools)
     gateway = setup[1]
     create_ticket = gateway.create_ticket
@@ -1307,21 +1336,15 @@ async def test_delivery_booking_failure_requires_a_new_caller_turn_before_retry(
 
 
 async def test_delivery_callback_tool_requires_consent_without_an_offer(setup):
-    tools = setup[0]
+    tools = tools_with(setup, FakeBrain())
     tools.note_customer_turn("My delivery is late.")
     assert (await tools.transfer_to_human("delivery_problem"))["status"] == "callback_needs_consent"
     assert not setup[1].tickets
 
 
-@pytest.mark.parametrize(
-    "words",
-    [
-        "ما عنديش رقم الحساب دابا، واش ممكن شي حد من عندكم يعيط لي ونكمل معاه؟",
-        "ما عنديش الرقم دابا، واش ممكن شي واحد يعيّط ليا من بعد ونكمّلو؟ ولا واش كاين شي طريقة أخرى؟",
-    ],
-)
-async def test_recovers_standalone_callback_without_a_prior_offer(setup, words):
-    tools = setup[0]
+async def test_recovers_standalone_callback_without_a_prior_offer(setup):
+    words = "ما عنديش الرقم دابا، واش ممكن شي واحد يعيّط ليا من بعد ونكمّلو؟"
+    tools = tools_with(setup, FakeBrain(reads={words: "yes"}))
     tools.note_customer_turn("واش غادي يعيط ليا شي حد من عندكم؟")
     assert await tools.recover_accepted_callback() is None
     tools.note_customer_turn(words)
@@ -1329,6 +1352,21 @@ async def test_recovers_standalone_callback_without_a_prior_offer(setup, words):
     assert [ticket[1] for ticket in setup[1].tickets] == ["asks_for_human"]
     assert (await tools.transfer_to_human("asks_for_human"))["status"] == "ticket_created"
     assert len(setup[1].tickets) == 1
+
+
+async def test_a_turn_about_something_else_never_asks_the_brain_about_a_callback(setup):
+    brain = FakeBrain()
+    tools = tools_with(setup, brain)
+    tools.note_customer_turn("How much is delivery?")
+    assert await tools.recover_accepted_callback() is None and not brain.questions
+
+
+async def test_a_ticket_still_opens_when_the_brain_is_down_but_only_if_sara_asks_for_it(setup):
+    words = "Yes, please call me back."
+    tools = tools_with(setup, FakeBrain(reads={words: ConnectionError("provider down")}))
+    tools.note_customer_turn(words)
+    assert await tools.recover_accepted_callback() is None and not setup[1].tickets
+    assert (await tools.transfer_to_human("technical_failure"))["status"] == "ticket_created"
 
 
 async def test_lookup_stops_retry_when_the_original_turn_has_too_little_time(setup):
@@ -1413,8 +1451,6 @@ async def test_an_early_answer_the_caller_never_heard_leaves_nothing_behind(setu
     assert not setup[1].executed
 
     slow = tools.brain = FakeBrain(delay=5)  # still working when the caller speaks: stopped
-    tools._start_early_lookup("Where is my order?")
-    tools._last_customer_words = "Yes"
     tools._start_early_lookup("Where is my order?")
     task = tools._early_lookup[1]
     await asyncio.sleep(0.01)

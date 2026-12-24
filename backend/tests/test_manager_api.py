@@ -16,6 +16,11 @@ class FakeGateway:
     async def list_tickets(self, status):
         return [{"ticket_id": "TK-1", "status": status}]
 
+    async def close_ticket(self, ticket_id):
+        if ticket_id != "TK-1":
+            raise ShopToolError("ticket_not_found")
+        return {"ticket_id": ticket_id, "status": "closed"}
+
     async def demo_customers(self):
         return [{"customer_id": "C001", "name": "Yasmine Alaoui"}]
 
@@ -81,6 +86,17 @@ def test_decision_resumes_the_workflow_once(client):
     assert seeded.status_code == 409  # seed ids pass the pattern; this fake has already decided one
 
 
+def test_an_unfinished_refund_stays_listed_and_says_try_again(client):
+    async def unreachable(*_):
+        raise ConnectionError("shop restarting")
+
+    app.state.refunds.decide = unreachable
+    url = "/api/manager/refunds/RF-0000ABCD/decision"
+    assert client.post(url, json={"approve": True}, headers=ADMIN).status_code == 502
+    listed = client.get("/api/manager/refunds", headers=ADMIN).json()["refunds"]
+    assert [r["status"] for r in listed] == ["pending_approval", "approved"]
+
+
 def test_empty_admin_token_locks_the_api(monkeypatch):
     monkeypatch.setattr(manager, "settings", dataclasses.replace(manager.settings, admin_token=""))
     assert (
@@ -121,6 +137,12 @@ def test_dev_recording_is_off_by_default_and_saves_only_wav_when_on(client, monk
     assert len(clips) == 36
     assert clips["order-darija-04-t0"]["recorded"] and clips["order-darija-04-t0"]["noisy"]
     assert not clips["order-darija-04-t1"]["recorded"]
+
+
+def test_closing_a_ticket_needs_the_admin_token(client):
+    assert client.post("/api/manager/tickets/TK-1/close").status_code == 401
+    assert client.post("/api/manager/tickets/TK-1/close", headers=ADMIN).json()["status"] == "closed"
+    assert client.post("/api/manager/tickets/TK-2/close", headers=ADMIN).status_code == 404
 
 
 def test_tickets_need_the_admin_token(client):

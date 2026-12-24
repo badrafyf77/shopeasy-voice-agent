@@ -382,7 +382,7 @@ class LiveCall:
             if not self.tools.state.ticket_id:
                 result = await self.tools.recover_accepted_callback()
             if result is None:
-                result = self.tools.delivery_callback_status_for_reply()
+                result = await self.tools.delivery_callback_status_for_reply()
             if result is not None:
                 self._callback_recovery_turn = turn
                 if turn != self.tools.trace_turn:

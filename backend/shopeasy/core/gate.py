@@ -54,6 +54,17 @@ class RefundFact(BaseModel):
     method: Literal["card", "store_credit", "bank_transfer"]
 
 
+class ActionTerms(BaseModel):
+    """The shop's terms of a prepared cancellation or return, for the words Sara must say exactly."""
+
+    item: str = ""
+    status: str = ""  # only when the caller asked for it
+    refund_dh: int | None = None
+    refund_to: str = ""
+    pickup_fee_dh: int | None = None
+    cash_on_delivery: bool = False
+
+
 class BrainAnswer(BaseModel):
     """What the brain returns for one `ask_brain` call (English; Live renders it in the customer's language)."""
 
@@ -61,6 +72,7 @@ class BrainAnswer(BaseModel):
     facts: list[str] = []  # exact values Live must keep: amounts, dates, statuses
     brief: list[str] = []  # related facts for follow-ups, so Sara need not ask again (change B)
     refund_facts: list[RefundFact] = []
+    terms: ActionTerms | None = None  # with a cancellation or return proposal
     next_action: Literal["none", "confirm_action", "ask_customer", "offer_callback", "handoff"] = "none"
     proposal_id: str | None = None
     handoff_reason: HandoffReason | None = None
@@ -211,6 +223,8 @@ def for_live(answer: BrainAnswer) -> dict:
         out["brief"] = answer.brief
     if answer.refund_facts:
         out["refund_facts"] = [record.model_dump() for record in answer.refund_facts]
+    if answer.terms:
+        out["terms"] = answer.terms.model_dump(exclude_defaults=True)
     if answer.next_action != "none":
         out["next_action"] = answer.next_action
     if answer.proposal_id:

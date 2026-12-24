@@ -139,7 +139,7 @@ class ShopGateway:
         args = {"customer_id": customer_id, "title": title, "body": body}
         return await self._system(refund_id, "add_notification", args)
 
-    # --- pages (system token, read only) -----------------------------------------------------------
+    # --- pages (system token) ----------------------------------------------------------------------
 
     async def _page(self, url: str, tool: str, args: dict) -> dict:
         return await self._call(url, self.tokens.issue("pages", system=True), tool, args)
@@ -149,6 +149,9 @@ class ShopGateway:
 
     async def list_tickets(self, status: str = "open") -> list[dict]:
         return (await self._page(self.rw, "list_tickets", {"status": status}))["tickets"]
+
+    async def close_ticket(self, ticket_id: str) -> dict:
+        return await self._page(self.rw, "close_ticket", {"ticket_id": ticket_id})
 
     async def inbox(self, customer_id: str) -> list[dict]:
         return (await self._page(self.rw, "list_notifications", {"customer_id": customer_id}))[

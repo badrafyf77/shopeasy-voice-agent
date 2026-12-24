@@ -8,7 +8,8 @@
 .env.*
 docs/*
 !docs/shop-docs
-evals
+evals/*
+!evals/rubrics
 frontend
 mlruns
 data

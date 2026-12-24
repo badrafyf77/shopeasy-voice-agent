@@ -62,6 +62,39 @@ async def test_rejected_refund_is_not_paid_and_the_customer_is_told(apps, tokens
     assert inbox(shop, "C004")[0]["title"] == "Refund not approved"
 
 
+@pytest.mark.parametrize("step", ["decide_refund", "pay_refund", "notify"])
+@pytest.mark.parametrize("answer_lost", [False, True])
+async def test_the_next_click_finishes_a_refund_whose_step_failed(
+    apps, tokens, tmp_path, monkeypatch, step, answer_lost
+):
+    """The payment failed once after the approval: the refund stayed approved, unpaid, and no click could move it."""
+    shop, gateway = apps["shop"], harness_gateway(apps, tokens)
+    refund_id, _ = confirmed_refund(shop)
+    working = getattr(gateway, step)
+
+    async def fails_once(*args):
+        monkeypatch.setattr(gateway, step, working)
+        if answer_lost:  # the shop did it, but the answer never arrived
+            await working(*args)
+        raise ConnectionError("shop restarting")
+
+    monkeypatch.setattr(gateway, step, fails_once)
+    async with open_refund_workflow(gateway, tmp_path / "wf.db") as wf:
+        await wf.start(refund_id)
+        with pytest.raises(ConnectionError):
+            await wf.decide(refund_id, True, "manager")
+        with pytest.raises(
+            RefundNotWaiting
+        ):  # the decision stands: a later "reject" cannot turn into a payment
+            await wf.decide(refund_id, False, "manager")
+        assert (await wf.decide(refund_id, True, "manager"))["status"] == "paid"
+        with pytest.raises(RefundNotWaiting):
+            await wf.decide(refund_id, True, "manager")
+    paid = "SELECT COUNT(*) FROM audit_log WHERE action = 'refund_paid' AND target = ?"
+    assert shop.conn.execute(paid, (refund_id,)).fetchone()[0] == 1
+    assert inbox(shop, "C004")[0]["title"] == "Refund approved"
+
+
 async def test_refund_tools_are_system_only(apps, tokens):
     from tests.test_mcp_servers import error, rw
 

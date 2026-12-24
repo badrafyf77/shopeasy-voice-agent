@@ -204,9 +204,10 @@ def test_cod_cancellation_full_flow_and_guards(shop):
     done = shop.execute_proposal(caller("C003", write=[oid]), p["proposal_id"], True)
     assert done["order_status"] == "cancelled"
     assert shop.conn.execute("SELECT status FROM orders WHERE id = ?", (oid,)).fetchone()[0] == "cancelled"
-    assert (
-        err(shop.execute_proposal, caller("C003", write=[oid]), p["proposal_id"], True) == "already_handled"
-    )
+    # a retry after a lost answer reports the same result, and does nothing twice
+    assert shop.execute_proposal(caller("C003", write=[oid]), p["proposal_id"], True) == done
+    audited = "SELECT COUNT(*) FROM audit_log WHERE action = 'execute_cancellation' AND target = ?"
+    assert shop.conn.execute(audited, (p["proposal_id"],)).fetchone()[0] == 1
 
 
 def test_card_cancellation_creates_a_refund_waiting_for_human_approval(shop):
@@ -358,6 +359,14 @@ def test_demo_and_manager_reads_are_system_only(shop):
     [t] = shop.list_tickets(sys)
     assert (t["reason_code"], t["customer_id"], t["status"]) == ("payment_dispute", "C002", "open")
     assert shop.list_tickets(sys, status="closed") == []
+
+    assert err(shop.close_ticket, caller("C002"), t["ticket_id"]) == "forbidden"
+    assert err(shop.close_ticket, sys, "TK-NONE") == "ticket_not_found"
+    for _ in range(2):  # a second click changes nothing
+        shop.close_ticket(sys, t["ticket_id"])
+    assert shop.list_tickets(sys) == [] and len(shop.list_tickets(sys, status="closed")) == 1
+    audited = "SELECT COUNT(*) FROM audit_log WHERE action = 'close_ticket' AND target = ?"
+    assert shop.conn.execute(audited, (t["ticket_id"],)).fetchone()[0] == 1
 
     shop.add_notification(sys, "C001", "Refund approved", "Your refund was approved.")
     shop.add_notification(sys, "C001", "Refund paid", "Paid to your card.")

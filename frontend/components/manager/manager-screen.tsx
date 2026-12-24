@@ -66,6 +66,20 @@ export function ManagerScreen() {
       await load();
     } catch (err) {
       toast.error(`${refund.refund_id}: ${(err as Error).message}`);
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const closeTicket = async (id: string) => {
+    setBusy(id);
+    try {
+      await api(`/api/manager/tickets/${id}/close`, { admin: true, method: "POST" });
+      toast.success(`${id}: closed`);
+      await load();
+    } catch (err) {
+      toast.error(`${id}: ${(err as Error).message}`);
     } finally {
       setBusy(null);
     }
@@ -146,14 +160,19 @@ export function ManagerScreen() {
                       {r.method.replaceAll("_", " ")}
                       {r.account && <span className="block font-mono text-xs text-muted-foreground">{r.account}</span>}
                     </TableCell>
-                    <TableCell className="max-w-64 whitespace-normal">{r.reason}</TableCell>
+                    <TableCell className="max-w-64 whitespace-normal">
+                      {r.reason}
+                      {r.status === "approved" && <Badge variant="outline">approved, not paid yet</Badge>}
+                    </TableCell>
                     <TableCell className="space-x-1 text-right whitespace-nowrap">
                       <Button size="sm" disabled={busy !== null} onClick={() => decide(r, true)}>
-                        <Check /> Approve
+                        <Check /> {r.status === "approved" ? "Pay now" : "Approve"}
                       </Button>
-                      <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => decide(r, false)}>
-                        <X /> Reject
-                      </Button>
+                      {r.status !== "approved" && (
+                        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => decide(r, false)}>
+                          <X /> Reject
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -172,10 +191,11 @@ export function ManagerScreen() {
                   <TableHead>Customer</TableHead>
                   <TableHead>Reason</TableHead>
                   <TableHead>Staff note</TableHead>
+                  <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.tickets.length === 0 && <Empty cols={5} text="No open tickets." />}
+                {data.tickets.length === 0 && <Empty cols={6} text="No open tickets." />}
                 {data.tickets.map((t) => (
                   <TableRow key={t.ticket_id}>
                     <TableCell className="font-mono text-xs">{t.ticket_id}</TableCell>
@@ -185,6 +205,11 @@ export function ManagerScreen() {
                       <Badge variant="outline">{t.reason_code.replaceAll("_", " ")}</Badge>
                     </TableCell>
                     <TableCell className="max-w-xl whitespace-pre-line">{t.summary}</TableCell>
+                    <TableCell className="text-right">
+                      <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => closeTicket(t.ticket_id)}>
+                        <Check /> Called back
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

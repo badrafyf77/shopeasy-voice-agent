@@ -31,7 +31,7 @@ from google.genai import types
 from shopeasy.config import load_limits
 from shopeasy.core.gate import BrainAnswer, OutputGate
 from shopeasy.core.limits import CallTimer, Limits
-from shopeasy.core.live_tools import CallTools
+from shopeasy.core.live_tools import CALLBACK_QUESTION, CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.state import CallStore
 from shopeasy.evals.live_scenarios import BrainFixture, Caller, LiveScenario
@@ -46,10 +46,12 @@ NOTHING_MORE = BrainAnswer(say="The shop has nothing more to add on that.")
 
 
 class FixtureBrain:
-    """Returns the current turn's fixture answers in order (an extra ask_brain gets NOTHING_MORE)."""
+    """Returns the current turn's fixture answers in order (an extra ask_brain gets NOTHING_MORE). Replies are read
+    by the real brain (`reader`), or taken from the turn's labels when there is none (free tests)."""
 
-    def __init__(self, delay_s: float = 0.0):
+    def __init__(self, delay_s: float = 0.0, reader=None):
         self.queue: list[BrainFixture] = []
+        self.reader, self.turn = reader, None  # the scenario turn being played
         self.calls: list[dict] = []
         self.delay_s = delay_s  # the real brain's time (L1 p50), for end-to-end latency in L3
 
@@ -65,6 +67,13 @@ class FixtureBrain:
 
     async def acheck_confirmation(self, **kw) -> bool:
         return True  # these scenarios test Sara; the check itself is tested with the real brain
+
+    async def aread_reply(self, question: str, conversation: list[str]) -> tuple[str, bool]:
+        if self.reader:
+            return await self.reader.aread_reply(question=question, conversation=conversation)
+        if question == CALLBACK_QUESTION:
+            return "yes" if "transfer_to_human" in self.turn.gold_tools else "unclear", True
+        return {True: "yes", False: "no", None: "unclear"}[self.turn.gold_confirmed], True
 
 
 class FixtureGateway:
@@ -324,6 +333,7 @@ async def run_live_scenario(
     mic_chunk_s: float = 0.1,
     barge_in: frozenset[int] = frozenset(),
     brain_delay_s: float = 0.0,
+    reader=None,  # the real brain, to read the caller's replies
 ) -> dict:
     """One scripted call with the fixture brain and gateway. Returns the record (`drive_call` turns + what
     the code layer did: tickets, executed proposals, brain requests, outcome). With `audio_dir` (L3), turn i
@@ -335,7 +345,7 @@ async def run_live_scenario(
         observer = Observer(EventBus(), log_dir or Path(tmp), mask=lambda s: gate.mask(s)[0])
         store = CallStore(_persist)
         state = await store.start(f"l2-{scenario.id}-{secrets.token_hex(3)}")  # a retry is a new trace
-        brain, gateway = FixtureBrain(brain_delay_s), FixtureGateway(scenario.caller)
+        brain, gateway = FixtureBrain(brain_delay_s, reader), FixtureGateway(scenario.caller)
         tools = CallTools(state, store, gateway, limits, observer, brain=brain, gate=gate)
         call_started(tools, runner="live-audio" if audio_dir else "live-typed", caller_type="script",
                      sara=sara_version(tools), brain=brain_version(brain),
@@ -346,7 +356,7 @@ async def run_live_scenario(
             i, turn = next(script, (0, None))
             if turn is None:
                 return None
-            brain.queue = list(turn.brain)
+            brain.queue, brain.turn = list(turn.brain), turn
             if audio_dir is None:
                 return turn.customer
             clip = f"{scenario.id}-t{i}"

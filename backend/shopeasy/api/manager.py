@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import random
 import re
 from datetime import UTC, datetime
@@ -31,8 +32,11 @@ def require_admin(authorization: Annotated[str, Header()] = "") -> None:
         raise HTTPException(401, "admin token required")
 
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/manager", dependencies=[Depends(require_admin)])
 RefundId = Annotated[str, Path(pattern=r"^RF-[0-9A-Za-z-]{1,24}$")]  # RF-1A2B3C4D, seed: RF-100012-1
+
+TicketId = Annotated[str, Path(pattern=r"^TK-[0-9A-Za-z-]{1,24}$")]
 
 
 class Decision(BaseModel):
@@ -70,7 +74,9 @@ async def security_events(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> d
 
 @router.get("/refunds")
 async def pending_refunds(request: Request) -> dict:
-    return {"refunds": await request.app.state.gateway.list_refunds("pending_approval")}
+    """Refunds that need the manager: waiting for a decision, then approved ones that were never paid."""
+    refunds = request.app.state.gateway.list_refunds
+    return {"refunds": [*await refunds("pending_approval"), *await refunds("approved")]}
 
 
 @router.post("/refunds/{refund_id}/decision")
@@ -81,6 +87,9 @@ async def decide_refund(refund_id: RefundId, decision: Decision, request: Reques
         raise HTTPException(409, str(e)) from e
     except ShopToolError as e:
         raise HTTPException(404 if e.code == "refund_not_found" else 409, e.code) from e
+    except Exception as e:  # the shop was unreachable: the same click finishes what is left
+        log.exception("refund decision not finished for %s", refund_id)
+        raise HTTPException(502, "The refund is not finished. Try again.") from e
     return {"refund": refund}
 
 
@@ -88,6 +97,15 @@ async def decide_refund(refund_id: RefundId, decision: Decision, request: Reques
 async def open_tickets(request: Request) -> dict:
     """Handoff tickets waiting for a person to call back, newest first."""
     return {"tickets": await request.app.state.gateway.list_tickets("open")}
+
+
+@router.post("/tickets/{ticket_id}/close")
+async def close_ticket(ticket_id: TicketId, request: Request) -> dict:
+    """A person called the customer back."""
+    try:
+        return await request.app.state.gateway.close_ticket(ticket_id)
+    except ShopToolError as e:
+        raise HTTPException(404 if e.code == "ticket_not_found" else 409, e.code) from e
 
 
 BRAIN_RUN = re.compile(r"^\d{8}-\d{6}$")

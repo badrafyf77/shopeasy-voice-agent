@@ -671,7 +671,8 @@ async def test_callback_reply_waits_for_receipt_when_sara_skips_tool(tmp_path, a
         return []
 
     brain = FakeBrain(
-        BrainAnswer(say="Delayed.", next_action="offer_callback", handoff_reason="delivery_problem")
+        BrainAnswer(say="Delayed.", next_action="offer_callback", handoff_reason="delivery_problem"),
+        reads={acceptance: "yes"},
     )
     async with Call(tmp_path, brain=brain, respond=respond) as c:
         await c.until(lambda: "Hello." in c.said())
@@ -735,7 +736,8 @@ async def test_spoken_identity_refusal_is_recorded_when_sara_skips_the_tool(tmp_
             return say("The account holder needs to call.")
         return sara_script(sent)
 
-    async with Call(tmp_path, respond=respond) as c:
+    brain = FakeBrain(reads={"La la, machi ana. Hadi khti.": "no"})
+    async with Call(tmp_path, brain=brain, respond=respond) as c:
         c.tools.live_dialogue = True
         await c.until(lambda: c.said())
         await c.customer("my number is 0612345678", "Am I speaking with Yasmine?")
@@ -954,7 +956,7 @@ def test_cancellation_offer_keeps_approval_on_the_refund_and_pickup_is_not_calle
     """Gate 2026-12-19: "L'annulation… sera soumise à approbation", and «نهار التوصيل» for a pickup day."""
     from types import SimpleNamespace
 
-    from shopeasy.brain.brain import _proposal_facts
+    from shopeasy.brain.brain import _proposal_terms
     from shopeasy.live.agent import _for_sara
 
     case_file = {"orders": [{"order_id": "SE-1", "items": [{"name": "ZenBook 14 laptop"}]}]}
@@ -970,8 +972,8 @@ def test_cancellation_offer_keeps_approval_on_the_refund_and_pickup_is_not_calle
 
     def offer(proposal, language, state):
         call.state.language = language
-        facts = _proposal_facts(proposal, state)  # the real brain wording: a change there must fail here
-        result = {"status": "answered", "say": "x", "facts": facts}
+        terms = _proposal_terms(proposal, state).model_dump(exclude_defaults=True)
+        result = {"status": "answered", "say": "x", "terms": terms}
         return _for_sara(call, result | {"next_action": "confirm_action", "proposal_id": "PR-1"})
 
     french = offer(card, "fr", {"case_file": case_file})
@@ -993,19 +995,25 @@ def test_a_status_question_is_answered_before_the_cancellation_offer():
     """Gate 2026-12-23: "dites-moi ce qu'il en est avant de l'annuler" got only the offer."""
     from types import SimpleNamespace
 
-    from shopeasy.brain.brain import _proposal_facts
+    from shopeasy.brain.brain import _proposal_facts, _proposal_terms
     from shopeasy.live.agent import _must_say
 
     cancel = {"type": "cancellation", "order_id": "SE-1", "refund_needed": True, "refund_amount_dh": 8990}
     order = {"order_id": "SE-1", "status": "confirmed", "items": [{"name": "ZenBook 14 laptop"}]}
     state = {"case_file": {"orders": [order]}}
     asked = "I want to cancel my latest order and know its status before cancelling."
-    facts = _proposal_facts(cancel, state, asked, asked)
+    terms = _proposal_terms(cancel, state, asked)
+    facts = _proposal_facts(cancel, terms, state, asked)
     assert facts[0] == "Your ZenBook 14 laptop order is confirmed and has not shipped yet."
-    points = _must_say(SimpleNamespace(case_file=None), {"next_action": "confirm_action", "facts": facts})
+    offer = {"next_action": "confirm_action", "terms": terms.model_dump(exclude_defaults=True)}
+    points = _must_say(SimpleNamespace(case_file=None), offer)
     assert points[0] == "the order is confirmed and has not shipped yet"
     plain = "Cancel my latest order."
-    assert "shipped" not in " ".join(_proposal_facts(cancel, state, plain + "\nTell him its status.", plain))
+    plain_terms = _proposal_terms(cancel, state, plain)
+    assert plain_terms.status == ""
+    assert "shipped" not in " ".join(
+        _proposal_facts(cancel, plain_terms, state, plain + "\nTell him its status.")
+    )
 
 
 def test_a_return_is_not_called_booked_without_a_record():
@@ -1022,24 +1030,20 @@ def test_a_return_is_not_called_booked_without_a_record():
 def test_the_darija_name_question_does_not_guess_a_gender():
     from types import SimpleNamespace
 
-    from shopeasy.core.identity import identity_affirmed, is_identity_question
+    from shopeasy.core.identity import is_identity_question
     from shopeasy.live.agent import _for_sara
 
     call = SimpleNamespace(state=SimpleNamespace(language="darija", customer_id=None, open_proposals={}))
     asked = _for_sara(call, {"status": "confirm_name", "first_name": "Imane"})["next"]
     assert '"واش معايا إيمان؟"' in asked and "نتا" not in asked
     assert is_identity_question("واش معايا إيمان؟", "Imane")
-    for yes in ("إيه، معاك إيمان.", "إيه، معاك.", "إيه، أنا إيمان.", "آه", "نعم، معاك إيمان"):
-        assert identity_affirmed(yes, "Imane"), yes
-    for no in ("لا، معاك سلمى.", "إيه، معاك سلمى.", "لا، أنا خوها."):
-        assert not identity_affirmed(no, "Imane"), no
 
 
 def test_must_say_points_come_from_the_shop_records():
     """Gate 2026-12-19: an open return called expired, Rabat said as Casablanca, the refund left out of an offer."""
     from types import SimpleNamespace
 
-    from shopeasy.brain.brain import _proposal_facts
+    from shopeasy.brain.brain import _proposal_terms
     from shopeasy.live.agent import _must_say
 
     def quote(allowed, deadline, fee, refund):
@@ -1093,11 +1097,16 @@ def test_must_say_points_come_from_the_shop_records():
     }
     back = {"type": "return", "item": "Slim fit jeans", "refund_after_inspection_dh": 329}
     back |= {"refund_method": "store_credit", "pickup_fee_dh": 20}
-    prepared = {"next_action": "confirm_action", "proposal_id": "PR-1"}
-    assert _must_say(call, prepared | {"facts": _proposal_facts(cancel, {})}) == [
+
+    def prepared(proposal):
+        terms = _proposal_terms(proposal, {}).model_dump(exclude_defaults=True)
+        return {"next_action": "confirm_action", "proposal_id": "PR-1", "terms": terms}
+
+    assert _must_say(call, prepared(cancel)) == [
         "only the 8990 DH refund to the same card needs approval",
     ]
-    assert _must_say(call, prepared | {"facts": _proposal_facts(back, {})}) == [
+    # the values come from fields: rewording the sentences cannot drop one (it used to, silently)
+    assert _must_say(call, prepared(back) | {"facts": ["Reworded."]}) == [
         "net refund 329 DH via store credit",
         "20 DH pickup fee already deducted",
         "paid after inspection and approval",
@@ -1181,8 +1190,8 @@ async def test_a_ticket_question_is_answered_once(tmp_path):
     async with Call(tmp_path) as c:
         status = next(t for t in live_tools(c.tools) if t.__name__ == "callback_status")
         c.tools.note_customer_turn("Is a ticket open?")
-        assert "no ticket has been opened" in status()["next"]
+        assert "no ticket has been opened" in (await status())["next"]
         c.tools.note_sara("No ticket is open yet.")
-        assert "Say nothing more" in status()["next"]
+        assert "Say nothing more" in (await status())["next"]
         c.tools.state.ticket_id, c.tools._callback = "TK-1", "within 24 hours"
-        assert "within 24 hours" in status()["next"]  # a booked callback is always reported
+        assert "within 24 hours" in (await status())["next"]  # a booked callback is always reported
