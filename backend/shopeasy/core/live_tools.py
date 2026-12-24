@@ -77,6 +77,18 @@ def _withdraws_cancellation(text: str) -> bool:
     return bool(_CANCELLATION_WITHDRAWAL.fullmatch(text) or _DARIJA_REVERSED_CANCELLATION.search(text))
 
 
+# Decides whether Sara is reminded to call ask_brain, never what the caller wants.
+_CHECK_ANNOUNCEMENT = re.compile(
+    r"(?:(?:ok|okay|sure|d.accord|واخا|صافي)\W+)?(?:i.ll check|let me check|je vérifie|نشوف|نتأكد)",
+    re.IGNORECASE,
+)
+
+
+def _announces_check(line: str) -> bool:
+    text = line.removeprefix("sara: ").strip()
+    return bool(_CHECK_ANNOUNCEMENT.match(text)) and "?" not in text and "؟" not in text
+
+
 class CallTools:
     def __init__(
         self,
@@ -103,6 +115,7 @@ class CallTools:
         self.live_dialogue = live_dialogue
         self._intro_requested_at = -1
         self._intro_resumed_at = -1
+        self._tool_at = -1  # the caller turn of the last finished tool
         self._deferred_shop_request: str | None = None
         self._resumed_shop_request: str | None = None
         self._verified_lookup_at = -1
@@ -183,6 +196,7 @@ class CallTools:
             if order_id := out.get("order_id"):
                 event["order_ref"] = _audit_reference(self.state.call_id, "order", order_id)
         self._emit("tool_call", event, security)
+        self._tool_at = self._turns
         return out
 
     # --- the customer's answer comes before any confirm ------------------------------------------
@@ -536,10 +550,13 @@ class CallTools:
         return title
 
     def resume_introduced_lookup(self) -> bool:
-        """Resume once if Live stopped after introducing an outstanding lookup."""
+        """Resume once if Live stopped after introducing an outstanding lookup, or without calling any tool."""
         if (
             self._turns == self._last_spoken_at
-            and self._turns in (self._intro_requested_at, self._verified_lookup_at)
+            and (
+                self._turns in (self._intro_requested_at, self._verified_lookup_at)
+                or (self._tool_at != self._turns and _announces_check(self.said[-1]))
+            )
             and self._intro_resumed_at != self._turns
             and self._asked_at != self._turns
             and not self._asking

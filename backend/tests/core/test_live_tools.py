@@ -1095,6 +1095,34 @@ async def test_verification_only_resumes_a_pending_shop_lookup(setup, request_en
     assert not tools.resume_introduced_lookup()
 
 
+@pytest.mark.parametrize(
+    ("line", "resumed"),
+    [
+        ("I'll check the delivery status.", True),  # deploy gate 2026-12-24: she stopped here, nothing ran
+        ("واخا، نشوف فين وصلات الكوموند ديالك.", True),
+        ("Je vérifie. Pourriez-vous me donner votre numéro ?", False),
+        ("باش نشوف الكوموند ديالك، ممكن تعطيني النمرة؟", False),
+        ("How can I help you today?", False),
+    ],
+)
+async def test_a_check_announced_without_any_tool_is_resumed_once(setup, line, resumed):
+    tools = tools_with(setup, FakeBrain(BrainAnswer(say="It is late.")))
+    tools.live_dialogue = True
+    tools.note_customer_turn("Can you check my phone order?")
+    tools.note_sara(line)
+    assert tools.resume_introduced_lookup() is resumed
+    assert not tools.resume_introduced_lookup()
+
+
+async def test_a_check_that_ran_is_not_resumed(setup):
+    tools = tools_with(setup, FakeBrain(BrainAnswer(say="It is late.")))
+    tools.live_dialogue = True
+    tools.note_customer_turn("Will someone call me?")
+    tools.note_sara("I'll check your callback.")
+    await tools.callbacks.status()
+    assert not tools.resume_introduced_lookup()
+
+
 async def asked_the_name(setup, reads):
     """The caller gave their number and Sara asked "Are you Karim?"."""
     brain = FakeBrain(reads=reads)
