@@ -108,8 +108,8 @@ The models in use are listed in [ARCHITECTURE.md](ARCHITECTURE.md#7-models). The
   models and old ones fall behind.
 - **Upgrade routine**: change the id → run the deploy gate → try removing workaround instructions written
   for the old model (specification fixes stay) and run the gate again → read 10 new calls or replays and look for
-  new failure modes → only then ship. A judge's model change also needs its TPR/TNR measured
-  again on test (`measure judge MODE --split test`).
+  new failure modes → only then ship. A change to a judge's model, rubric or reasoning effort needs a new
+  exam on calls it has not seen ([Judges](evaluation.md#judges)).
 - **"Nothing changed on our side?"** If rates move with no commit: run the gate again on the same commit, compare
   the `served` model ids and the trace versions with the last gate's, and check the provider's status page. A
   different served id, or the same id with different numbers, points at the provider: note it in the taxonomy.

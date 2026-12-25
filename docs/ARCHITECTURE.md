@@ -176,7 +176,7 @@ Model ids are settings (`.env.example`).
 | Sara (Live) | `gemini-4-live`, fallback `gemini-3.8-live` (decision 0005) | `gemini-4-live` |
 | Supervisor, specialists, reviewer | DeepSeek V4.1 Flash 1214 Fast on Modal, its default reasoning effort (decision 0016) | same |
 | Brain fallback | `gemini/gemini-3.8-flash`, used by `FallbackBrain` on a provider outage | none |
-| Judges and simulated customers | DeepSeek V4.1 Flash 1214 on Modal; `contradicts_itself` on Kimi K3.1 Pro (Modal) | DeepSeek V4.1 Flash 1214 on Modal |
+| Judges and simulated customers | DeepSeek V4.1 Flash 1214 on Modal, judges pinned to high reasoning effort | DeepSeek V4.1 Flash 1214 on Modal |
 | Embeddings | `gemini/gemini-embedding-2` (corpus embedded once, cached) | same |
 | Test audio (French, English) | `gemini-3.8-flash-tts` | not used |
 

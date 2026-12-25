@@ -219,10 +219,15 @@ def model_of(name: str) -> str:
     return chosen.get(name) or getattr(load_settings(), mode(name).MODEL)
 
 
+def effort() -> str:
+    """The judges' reasoning effort, pinned with their models: the provider's default can change."""
+    return json.loads((JUDGES / "models.json").read_text())["reasoning_effort"]
+
+
 def _lm(name: str, model: str | None = None) -> dspy.LM:
     s, model = load_settings(), model or model_of(name)
     if model.startswith("modal/"):
-        return make_lm(model, "", serving=True)
+        return make_lm(model, "", serving=True, reasoning_effort=effort())
     key = s.google_api_key if model.startswith("gemini/") else s.openai_api_key
     return dspy.LM(model, api_key=key, temperature=1.0, max_tokens=16000, cache=False)
 

@@ -1,1 +1,7 @@
-{"answers_alone": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214", "contradicts_itself": "modal/moonshotai/Kimi-K3.1-Pro", "darija_unnatural": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214", "session_success": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214"}
+{
+ "answers_alone": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+ "contradicts_itself": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+ "darija_unnatural": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+ "session_success": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+ "reasoning_effort": "high"
+}
