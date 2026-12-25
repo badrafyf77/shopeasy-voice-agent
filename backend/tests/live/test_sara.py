@@ -38,7 +38,7 @@ def sara_script(sent):
     if text.startswith("my number is"):
         return call("verify_customer", phone=text.removeprefix("my number is "))
     if text == "yes":
-        return call("confirm_identity", confirmed=True)
+        return call("confirm_identity", caller_reply="yes", confirmed=True)
     if text.startswith("where"):
         return call("ask_brain", request_en=text, customer_words=text, language="en")
     for fr in sent.function_responses:
@@ -917,28 +917,31 @@ async def test_leaked_reasoning_is_hidden_and_cannot_report_a_caller_for_a_shop_
 
 
 @pytest.mark.parametrize(
-    "request_en, say_en, verified, expected",
+    "request_en, say_en, topics, verified, expected",
     [
         ("How do I change my email?",
-         "Our team changes it: I create a request and a person calls you back within 24 hours.", False,
-         "No request or callback exists"),
+         "Our team changes it: I create a request and a person calls you back within 24 hours.",
+         ["callback_procedure"], False, "No request or callback exists"),
         ("How do I send the jeans back?",
-         "Please provide your 24-digit RIB. We collect them from your address by courier.", True,
-         "No return or pickup exists"),
+         "Please provide your 24-digit RIB. We collect them from your address by courier.",
+         ["needs_bank_details"], True, "No return or pickup exists"),
         ("How do I send them back?",
-         "I'll arrange a courier pickup at your address. What is your 24-digit RIB or IBAN?", True,
-         "No return or pickup exists"),
+         "I'll arrange a courier pickup at your address. What is your 24-digit RIB or IBAN?",
+         ["needs_bank_details"], True, "No return or pickup exists"),
         ("How are cash orders refunded?",
-         "As store credit, or by bank transfer: we need your 24-digit RIB or IBAN.", False, None),
+         "As store credit, or by bank transfer: we need your 24-digit RIB or IBAN.",
+         ["needs_bank_details"], False, None),
+        ("How do I change my email?", "Ask us: we call you back, and need no RIB or IBAN.", [], True, None),
     ],
 )  # fmt: skip
 async def test_a_described_process_is_not_relayed_as_already_under_way(
-    tmp_path, request_en, say_en, verified, expected
+    tmp_path, request_en, say_en, topics, verified, expected
 ):
     """Gate 2026-12-19: "Je crée une demande" and "a courier will pick up the parcel" when nothing existed."""
     from shopeasy.live.agent import live_tools
 
-    async with Call(tmp_path, brain=FakeBrain(BrainAnswer(say=say_en, facts=["a", "b", "c"]))) as c:
+    answer = BrainAnswer(say=say_en, facts=["a", "b", "c"], topics=topics)
+    async with Call(tmp_path, brain=FakeBrain(answer)) as c:
         if verified:
             await c.tools.verify_customer("0612345678")
             c.tools.note_customer_turn("yes")
@@ -948,6 +951,7 @@ async def test_a_described_process_is_not_relayed_as_already_under_way(
         out = await ask(request_en, request_en, "en")
     key = "say" if not expected else "return_details" if "pickup" in expected else "procedure_details"
     assert out[key] == say_en and (key == "say" or "say" not in out)
+    assert "topics" not in out  # a note for code, not for Sara
     for note in ("No request or callback exists", "No return or pickup exists"):
         assert (note in out["next"]) is (note == expected)
 
@@ -1170,12 +1174,34 @@ def test_sara_is_told_the_french_callback_time_and_never_to_promise_a_follow_up(
     assert "such as about tracking, call ask_brain" in late["next"]  # she said "there is no tracking" herself
 
 
+@pytest.mark.parametrize(
+    "say_en, topics, note",
+    [
+        # Words the shop really used: the first says "pending" in other words, the second says "eligible" of a closed window.
+        ("Your 349 DH refund is still waiting for a team member's review.", ["refund_awaiting_approval"],
+         "State the pending status"),
+        ("The phone is no longer eligible: its return window closed on 14 October.", [], None),
+        ("You have until 5 December to send the jeans back.", ["return_open"], "say it is still open"),
+    ],
+)  # fmt: skip
+async def test_sara_gets_the_wording_rule_from_the_topic_not_from_the_words(tmp_path, say_en, topics, note):
+    from shopeasy.live.agent import live_tools
+
+    async with Call(tmp_path, brain=FakeBrain(BrainAnswer(say=say_en, topics=topics))) as c:
+        c.tools.note_customer_turn("Can I return it?")
+        ask = next(t for t in live_tools(c.tools) if t.__name__ == "ask_brain")
+        out = await ask("Can the customer return it?", "Can I return it?", "en")
+    for known in ("State the pending status", "say it is still open"):
+        assert (known in out.get("next", "")) is (known == note)
+
+
 async def test_the_french_callback_time_reaches_sara_through_a_lookup(tmp_path):
     """The first version was overwritten by the lookup's own instructions: "24 heures ouvrées" in 2 of 2 calls."""
     from shopeasy.live.agent import live_tools
 
     say = "Our team changes it: a person calls you back within 24 hours on business days."
-    async with Call(tmp_path, brain=FakeBrain(BrainAnswer(say=say, facts=["a", "b", "c"]))) as c:
+    answer = BrainAnswer(say=say, facts=["a", "b", "c"], topics=["callback_procedure"])
+    async with Call(tmp_path, brain=FakeBrain(answer)) as c:
         words = "Comment changer mon adresse e-mail ?"
         c.tools.note_customer_turn(words)
         ask = next(t for t in live_tools(c.tools) if t.__name__ == "ask_brain")

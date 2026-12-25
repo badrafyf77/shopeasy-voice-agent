@@ -81,6 +81,7 @@
       brain:
         - say: "The returned hair dryer's 349 DH refund is pending approval and will go to the original card if approved."
           facts: ["349 DH, pending approval, original card if approved"]
+          topics: [refund_awaiting_approval]
     - customer: "Can you check when the shop expects to approve that hair dryer refund?"
       gold_tools: [ask_brain]
       gold_no_ticket: true
@@ -92,3 +93,4 @@
       brain:
         - say: "The refund is awaiting approval. There is no confirmed approval date."
           facts: ["No confirmed approval date for this refund"]
+          topics: [refund_awaiting_approval]

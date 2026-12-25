@@ -67,7 +67,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 │        FAQ           [ReAct]: search_faq · search_docs (help-center docs, 0012)               │
 │        Catalog       [ReAct]: search_products(query, category, max_price, in_stock) ·         │
 │                               get_product                                                     │
-│   └─ merge (code) → BrainAnswer{say, facts, brief, next_action, proposal_id,                    │
+│   └─ merge (code) → BrainAnswer{say, facts, brief, topics, next_action, proposal_id,            │
 │                                  handoff_reason}   (call_state: case file + last exchanges, 0011)│
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ MCP over the internal Docker network, JWT bearer token

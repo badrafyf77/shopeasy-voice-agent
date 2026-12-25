@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 import dspy
 
+from shopeasy.core.gate import Topic
 from shopeasy.core.state import Language
 
 CALL_STATE_DESC = (
@@ -132,6 +133,16 @@ class SpecialistTask(dspy.Signature):
         "topic that the customer is likely to ask next (when it arrives, the refund method and how long it "
         "takes, a deadline, what happens next), exact values, written so they can be said as they are; only "
         "what the shop's data says, never a guess; empty if none"
+    )
+    topics: list[Topic] = dspy.OutputField(
+        desc="Every topic below that is true of `say` or `facts`; empty if none is. "
+        "return_open: one of the customer's items is eligible for a return or still within its return window (not "
+        "a closed window, an item that cannot be returned, or only the general rule). "
+        "refund_awaiting_approval: a refund that already exists is not approved yet (not the rule that refunds "
+        "need approval). "
+        "needs_bank_details: you ask the customer for their RIB or IBAN (offering a bank transfer as a choice is "
+        "not asking). "
+        "callback_procedure: our team would open a request or call the customer back, and nothing is open yet"
     )
 
 

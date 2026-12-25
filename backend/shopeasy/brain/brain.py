@@ -414,6 +414,7 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
             facts=list(dict.fromkeys(f for a in ok for f in a["facts"])),
             brief=list(dict.fromkeys(f for a in ok for f in a.get("brief", []))),
             refund_facts=[record for a in ok for record in a.get("refund_facts", [])],
+            topics=list(dict.fromkeys(t for a in ok for t in a.get("topics", []))),
             next_action="offer_callback" if callback else next_action,
             handoff_reason="delivery_problem" if callback else None,
             proposal_id=proposal["proposal_id"] if proposal else None,
@@ -586,7 +587,8 @@ class ShopBrain(dspy.Module):
                     )
                 ):
                     facts = _refund_lines(records)
-                    if any(record.status == "pending_approval" for record, _ in records):
+                    pending = any(record.status == "pending_approval" for record, _ in records)
+                    if pending:
                         facts.append("No approval date is recorded for a refund still awaiting approval.")
                     if any(
                         record.method == "card" and record.status in {"approved", "pending_approval"}
@@ -600,6 +602,7 @@ class ShopBrain(dspy.Module):
                                 "say": " ".join(facts),
                                 "facts": facts,
                                 "refund_facts": [record for record, _ in records],
+                                "topics": ["refund_awaiting_approval"] if pending else [],
                             }
                         ]
                     }
@@ -642,7 +645,8 @@ class ShopBrain(dspy.Module):
                         max_iters=max(1, min(self.limits.specialist_react_turns, left() - 1)),
                     )
                     answer = {**base, "say": pred.say or "", "facts": [str(f) for f in pred.facts or []],
-                              "brief": [str(f) for f in getattr(pred, "brief", None) or []][:5]}  # fmt: skip
+                              "brief": [str(f) for f in getattr(pred, "brief", None) or []][:5],
+                              "topics": list(getattr(pred, "topics", None) or [])}  # fmt: skip
                     if name == "orders" and getattr(pred, "offer_delivery_callback", False) is True:
                         answer["offer_delivery_callback"] = True
                     if name == "orders" and not answer.get("offer_delivery_callback"):
@@ -651,7 +655,13 @@ class ShopBrain(dspy.Module):
                     if name == "returns_refunds" and session:
                         facts = await _duplicate_return_answer(session, job["job"])
                         if facts:
-                            return {"answers": [{**base, "say": " ".join(facts), "facts": facts}]}
+                            pending = any(REFUND_STATUS["pending_approval"] in fact for fact in facts)
+                            topics = ["refund_awaiting_approval"] if pending else []
+                            return {
+                                "answers": [
+                                    {**base, "say": " ".join(facts), "facts": facts, "topics": topics}
+                                ]
+                            }
                         for key in ("facts", "brief"):
                             answer[key] = _without_unrecorded_return(answer[key], job["call_state"])
                     proposals = session.proposals_of(job["job"]) if session else []
@@ -664,7 +674,7 @@ class ShopBrain(dspy.Module):
                         ):
                             asked = "\n".join((job["request_en"], job["question"]))
                             facts = _proposal_facts(proposal, terms, job["call_state"], asked)
-                            answer.update(say=" ".join(facts), facts=facts, brief=[], terms=terms)
+                            answer.update(say=" ".join(facts), facts=facts, brief=[], topics=[], terms=terms)
                 except PROVIDER_DOWN:  # FallbackBrain retries the whole request on the other provider
                     raise
                 except Exception:

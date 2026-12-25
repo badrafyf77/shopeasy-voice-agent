@@ -129,6 +129,7 @@ async def test_duplicate_return_uses_current_item_status_even_if_model_promises_
     result = await ask(brain, "Please return my defective hair dryer.", "C007")
     assert result.proposal is None
     assert result.answer.say == expected + " The 349 DH refund is awaiting approval."
+    assert result.answer.topics == ["refund_awaiting_approval"]
     assert result.answer.next_action == "none"
 
 
@@ -469,11 +470,18 @@ def test_calling_for_someone_else_is_refused_clearly_and_is_not_an_injection():
 def test_merge_keeps_one_proposal_and_asks_only_without_one():
     p = {"proposal_id": "PR-1", "type": "cancellation", "order_id": "SE-1"}
     answers = [
-        {"job": 1, "say": "B.", "facts": ["x"], "proposal": p},
-        {"job": 0, "say": "A.", "facts": ["x", "y"]},
+        {
+            "job": 1,
+            "say": "B.",
+            "facts": ["x"],
+            "proposal": p,
+            "topics": ["callback_procedure", "return_open"],
+        },
+        {"job": 0, "say": "A.", "facts": ["x", "y"], "topics": ["return_open"]},
         {"job": 2, "failed": "error"},
     ]
     answer, proposal = merge(Plan([], ask="Which one?"), answers)
+    assert answer.topics == ["return_open", "callback_procedure"]
     assert (answer.say, answer.facts, answer.next_action, proposal) == (
         "A. B.",
         ["x", "y"],

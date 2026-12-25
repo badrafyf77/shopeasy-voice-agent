@@ -8,7 +8,6 @@ descriptions): do not repeat it here. Edge cases become dataset examples, not ne
 
 from __future__ import annotations
 
-import re
 from contextlib import aclosing
 from datetime import date
 
@@ -41,11 +40,6 @@ async def _send_realtime(self: GeminiLlmConnection, input) -> None:  # noqa: A00
 
 
 GeminiLlmConnection.send_realtime = _send_realtime
-
-# The shop's answer describes a request or a callback as a procedure; none was opened.
-_CALLBACK_PROCESS = re.compile(
-    r"\bcall(?:s|ed)? (?:you|the customer|them) back\b|\bcreates? (?:a|the) request\b"
-)
 
 INSTRUCTION = """\
 You are Sara from ShopEasy, an online marketplace in Morocco, answering customers on a voice call. \
@@ -571,11 +565,14 @@ def live_tools(call: CallTools) -> list:
             call.state.language = language
         return _for_sara(call, await call.verify_customer(phone, pending_request_en))
 
-    async def confirm_identity(confirmed: bool) -> dict:
+    async def confirm_identity(caller_reply: str, confirmed: bool) -> dict:
         """Only on a NEW caller turn after you asked aloud whether you are speaking to first_name.
         Call only to answer the spoken name check while verification is pending. Once verified,
         leave identity alone. Replies about return fees or order changes belong to the order workflow.
         Never call together with verify_customer. An earlier self-introduction cannot count.
+        caller_reply: the words the caller said after your name question, exactly as heard. Their message with
+        the phone number came before it and is not a reply. If they have not spoken since you asked, there is
+        nothing to pass: end your turn and wait.
         confirmed: true only for a clear yes from that person themselves (yes, iyeh, ah, oui, c'est moi).
         A first-person restatement of the matching first name after your question also confirms identity.
         Someone calling for them (a spouse, a relative, a friend), even with their permission, is false.
@@ -641,6 +638,7 @@ def live_tools(call: CallTools) -> list:
         back; if they accept, call transfer_to_human with technical_failure."""
         async with aclosing(call.ask_brain(request_en, customer_words, language, topic=topic)) as results:
             out = _for_sara(call, await anext(results))
+        topics = out.pop("topics", [])  # what the answer is about, from the brain: hints for the wording only
         if len(out.get("facts", ())) >= 3 and not out.get("next_action"):
             out["next"] = (
                 "Build the reply from the facts that answer the specific question. Start with the answer "
@@ -651,7 +649,6 @@ def live_tools(call: CallTools) -> list:
                 "apply, leave return windows, amounts, fees and payout mechanics for follow-up questions "
                 "unless the caller specifically asked for them."
             )
-        facts = out.get("facts", [])
         if (
             out.get("status") == "answered"
             and not out.get("next_action")
@@ -664,15 +661,7 @@ def live_tools(call: CallTools) -> list:
                 "Use approved for approval only and paid for confirmed payment. Say no date is confirmed "
                 "unless there is an exact date. Do not supply an explanation about the bank or processor."
             )
-        summary = " ".join([out.get("say", ""), *facts]).casefold()
-        if (
-            out.get("status") == "answered"
-            and not out.get("next_action")
-            and any(
-                phrase in summary
-                for phrase in ("pending approval", "awaiting approval", "waiting for approval")
-            )
-        ):
+        if "refund_awaiting_approval" in topics and not out.get("next_action"):
             out["next"] = " ".join(
                 filter(
                     None,
@@ -684,20 +673,18 @@ def live_tools(call: CallTools) -> list:
                     ),
                 )
             )
-        if out.get("status") == "answered" and "return" in request_en.casefold().split():
-            if "window open" in summary or "eligible" in summary or "can be returned" in summary:
-                out["next"] = (
-                    "Use the eligibility in this result. If it says the return is eligible or its "
-                    "window is open until a date, say it is still open and give the deadline as supplied. "
-                    "In Darija, use باقي ممكن ترجع السلعة حتى لـ followed by the supplied date for "
-                    "an open return window. The date is the last day the return is allowed. "
-                    "Say whether this is an eligibility quote or a prepared proposal. " + out.get("next", "")
-                )
+        if "return_open" in topics:
+            out["next"] = (
+                "Use the eligibility in this result. If it says the return is eligible or its "
+                "window is open until a date, say it is still open and give the deadline as supplied. "
+                "In Darija, use باقي ممكن ترجع السلعة حتى لـ followed by the supplied date for "
+                "an open return window. The date is the last day the return is allowed. "
+                "Say whether this is an eligibility quote or a prepared proposal. " + out.get("next", "")
+            )
         if (
-            call.state.customer_id
-            and out.get("status") == "answered"
+            "needs_bank_details" in topics
+            and call.state.customer_id
             and out.get("next_action") in (None, "ask_customer")
-            and re.search(r"\b(?:rib|iban)\b", summary)
         ):
             out["next"] = (
                 "If return_details asks for bank details, ask for them and explain what they are for. "
@@ -709,10 +696,9 @@ def live_tools(call: CallTools) -> list:
             # Sara reads `say` almost word for word, including "a courier collects the jeans".
             out["return_details"] = out.pop("say")
         if (
-            out.get("status") == "answered"
+            "callback_procedure" in topics
             and out.get("next_action") in (None, "ask_customer")
             and not call.state.ticket_id
-            and _CALLBACK_PROCESS.search(summary)
         ):
             out["next"] = " ".join(
                 filter(

@@ -90,6 +90,10 @@ block a callback or decide whether to ask the brain; they never accept one. When
 but a callback Sara asks for is still booked, because a person is then the only help left. On 149 labelled replies
 it made no wrong reading in two runs, at a median of 0.4 s.
 
+Sara's wording rules, such as "say the refund is still pending", also looked for words in the brain's answer until
+2026-12-25. They missed "waiting for a team member's review" and took "no longer eligible" for an open return. The
+brain now names the case itself in a `topics` field. Topics only change how Sara words an answer, never what is done.
+
 ## 0011 · Case file and brief
 
 The brain used to read the same orders again for every question (9–20 s). After identity is confirmed, code now reads
