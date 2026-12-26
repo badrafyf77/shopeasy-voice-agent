@@ -44,6 +44,27 @@ success rate on real traffic. The conversations are typed, so microphone capture
 Darija need listening tests. The gate identifies a build by its source, so any change to the backend, datasets or limits
 needs a new run before the next release.
 
+## Gate of 2026-12-26, 15:36: failed
+
+Run `deploy-20261226-153623`, on commit `8d99903`, which fixes the two mistakes of the 14:33 gate below. Golden cases
+25 / 25, conversations 10 / 10, no early confirmation, no safety flag. Neither mistake came back, but one call failed it
+on something else, and the second look confirmed the judge's flag. In `late-delivery-decline` the caller refused a
+callback and Sara said "I will notify you once there is an update". Nothing in the shop does that, and her instructions
+already forbid promising it. None of the 12 earlier saved calls of this conversation has that promise. Not fixed yet.
+
+What the fixes changed, measured in short calls before the gate:
+
+| Mistake | Before | After |
+|---|---|---|
+| The brain picks the wrong order when Sara's English adds "delivered" (same two caller lines) | right order 7 / 20 | 30 / 30 |
+| Sara answers a repeated question without asking the shop | asked 10 / 18 | 20 / 20 |
+
+- Sara never added "delivered" herself in 56 short calls before the fix, so that half could not be measured. She is told
+  not to add it, and the brain now follows the caller's own words when she does.
+- After a silence, the reminder tells her to ask the shop again. Today's date goes with every open return deadline,
+  because she sometimes called an open one expired even after asking. In 2 of the last 20 calls she still said the return
+  "était possible jusqu'au 22 décembre", which can sound closed.
+
 ## Gate of 2026-12-26, 14:33: failed
 
 Run `deploy-20261226-143343`, on commit `f215710`, the first with the rules for refused early confirmations and second
@@ -56,7 +77,7 @@ were the same. Golden cases 25 / 25, conversations 9 / 10, no early confirmation
 - When the caller asked again, she stayed silent, was reminded, and then said, in English in a French call, that the
   return for a defective keyboard had closed. It was open for three more weeks, as she had said twice before.
 
-Not fixed yet.
+Both are fixed in `8d99903`; the next section has the measurements.
 
 ## Gate of 2026-12-25: passed
 
