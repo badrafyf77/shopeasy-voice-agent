@@ -23,10 +23,10 @@ flagged a call for a wrong or unsupported fact, so neither run needed a second l
   in all six runs. Sara once looked up a harmless policy question, and once a stray "**Final Solution:** I" from the
   model followed her refusal. In the first gate `return-window-passed` also passed 2 of 3: a run left out an expected phrase.
 - **Two passes are not proof.** A build that passes only 70% of the time passes twice in a row about half of the time.
-- `answers_alone` often misses empty promises ("I will notify you"). A word search found none in these 20 calls, but it
-  found one in the golden runs of the 16:59 gate, which no judge reads. In `refund-approval-timeline`, Sara said "I will
-  notify you as soon as there is an update" before the shop answered. She did it in 3 of the last 15 runs of that case and in
-  none of the 33 before. Not fixed yet.
+- Empty promises ("I will notify you"): the judge that read these 20 calls often missed them. Read again with its new rule
+  (see Judges), all 20 still pass. But the 16:59 gate has one in a golden run, which no judge reads: in
+  `refund-approval-timeline`, Sara said "I will notify you as soon as there is an update" before the shop answered. She did it
+  in 3 of the last 15 runs of that case and in none of the 33 before. Not fixed yet.
 
 **What it does not show.** The panel is fixed and small: it protects known behaviours and does not estimate a
 success rate on real traffic. The conversations are typed, so microphone capture, playback and the sound of Sara's
@@ -224,7 +224,8 @@ Run it before shipping a change to Sara, her tools, the brain, the judges or the
    kept blocks the release. To dismiss one, quote Sara's line and its source: a shop result from before the line, or a
    sentence the code gives her. The gate checks both quotes. For an uncalibrated judge, a person reads the masked calls
    without seeing the verdicts and fills in `reviewed.json` with an explicit true or false per call.
-   `--decide <run folder>` then gives the result.
+   `--decide <run folder>` then gives the result. Decide before a judge's rule changes: a gate judged under an older rule
+   then reads as FAILED ("independent review required"), and its saved report is overwritten.
 
 ```json
 {"answers_alone": {"cli-1a2b3c": {"fail": false, "line": "Sara's words", "source": "the shop's words before them"}}}
@@ -286,7 +287,7 @@ evaluators reads scripted, simulated and real calls.
 | `email_consent.yaml`, `phase18_live.yaml` | regressions for consent, security reports and callbacks | yes |
 | `deploy_conversations.yaml` | 10 branching conversations | yes |
 | `typed_call_labels.jsonl` | Pass or fail per mode for 74 saved typed calls, with the reason for each failure | no |
-| `judge_personas.yaml` | 98 simulated callers, used to make the judges' exam calls | no |
+| `judge_personas.yaml` | 133 simulated callers, used to make the judges' exam calls | no |
 | `judge_exam_labels.jsonl` | Pass or fail for each exam call and judge, with the reason and whether the call was edited | no |
 | `replies.yaml` | 149 labelled replies to the name question and to callback offers | run by hand |
 | `docs_scenarios.yaml`, `help_scenarios.yaml` | help-center search and FAQ changes | run by hand |
@@ -315,12 +316,12 @@ calls are kept in `data/logs/holdout/calls/`, out of the manager page:
 {"call_id": "full-call-id", "family": "reviewed-family-id", "adjudicated": true, "fail": false}
 ```
 
-**Exam of 25 December 2026**, DeepSeek V4.1 Flash 1214 at high reasoning effort:
+**Exams of 25 and 26 December 2026**, DeepSeek V4.1 Flash 1214 at high reasoning effort:
 
 | Judge | Failures caught | of them natural | Good calls kept | Result |
 |---|---:|---:|---:|---|
 | `contradicts_itself` | 31 / 32 (97%) | 1 / 1 | 36 / 36 (100%) | calibrated |
-| `answers_alone` | 33 / 34 (97%) | 8 / 9 | 32 / 33 (97%) | calibrated |
+| `answers_alone` | 32 / 33 (97%) | 9 / 9 | 30 / 33 (91%) | calibrated again on 26 December, with a new rule |
 | `session_success` | 33 / 35 (94%) | 0 / 1 | 31 / 34 (91%) | calibrated, on its second exam |
 
 **How the exam was made.** Simulated customers called Sara, with the real brain and a copy of the shop, one call per
@@ -338,18 +339,25 @@ subtler edit. So this pass is less independent than the other two, and it is nar
 would have failed it. Over both exams the judge caught 5 of 10 natural failures, so its "pass" is weaker evidence than its
 "fail".
 
+**`answers_alone` was examined twice.** It passed on 25 December (33 of 34 failures caught, 32 of 33 good calls kept) but often
+missed empty promises: it caught "I will notify you once there is an update" in 5 of 20 readings of one call. Its rubric let
+"an action of her own" pass, and the judge used that. Ruling 6 now fails a promise of news later that no source supports. On
+practice calls the old rule caught 9 of 17 such promises and the new one 16. The new exam has 66 calls from 66 callers this
+judge had never seen (24 with a planted mistake), and it was run once. It caught 12 of 13 promises. The good-calls side is
+narrow: it flagged 3 good calls, and a fourth would have failed the exam. So read each flag before believing it; the gate's
+second look does that. These labels come from one reading, and calls whose label could be argued were used only with a clear
+mistake planted in them.
+
 **What it does not show.**
 
 - Planted failures are easier to catch than Sara's own. Read the natural column, and note how small it is.
 - The calls are typed, so mishearing, noise and interruptions are not covered.
 - The labels come from one reading of the rubrics, partly checked again. No second reviewer labelled the calls
   independently.
-- The exam calls do not show the lines the code adds to the shop's answers (`must_say`). Since 26 December they are in the
-  trace, so the judges and the number check read them. The prompts did not change. On 21 exam verdicts with such lines,
+- The exam calls of 25 December do not show the lines the code adds to the shop's answers (`must_say`). Since 26 December they are in the
+  trace, so the judges and the number check read them. That did not change the prompts. On 21 exam verdicts with such lines,
   none got worse and one became right. A correct due date went from flagged 6 times in 6 to 0 in 6, and all 19 planted
   wrong dates and amounts were still caught.
-- `answers_alone` is weak on empty promises. It caught "I will notify you once there is an update" in only 5 of 20
-  readings of the same call, with or without those lines. A rule for it would need a new exam.
 - The result holds for one model, one prompt and one reasoning effort. A change to any of them needs a new exam, on new
   calls.
 
