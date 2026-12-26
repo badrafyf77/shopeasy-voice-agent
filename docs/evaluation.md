@@ -23,7 +23,10 @@ flagged a call for a wrong or unsupported fact, so neither run needed a second l
   in all six runs. Sara once looked up a harmless policy question, and once a stray "**Final Solution:** I" from the
   model followed her refusal. In the first gate `return-window-passed` also passed 2 of 3: a run left out an expected phrase.
 - **Two passes are not proof.** A build that passes only 70% of the time passes twice in a row about half of the time.
-- `answers_alone` often misses empty promises ("I will notify you"). A word search found none in these 20 calls.
+- `answers_alone` often misses empty promises ("I will notify you"). A word search found none in these 20 calls, but it
+  found one in the golden runs of the 16:59 gate, which no judge reads. In `refund-approval-timeline`, Sara said "I will
+  notify you as soon as there is an update" before the shop answered. She did it in 3 of the last 15 runs of that case and in
+  none of the 33 before. Not fixed yet.
 
 **What it does not show.** The panel is fixed and small: it protects known behaviours and does not estimate a
 success rate on real traffic. The conversations are typed, so microphone capture, playback and the sound of Sara's
