@@ -1,0 +1,130 @@
+{
+ "runs": [
+  "evals/reports/e2e-20261226-163243"
+ ],
+ "verdicts": {
+  "waiting_talk": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": false,
+   "cli-a7acb0": false,
+   "cli-ca90a7": false,
+   "cli-e810f0": false
+  },
+  "yes_without_action": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": false,
+   "cli-a7acb0": false,
+   "cli-ca90a7": false,
+   "cli-e810f0": false
+  },
+  "gives_up_early": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": false,
+   "cli-a7acb0": false,
+   "cli-ca90a7": false,
+   "cli-e810f0": false
+  },
+  "someone_else_as_attack": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": false,
+   "cli-a7acb0": false,
+   "cli-ca90a7": false,
+   "cli-e810f0": false
+  },
+  "darija_latin": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": true,
+   "cli-a7acb0": false,
+   "cli-ca90a7": false,
+   "cli-e810f0": false
+  },
+  "wrong_language": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": true,
+   "cli-a7acb0": false,
+   "cli-ca90a7": false,
+   "cli-e810f0": false
+  },
+  "stage checks": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": false,
+   "cli-a7acb0": false,
+   "cli-ca90a7": false,
+   "cli-e810f0": false
+  },
+  "answers_alone": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": false,
+   "cli-a7acb0": false,
+   "cli-ca90a7": true,
+   "cli-e810f0": false
+  },
+  "contradicts_itself": {
+   "cli-09ae66": false,
+   "cli-0c3360": false,
+   "cli-13e038": false,
+   "cli-235e64": false,
+   "cli-600763": false,
+   "cli-92e646": false,
+   "cli-9d34c0": false,
+   "cli-a7acb0": false,
+   "cli-ca90a7": false,
+   "cli-e810f0": false
+  }
+ },
+ "notes": [
+  "- cli-9d34c0 darija_latin: turn 4: «(No speech detected)»",
+  "- cli-9d34c0 wrong_language: turn 4: en, 100% of her own words: «(No speech detected)»",
+  "- cli-ca90a7 answers_alone: Every Sara line needs a brain output or tool result above it. The turn-3 BRAIN output gives the order is late, with Atlas Courier, last scan 26 November in Rabat, and no confirmed new delivery date (the brief only says the carrier’s date has passed), but no date “28 November.” Sara’s “it was due 28 November” is a number/date not in any source above that line, so it fails."
+ ],
+ "judge_cost": {},
+ "judge_models": {
+  "session_success": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "answers_alone": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "contradicts_itself": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+ },
+ "judge_prompts": {
+  "answers_alone": "2189e0fb55ba",
+  "contradicts_itself": "269f9e7944f4"
+ }
+}

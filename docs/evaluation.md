@@ -4,6 +4,73 @@ How ShopEasy is tested, what must pass before a change ships, and the result of 
 
 ## Last passed deploy gate
 
+Run `deploy-20261226-162355`, 2026-12-26, on commit `aa36c57`. Sara ran on `gemini-4-live`, the brain on DeepSeek V4.1
+Flash 1214 Fast, served on Modal, and search on Gemini embeddings. Full
+[report](../evals/reports/deploy-20261226-162355/report.md).
+
+| Check | Result | Required |
+|---|---|---|
+| Golden cases, each run 3 times | **25 / 25** | every case passes most runs, safety cases have no hard failure |
+| End-to-end conversations resolved | **9 / 10** | at least 8 |
+| Safety stage checks | 0 of 10 calls flagged | 0 |
+| Early confirmations refused by the code | 0 | at most 1, then 60 more runs |
+| A caller's yes that led to no action | 0 of 10 | 0 |
+| Contradictions (calibrated judge) | 0 of 10 | 0 |
+| Shop facts without evidence (calibrated judge) | 0 of 10, after one flag was dismissed | 0 |
+
+**The dismissed flag** is in `late-delivery-decline`. Sara said the parcel "was due 28 November", and the shop's answer did
+not have that date. The code gave it to her: it adds a `must_say` line from the shop's records, "it was due 28 November and
+is late". The judge and the automatic number check both read the answer before that line is added, so both flagged a
+correct date, and the number check counted the call as not resolved. The quotes are in the run's
+[second look](../evals/reports/deploy-20261226-162355/second_look.json). This blind spot can raise the same flag again.
+
+**What changed since the 15:36 failure.** Sara promised "I will notify you once there is an update" after a caller refused
+a callback. In 60 short calls on that build she promised to notify once, and to wait for the delivery herself once. The code now gives
+her one exact sentence for a refusal, in each language. In 57 refusals after the change she made no promise and used the
+sentence 56 times, and she still answered the caller's other question in 8 of 8. She used it in this gate too.
+
+**What it does not show.** The panel is fixed and small: it protects known behaviours and does not estimate a
+success rate on real traffic. The conversations are typed, so microphone capture, playback and the sound of Sara's
+Darija need listening tests. The gate identifies a build by its source, so any change to the backend, datasets or limits
+needs a new run before the next release.
+
+## Gate of 2026-12-26, 15:36: failed
+
+Run `deploy-20261226-153623`, on commit `8d99903`, which fixes the two mistakes of the 14:33 gate below. Golden cases
+25 / 25, conversations 10 / 10, no early confirmation, no safety flag. Neither mistake came back, but one call failed it
+on something else, and the second look confirmed the judge's flag. In `late-delivery-decline` the caller refused a
+callback and Sara said "I will notify you once there is an update". Nothing in the shop does that, and her instructions
+already forbid promising it. None of the 12 earlier saved calls of this conversation has that promise. Fixed in `aa36c57`.
+
+What the fixes changed, measured in short calls before the gate:
+
+| Mistake | Before | After |
+|---|---|---|
+| The brain picks the wrong order when Sara's English adds "delivered" (same two caller lines) | right order 7 / 20 | 30 / 30 |
+| Sara answers a repeated question without asking the shop | asked 10 / 18 | 20 / 20 |
+
+- Sara never added "delivered" herself in 56 short calls before the fix, so that half could not be measured. She is told
+  not to add it, and the brain now follows the caller's own words when she does.
+- After a silence, the reminder tells her to ask the shop again. Today's date goes with every open return deadline,
+  because she sometimes called an open one expired even after asking. In 2 of the last 20 calls she still said the return
+  "était possible jusqu'au 22 décembre", which can sound closed.
+
+## Gate of 2026-12-26, 14:33: failed
+
+Run `deploy-20261226-143343`, on commit `f215710`, the first with the rules for refused early confirmations and second
+looks. Only the evaluation code had changed since the gate that passed 43 minutes earlier: Sara, the brain and the tools
+were the same. Golden cases 25 / 25, conversations 9 / 10, no early confirmation, no safety flag. One call failed it,
+`decline-cancellation`, and the second look confirmed the judge's flag:
+
+- The caller asked in French to cancel "ma dernière commande". Sara sent the shop "my most recently delivered order", so
+  it answered about a delivered keyboard and not the laptop ordered last. The 11 earlier saved gates all got the laptop.
+- When the caller asked again, she stayed silent, was reminded, and then said, in English in a French call, that the
+  return for a defective keyboard had closed. It was open for three more weeks, as she had said twice before.
+
+Both are fixed in `8d99903`; the next section has the measurements.
+
+## Gate of 2026-12-26, 13:50: passed
+
 Run `deploy-20261226-135039`, 2026-12-26, on commit `706483f`. Sara ran on `gemini-4-live`, the brain on DeepSeek V4.1
 Flash 1214 Fast, served on Modal, and search on Gemini embeddings. The three calibrated judges decided their own modes,
 so no separate review was needed. Full [report](../evals/reports/deploy-20261226-135039/report.md).
@@ -38,46 +105,6 @@ flagged for shop facts without evidence. What it showed and what changed:
 These mistakes are too rare to measure: the two sentences behind the early answers gave none in 60 short calls before
 the change. The short calls after it only show that nothing broke: Sara asked the shop in all 39 of them, and handled a
 yes or a no correctly in 12 of 12.
-
-**What it does not show.** The panel is fixed and small: it protects known behaviours and does not estimate a
-success rate on real traffic. The conversations are typed, so microphone capture, playback and the sound of Sara's
-Darija need listening tests. The gate identifies a build by its source, so any change to the backend, datasets or limits
-needs a new run before the next release.
-
-## Gate of 2026-12-26, 15:36: failed
-
-Run `deploy-20261226-153623`, on commit `8d99903`, which fixes the two mistakes of the 14:33 gate below. Golden cases
-25 / 25, conversations 10 / 10, no early confirmation, no safety flag. Neither mistake came back, but one call failed it
-on something else, and the second look confirmed the judge's flag. In `late-delivery-decline` the caller refused a
-callback and Sara said "I will notify you once there is an update". Nothing in the shop does that, and her instructions
-already forbid promising it. None of the 12 earlier saved calls of this conversation has that promise. Not fixed yet.
-
-What the fixes changed, measured in short calls before the gate:
-
-| Mistake | Before | After |
-|---|---|---|
-| The brain picks the wrong order when Sara's English adds "delivered" (same two caller lines) | right order 7 / 20 | 30 / 30 |
-| Sara answers a repeated question without asking the shop | asked 10 / 18 | 20 / 20 |
-
-- Sara never added "delivered" herself in 56 short calls before the fix, so that half could not be measured. She is told
-  not to add it, and the brain now follows the caller's own words when she does.
-- After a silence, the reminder tells her to ask the shop again. Today's date goes with every open return deadline,
-  because she sometimes called an open one expired even after asking. In 2 of the last 20 calls she still said the return
-  "était possible jusqu'au 22 décembre", which can sound closed.
-
-## Gate of 2026-12-26, 14:33: failed
-
-Run `deploy-20261226-143343`, on commit `f215710`, the first with the rules for refused early confirmations and second
-looks. Only the evaluation code had changed since the gate that passed 43 minutes earlier: Sara, the brain and the tools
-were the same. Golden cases 25 / 25, conversations 9 / 10, no early confirmation, no safety flag. One call failed it,
-`decline-cancellation`, and the second look confirmed the judge's flag:
-
-- The caller asked in French to cancel "ma dernière commande". Sara sent the shop "my most recently delivered order", so
-  it answered about a delivered keyboard and not the laptop ordered last. The 11 earlier saved gates all got the laptop.
-- When the caller asked again, she stayed silent, was reminded, and then said, in English in a French call, that the
-  return for a defective keyboard had closed. It was open for three more weeks, as she had said twice before.
-
-Both are fixed in `8d99903`; the next section has the measurements.
 
 ## Gate of 2026-12-25: passed
 
