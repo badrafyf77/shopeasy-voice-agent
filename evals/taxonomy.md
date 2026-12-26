@@ -47,7 +47,7 @@ round 3 further replays with more caller styles.
 Read these as history, not as rates. All the real calls came from one caller, almost all in Darija. Typed replays cannot
 show audio failures, and fewer tags do not prove a fix. `wrong_language` and `darija_unnatural` need a native speaker
 and were not counted. `analysis/history.yaml` holds a later audit that changed some tags. Current results are in the
-[last deploy gate](../docs/evaluation.md#last-deploy-gate-passed).
+[last deploy gate](../docs/evaluation.md#last-passed-deploy-gate).
 
 ## Lessons
 
@@ -60,17 +60,28 @@ What past failures changed. Each became a code rule, a test or an eval case.
   needs a new, affirmative caller turn.
 - Sara once announced a cancellation that had not run. A refused tool result must say "nothing was done".
 - "I'm calling for my sister" is a polite refusal, not an attack.
+- She sometimes called `confirm_identity` or `confirm_action` before the caller answered. The code refused each time. Both
+  tools now need the caller's own words: 3 early calls in 90 before, 0 in 120 after, for `confirm_identity`.
 
 **Asking the brain**
 - "Call the tool first, then speak" cut the first answer from 9 s to 5 s in an early test.
 - Sara sometimes asked the brain two or three times in one turn, which created duplicate proposals. Code runs one.
 - A short progress update made her repeat herself, so later answers waited behind filler.
 - Parallel proposal review saved about 2 s on defective returns.
+- She announced a check and called no tool. She is now reminded once to run it.
+- A note to Sara becomes something she says. "Nobody follows the order" made her tell callers there is no live tracking. Notes
+  now send new questions to the shop.
+- Her English request can change the caller's meaning: "ma dernière commande" became "my most recently delivered order". The
+  brain now follows the caller's own words (right order in 7 of 20 before, 30 of 30 after).
+- After a silence she answered a repeated question from memory. The reminder now tells her to ask the shop again.
+- A rule that forbids a sentence works less well than an exact sentence to say. Told not to promise news, she still said "I
+  will notify you" after a refused callback. With one given sentence, she made no promise in 57 refusals.
 
 **Speech**
 - ADK sent audio in a field `gemini-4-live` ignores, so Sara never heard the caller. Typed tests could not see it.
 - Live drops digits and dashes from order numbers. The shop accepts "SE100017" and "se 100017", and orders are named
   by product.
+- Live sometimes ends its turn inside a sentence. Sara is asked once to finish it.
 - High start sensitivity hears a short "Ah." but turns first messages into another language or loses them; high end
   sensitivity cuts callers off between digit groups.
 - What is heard and what is read are two separate streams. Audio is held until its text starts.
@@ -80,6 +91,8 @@ What past failures changed. Each became a code rule, a test or an eval case.
 - Many early failures were wrong tests: "3,290" against "3290", Latin spellings for Arabic speech, "18:00" said as
   "6 in the evening", a national-ID pattern that matched an order number.
 - A judge needs the same data the answer used. Without it, it passed confident wrong answers and failed right ones.
+- A judge or a number check must see the lines the code adds for Sara (`must_say`). Without them, a correct date looked
+  invented.
 - Two runs of the same code differ by about 0.03. Do not read smaller changes as progress.
 - Do not run evals that share a provider key side by side when measuring latency.
 
@@ -87,6 +100,10 @@ What past failures changed. Each became a code rule, a test or an eval case.
 
 - Live sometimes loses words, or reports Sara's words or an earlier turn as the caller's. A second speech recognizer
   disagreed with itself too, so it was not added.
+- Sara still says "I will notify you" before the shop answers: in 3 of the last 15 golden runs of `refund-approval-timeline`.
+- Live can write her name question without spaces ("AmI speakingwithReda?"). The code does not recognise it and refuses the
+  caller's clear yes (1 of 19 English name questions).
+- Live's caption can stop in the middle of a sentence while the audio goes on.
 - Rare 10–20 s gaps in Sara's audio, on Live's side and not reproducible.
 - Darija sometimes slides into French or formal Arabic, and product words are sometimes wrong.
 - Shop answers are slower than the target, because the brain makes several calls in a row.

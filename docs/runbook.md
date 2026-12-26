@@ -26,38 +26,43 @@ How to debug a bad call, review real calls every week, and ship a change.
 
 ## 2. Weekly review of real calls (L4)
 
-Open **Manager → Overview** for the success verdict, threshold alerts and product outcomes. The background
-worker scores completed real calls and saves results in their traces. On deployments with the Modal
-endpoints configured, set `SHOPEASY_MONITORING_JUDGES=true` to enable after-call judging. Standard
-DeepSeek V4.1 Flash 1214 scores session success, unsupported replies and contradictions. The
-worker groups outstanding calls and sends requests asynchronously through the configured Modal chat
-endpoints. With the backend stopped, backfill once with:
+**The manager page** (`/manager`, admin token) is for daily use:
+
+| Tab | What it is for |
+|---|---|
+| Overview | "Is Sara doing well?" (the after-call judge against the goal of 8 good calls in 10), calls per day, calls sent to a person, how fast she replies, common problems, safety alerts. Click a count of bad calls to open exactly those calls |
+| Refunds, Callbacks | decisions waiting for a person |
+| Calls | every call with its recording, text and review (good, bad or skip). **To review today** lists the suggested calls. "Technical details" shows each step with its time |
+
+- **Version menu.** It filters the overview and the calls, and starts on the latest Sara. Refunds, callbacks and safety alerts
+  always show every version. A new version starts when Sara's or the brain's instructions, the models or `limits.yaml`
+  change and the backend restarts. A code-only fix keeps the same version. The numbers are kept in
+  `data/logs/versions.txt`.
+- **After-call judges.** They are paid and off by default. With the Modal endpoints set, `SHOPEASY_MONITORING_JUDGES=true` lets
+  DeepSeek V4.1 Flash 1214 score session success, unsupported replies and contradictions. Without them the overview says
+  "Too early to tell".
+- **Suggested calls** are chosen at 09:00 Casablanca time while the backend runs. With 20 unreviewed calls or fewer, all are
+  listed. Above that, the list aims for 50% failures, 30% uncertain and 20% random, plus every safety call.
+
+With the backend stopped, score the missing calls and build the weekly report:
 
 ```bash
 uv run python -m shopeasy.evals.monitoring --judges
+```
+
+```bash
 uv run python -m shopeasy.evals.weekly_monitoring --days 7
 ```
 
-The daily queue refreshes at 09:00 Casablanca time while the backend runs. The Review calls tab shows the
-queue notice. Safety alerts use the security log as calls happen. The version menu at the top
-filters the overview and the calls. A new version starts when Sara's or the brain's instructions, the models or
-`limits.yaml` change and the backend restarts. A code-only fix keeps the same version. The numbers are kept in
-`data/logs/versions.txt`. Review all calls at low volume. At higher
-volume the queue targets 50% failures, 30% uncertain cases and 20% random cases, with safety calls included
-separately. Reviewers can label guardrail trips on passing calls so the dashboard can measure false
-positives against the 1% target. The report displays the sample size and pending reviews.
+Once a week, read `data/reviews/monitoring-<date>.html` next to the suggested calls. Compare within a language and a call
+length before you believe a pattern. Then:
 
-Once a week, read the local report at `data/reviews/monitoring-<date>.html` alongside the queue. Compare
-language and length slices before interpreting a pattern. Review at least 20 calls for a candidate pattern
-and confirm a testable rule covering 70–80% of them. Record a confirmed failure in the taxonomy, then
-define or update its rubric, add 5–10 reviewed golden cases, and add or update its evaluator. Measure
-one fix at a time and run the deploy gate before shipping. Watch the corresponding rate afterward.
+1. Review at least 20 calls for a candidate pattern, and confirm a testable rule that holds on 70–80% of them.
+2. Add the confirmed failure to the taxonomy, then its rubric, 5–10 reviewed golden cases and its check.
+3. Fix one thing at a time, run the deploy gate, and watch the rate afterward.
 
-Keep prompt development examples separate from calibration. Validate the local holdouts with
-`uv run python -m shopeasy.evals.monitoring --calibration-preflight`. Once they are eligible, run
-`uv run python -m shopeasy.evals.monitoring --calibrate`. Judge alerts require a matching model and
-prompt with sensitivity and specificity above 90%. Use reviewer verdicts while qualification is
-pending. See [Judges](evaluation.md#judges).
+A judge raises an alert only when it is calibrated for its current model and prompt. After a change to either, run a new exam
+on calls it has not seen. See [Judges](evaluation.md#judges).
 
 ## 3. Known symptoms
 
@@ -72,6 +77,8 @@ pending. See [Judges](evaluation.md#judges).
 | The caller hears that all lines are busy | 4 calls are active | wait, or raise `call.max_active` in `config/limits.yaml` if the brain's provider allows more requests at once |
 | A refund says "approved, not paid yet" | the shop could not be reached after the approval | click **Pay now** on the manager page: it finishes the same decision and never pays twice |
 | Answers are slow | routing, shop lookup, provider retry or reply audio | run `uv run python -m shopeasy.evals.latency data/logs/calls` and check the stages. The timings are server-side. |
+| "Is Sara doing well?" says "Too early to tell" | fewer than 10 calls of this version were judged, or the judges are off | choose "All versions", or set `SHOPEASY_MONITORING_JUDGES=true` |
+| Sara reports a technical problem in every call, or the Docker build cannot find `auth.docker.io` | the network's DNS | use another DNS server, such as 1.1.1.1 |
 | A `template_leak` flag | the Live model spoke its chat template | log it; frequent = consider the fallback model |
 | `docs_unavailable` from `search_docs` | the help-center articles could not be embedded when the shop server started, usually because Gemini's free quota (1,000 embeddings a day, shared with live searches) was used up | restart `mcp-readonly` after the quota resets (decision 0012) |
 | A brain answer about warranty, installation, security… is wrong | the docs or the retrieval | `search_docs` results are in the trace (`Retrieve` steps); check the section, then `evals/datasets/docs_scenarios.yaml` |
@@ -84,9 +91,16 @@ Run the full [deploy gate](evaluation.md#what-the-gate-requires) before shipping
 uv run python -m shopeasy.evals.deploy_gate --modal
 ```
 
-Keep the report, matching backend, configuration, runner outputs and traces together. Changed evidence and legacy folders without fingerprints cannot earn a new approval. An incomplete golden script or replay panel blocks the gate. Judged modes need complete independent verdicts in the run's `reviewed.json` unless a matching judge has qualified. Use `--decide` on a saved run after independent review.
+It costs about $0.17 and takes about 13 minutes. If a judge flags a call, read it, write `second_look.json` in the run's folder,
+then decide again for free:
 
-The report records observed flags on the fixed panel. Ordinary calls and human listening provide separate evidence about service quality. GitHub CI runs free checks and browser tests.
+```bash
+uv run python -m shopeasy.evals.deploy_gate --decide evals/reports/deploy-<time>
+```
+
+The gate refuses to run a build that already failed on something Sara did: fix it first. After a pass, update the last gate and
+the history in [evaluation.md](evaluation.md), and add the run's report with `git add -f`. Keep the whole run folder: a
+decision needs its traces. GitHub CI only runs the free checks and the browser tests.
 
 ## 5. Letting someone call from another place
 
