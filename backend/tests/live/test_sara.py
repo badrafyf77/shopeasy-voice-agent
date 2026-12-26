@@ -274,6 +274,15 @@ def test_voice_detection_from_config():
     assert tuned.end_of_speech_sensitivity == "END_SENSITIVITY_LOW" and tuned.silence_duration_ms == 400
 
 
+def test_the_first_message_is_heard_whole_and_in_the_callers_language():
+    """High start sensitivity and no language list turned a Darija opening into French, or into "Play"
+    (docs/evaluation.md, Audio)."""
+    config = live_run_config()
+    detection = config.realtime_input_config.automatic_activity_detection
+    assert detection.start_of_speech_sensitivity is None
+    assert config.input_audio_transcription.language_codes == ["ar-MA", "fr-FR", "en-US"]
+
+
 async def test_a_main_model_that_fails_to_connect_switches_the_call_to_the_fallback_model(tmp_path):
     """Plan 10.1: the main Live model is down before the call starts → the fallback model greets instead."""
     from contextlib import asynccontextmanager

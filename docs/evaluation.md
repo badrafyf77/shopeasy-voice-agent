@@ -232,9 +232,23 @@ Fail mean for one mode, its rule sections become the judge's prompt, and a borde
 
 Measured on 2026-12-06 with 36 recorded Darija clips and 16 synthetic French and English clips:
 
-- **Start sensitivity is high.** With Gemini's default, a short "Ah." was missed and the call stalled.
+- **Start sensitivity was high until 2026-12-26**, because a short "Ah." was missed with Gemini's default. See below.
 - **End sensitivity stays at the default.** The high setting cut callers off between groups of digits, and correct
   Darija phone numbers fell from 93% to 67%.
+
+**First messages, 2026-12-26.** In 11 of 45 recorded Darija calls the caption of the first message was not in Arabic
+letters, against 4 of 169 later messages. One caller's Darija was written as French. The demo customer's language tag is not
+the cause: the page never sends it, and customers tagged Darija had the problem too. Replaying 24 recorded openings through
+the call code found it: high start sensitivity, with no list of expected languages.
+
+| Setting | Openings badly wrong or lost | Recorded clips, one run | Darija numbers heard |
+|---|---|---|---|
+| High start sensitivity, no list (before) | 8 of 24 | 0.89 | 10 of 15 |
+| Default start sensitivity, Darija, French and English listed (now) | 1 of 24 | 0.94 | 12 of 14 |
+
+- The list alone does not help: with high sensitivity, the same Darija opening stayed French and Sara answered in French.
+- **What it costs:** a very short "Ah." is missed, 1 of 10 short answers, and so is a "bonjour" said over the greeting. The caller
+  has to say it again. With high sensitivity that "Ah." was heard, but written as "hello", and Sara asked for the number again.
 
 ## Latency
 

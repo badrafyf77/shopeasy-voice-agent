@@ -823,14 +823,19 @@ def voice_detection(vad: dict | None = None) -> types.AutomaticActivityDetection
     )
 
 
+# The languages callers speak, so the first caption is not guessed as another one. With high start sensitivity
+# this list makes captions worse: change them together (docs/evaluation.md, Audio).
+CALLER_LANGUAGES = ["ar-MA", "fr-FR", "en-US"]
+
+
 def live_run_config(voice: str = "Kore") -> RunConfig:
-    """Audio out with both transcriptions; no fixed language code, so Live follows the caller.
+    """Audio out with both transcriptions; no fixed language for Sara's voice, so Live follows the caller.
     Automatic VAD; sliding-window compression for 15-minute calls; session resumption so ADK
     reconnects on GoAway with the last handle (decision 0004)."""
     return RunConfig(
         streaming_mode=StreamingMode.BIDI,
         response_modalities=["AUDIO"],
-        input_audio_transcription=types.AudioTranscriptionConfig(),
+        input_audio_transcription=types.AudioTranscriptionConfig(language_codes=CALLER_LANGUAGES),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         speech_config=types.SpeechConfig(
             voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))
