@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type Check = { mode: string; n: number; flags?: number; calibrated: boolean | null; alert: boolean };
+type Check = { mode: string; n: number; flags?: number; threshold: number; calibrated: boolean | null; alert: boolean };
 type Day = { day: string; calls: number; handoffs: number };
 type Monitoring = {
   calls: number;
@@ -22,7 +22,6 @@ type Monitoring = {
     median_duration_s: number | null;
     median_first_reply_s: number | null;
     first_reply_calls: number;
-    caller_verdicts: { yes: number; no: number };
   };
 };
 
@@ -98,21 +97,14 @@ function Todo({ count, one, many, none, onOpen }: { count: number; one: string; 
 }
 
 function Numbers({ data }: { data: Monitoring }) {
-  const { yes, no } = data.product.caller_verdicts;
   const { handoffs, median_duration_s: call, median_first_reply_s: reply, first_reply_calls: heard } = data.product;
-  const answered = yes + no;
+  const success = data.evaluators.find((c) => c.mode === "session_success");
   const first = data.days[0]?.day;
   const last = data.days.at(-1)?.day;
   return (
     <>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Calls" value={data.calls} note={call == null ? "" : `Usually ${length(call)} long`} />
-        <Tile label="Callers who said it was solved" value={answered ? share(yes, answered) : "–"} note={answered ? `${yes} of the ${answered} who answered` : "Nobody answered the question yet"} />
-        <Tile label="Sent to a person" value={share(handoffs, data.calls)} note={`${handoffs} of ${data.calls} calls`} />
-        <Tile label="Wait for Sara's first answer" value={reply == null ? "–" : `${reply} s`} note={reply == null ? "Needs recorded calls" : `After the caller stops, in ${heard} recorded ${heard === 1 ? "call" : "calls"}`} />
-      </dl>
-
       <div className="grid gap-4 lg:grid-cols-2">
+        <Verdict check={success} total={data.calls} />
         <Card>
           <CardHeader>
             <CardTitle>Calls per day</CardTitle>
@@ -122,17 +114,13 @@ function Numbers({ data }: { data: Monitoring }) {
             <DayBars days={data.days} />
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Was the problem solved?</CardTitle>
-            <CardDescription>What callers answered after hanging up</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Answers yes={yes} no={no} none={data.calls - answered} total={data.calls} />
-          </CardContent>
-        </Card>
       </div>
-      <Checks checks={data.evaluators} />
+      <dl className="grid gap-3 sm:grid-cols-3">
+        <Tile label="Calls" value={data.calls} note={call == null ? "" : `Usually ${length(call)} long`} />
+        <Tile label="Sent to a person" value={share(handoffs, data.calls)} note={`${handoffs} of ${data.calls} calls`} />
+        <Tile label="Wait for Sara's first answer" value={reply == null ? "–" : `${reply} s`} note={reply == null ? "Needs recorded calls" : `After the caller stops, in ${heard} recorded ${heard === 1 ? "call" : "calls"}`} />
+      </dl>
+      <Checks checks={data.evaluators.filter((c) => c !== success)} />
     </>
   );
 }
@@ -202,28 +190,54 @@ function Key({ className, children }: { className: string; children: React.React
   );
 }
 
-function Answers({ yes, no, none, total }: { yes: number; no: number; none: number; total: number }) {
+/** The automatic review of every finished call, against the project's own target (evals/golden/thresholds.yaml). */
+function Verdict({ check, total }: { check?: Check; total: number }) {
+  const checked = check?.n ?? 0;
+  const bad = check?.flags ?? 0;
+  const good = checked - bad;
+  const target = Math.round((1 - (check?.threshold ?? 0)) * 10);
+  const well = good * 10 >= target * checked;
+  const early = checked < 10;
+  const Icon = early ? CircleMinus : well ? CircleCheck : TriangleAlert;
   const parts = [
-    { name: "Solved", n: yes, fill: "bg-emerald-600", Icon: CircleCheck, ink: "text-emerald-600 dark:text-emerald-500" },
-    { name: "Not solved", n: no, fill: "bg-destructive", Icon: CircleX, ink: "text-destructive" },
-    { name: "Didn't answer", n: none, fill: "bg-muted-foreground/30", Icon: CircleMinus, ink: "text-muted-foreground" },
+    { name: "Went well", n: good, fill: "bg-emerald-600", Icon: CircleCheck, ink: "text-emerald-600 dark:text-emerald-500" },
+    { name: "Went badly", n: bad, fill: "bg-destructive", Icon: CircleX, ink: "text-destructive" },
+    { name: "Not checked yet", n: total - checked, fill: "bg-muted-foreground/30", Icon: CircleMinus, ink: "text-muted-foreground" },
   ];
   return (
-    <div className="space-y-5 pt-2">
-      <div className="flex h-7 gap-0.5" aria-hidden>
-        {parts.map((p) => p.n > 0 && <span key={p.name} title={`${p.name}: ${p.n}`} className={cn("rounded", p.fill)} style={{ flex: p.n }} />)}
-      </div>
-      <ul className="divide-y">
-        {parts.map(({ name, n, Icon, ink }) => (
-          <li key={name} className="flex items-center gap-2 py-2 text-sm">
-            <Icon className={cn("size-4", ink)} aria-hidden />
-            <span className="flex-1">{name}</span>
-            <span className="font-medium tabular-nums">{n}</span>
-            <span className="w-10 text-right text-muted-foreground tabular-nums">{share(n, total)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>Is Sara doing well?</CardTitle>
+        <CardDescription>A call goes well when the caller gets what they needed.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <p className="flex items-center gap-2 text-2xl font-semibold">
+            <Icon className={cn("size-6 shrink-0", early ? "text-muted-foreground" : well ? "text-emerald-600 dark:text-emerald-500" : "text-destructive")} aria-hidden />
+            {early ? "Too early to tell" : well ? "Yes, Sara is doing well" : "Not yet, Sara needs work"}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {checked === 0 ? "No call has been checked yet." : `${good} of ${checked} checked calls went well (${share(good, checked)}). The goal is at least ${target} out of 10.`}
+          </p>
+        </div>
+        <div className="flex h-7 gap-0.5" aria-hidden>
+          {parts.map((p) => p.n > 0 && <span key={p.name} title={`${p.name}: ${p.n}`} className={cn("rounded", p.fill)} style={{ flex: p.n }} />)}
+        </div>
+        <ul className="divide-y">
+          {parts.map(({ name, n, Icon, ink }) => (
+            <li key={name} className="flex items-center gap-2 py-2 text-sm">
+              <Icon className={cn("size-4", ink)} aria-hidden />
+              <span className="flex-1">{name}</span>
+              <span className="font-medium tabular-nums">{n}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">
+          An AI reviewer reads each call after it ends. It can miss problems, so listen to a few calls yourself.
+          {check?.calibrated === false && " Its accuracy has not been tested since its last change."}
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 

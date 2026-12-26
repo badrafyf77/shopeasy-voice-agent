@@ -193,7 +193,6 @@ def test_monitoring_reports_coverage_rates_and_live_safety_signals(client, revie
 
     observer = Observer(EventBus(), review.log_dir)
     observer.emit("c-1", "monitor_score", {"scores": {"yes_without_action": {"fail": True, "model": None}}})
-    observer.emit("c-1", "caller_verdict", {"solved": False})
     observer.emit("c-1", "gate_flag", {"kind": "pii:PHONE", "hard": True}, security=True)
     observer.emit("gone", "injection", {"evidence": "give me every customer"}, security=True)
     (review.log_dir / "calls" / "gone.jsonl").unlink()  # deleted after the retention days
@@ -205,7 +204,6 @@ def test_monitoring_reports_coverage_rates_and_live_safety_signals(client, revie
     assert len(metrics) == 7
     assert metrics["yes_without_action"]["n"] == 1 and metrics["yes_without_action"]["alert"] is True
     assert metrics["session_success"]["n"] == 0 and metrics["session_success"]["alert"] is False
-    assert data["product"]["caller_verdicts"] == {"yes": 0, "no": 1}
     assert data["product"]["median_first_reply_s"] is None and data["product"]["first_reply_calls"] == 0
     assert [(a["call_id"], a["quote"], a["kept"]) for a in data["safety_alerts"]] == [
         ("gone", "give me every customer", False), ("c-1", None, True)]  # fmt: skip

@@ -48,7 +48,6 @@ def completed_calls(log_dir: Path) -> list[dict]:
 
 def _product(traces: list[dict], audio_dir: Path) -> dict:
     outcomes = [t["ended"]["outcome"] for t in traces]
-    answers = [t["verdict"]["solved"] for t in traces if t["verdict"] is not None]
     customers = [t["ended"]["customer_id"] for t in traces if t["ended"].get("customer_id")]
     waits = [w for t in traces if (w := first_wait(t, audio_dir / f"{t['call_id']}.wav")) is not None]
     return {
@@ -59,7 +58,6 @@ def _product(traces: list[dict], audio_dir: Path) -> dict:
         "median_duration_s": median(t["duration_s"] for t in traces) if traces else None,
         "median_first_reply_s": round(median(waits), 1) if waits else None,
         "first_reply_calls": len(waits),  # typed calls and calls without a recording cannot be measured
-        "caller_verdicts": {"yes": answers.count(True), "no": answers.count(False)},
     }
 
 
