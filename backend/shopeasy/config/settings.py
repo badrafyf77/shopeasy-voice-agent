@@ -45,11 +45,10 @@ class Settings:
     workflow_db_path: Path  # LangGraph checkpoints of the durable refund workflow (backend only)
     search_cache_dir: Path
     log_dir: Path  # per-call JSONL + security log (PII masked)
-    audio_dir: Path  # dev recording mode only: your eval clips (gitignored)
+    audio_dir: Path  # the spoken eval clips (gitignored)
     call_audio_dir: Path  # real calls' audio, one stereo WAV per call, kept with the call log
     reviews_path: Path  # your review labels, append-only so every edit keeps its history
     record_calls: bool  # on: real calls' audio is saved
-    dev_recording: bool  # off by default: the eval-clip recording page
     monitor_correction: bool  # experimental, off: Sara is asked to take back a hard transcript flag
     monitoring_judges: bool  # enable after authorizing paid scoring of recorded call transcripts
     mcp_readonly_url: str
@@ -102,7 +101,6 @@ def load_settings() -> Settings:
         call_audio_dir=Path(env("SHOPEASY_CALL_AUDIO_DIR", str(REPO_ROOT / "data" / "call-audio"))),
         reviews_path=Path(env("SHOPEASY_REVIEWS_PATH", str(REPO_ROOT / "data" / "reviews.jsonl"))),
         record_calls=_on(env("SHOPEASY_RECORD_CALLS", "true")),
-        dev_recording=_on(env("SHOPEASY_DEV_RECORDING", "false")),
         monitor_correction=_on(env("SHOPEASY_MONITOR_CORRECTION", "false")),
         monitoring_judges=_on(env("SHOPEASY_MONITORING_JUDGES", "false")),
         mcp_readonly_url=env("SHOPEASY_MCP_READONLY_URL", "http://127.0.0.1:8001/mcp"),

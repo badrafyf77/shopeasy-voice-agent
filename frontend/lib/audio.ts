@@ -185,24 +185,3 @@ function pcm16(base64: string): Int16Array {
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return new Int16Array(bytes.buffer, 0, Math.floor(bytes.length / 2));
 }
-
-/** A mono 16-bit WAV file from PCM16 chunks (dev recording mode). */
-export function wav(chunks: ArrayBuffer[], sampleRate = 16000): Blob {
-  const size = chunks.reduce((n, c) => n + c.byteLength, 0);
-  const header = new DataView(new ArrayBuffer(44));
-  const text = (at: number, s: string) => [...s].forEach((ch, i) => header.setUint8(at + i, ch.charCodeAt(0)));
-  text(0, "RIFF");
-  header.setUint32(4, 36 + size, true);
-  text(8, "WAVE");
-  text(12, "fmt ");
-  header.setUint32(16, 16, true);
-  header.setUint16(20, 1, true); // PCM
-  header.setUint16(22, 1, true); // mono
-  header.setUint32(24, sampleRate, true);
-  header.setUint32(28, sampleRate * 2, true);
-  header.setUint16(32, 2, true);
-  header.setUint16(34, 16, true);
-  text(36, "data");
-  header.setUint32(40, size, true);
-  return new Blob([header.buffer, ...chunks], { type: "audio/wav" });
-}

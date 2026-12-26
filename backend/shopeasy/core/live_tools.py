@@ -148,7 +148,7 @@ class CallTools:
         self._withdrawn_proposals: set[str] = set()
         self.said: list[str] = []  # "customer: …" / "sara: …", read by the brain before any action
         self._offers: dict[str, tuple[str, int]] = {}  # proposal → (what was offered, len(said) then)
-        self.last_brain = None  # the last brain Prediction and gate flags (agent-brain panel, evals)
+        self.last_brain = None  # the last brain Prediction and gate flags (evals)
         self.last_flags: tuple = ()
         self.exchanges: list[dict] = []  # what the shop was asked and answered: input of the staff summary
         self.case_file: dict | None = (

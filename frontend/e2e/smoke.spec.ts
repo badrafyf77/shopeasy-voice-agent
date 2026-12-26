@@ -21,7 +21,7 @@ async function mockDemo(page: Page) {
   );
 }
 
-test("a call shows the transcript, the brain's step and tool calls, and ends cleanly", async ({ page }) => {
+test("a call shows the conversation and Sara's lookup, sends the picked customer's number, and ends cleanly", async ({ page }) => {
   await mockDemo(page);
   const fromBrowser: Array<{ type: string; text?: string }> = [];
   let advance = () => {};
@@ -33,7 +33,7 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
     ws.onMessage((raw) => {
       const msg = JSON.parse(String(raw));
       fromBrowser.push(msg);
-      if (msg.type !== "text") return;
+      if (msg.type !== "text" || msg.text === CUSTOMERS[0].phone) return;
       ws.send(JSON.stringify({ type: "function_call", function_call: { name: "ask_brain" } }));
       ws.send(JSON.stringify({ type: "work_progress", phase: "start", request_id: "lookup-1", stage: "checking", language: "darija", topic: "توصيل الطاجين" }));
       advance = () => {
@@ -57,9 +57,17 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
   await expect(page.getByText("Yasmine Alaoui")).toBeVisible();
   await page.getByText("Yasmine Alaoui").click();
   await expect(page.getByText("Refund approved")).toBeVisible();
+  await expect(page.getByText("Order on its way")).toBeVisible();
+  await expect(page.getByText("payment_cod")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Call ShopEasy" }).click();
   await expect(page.getByText("Salam, m3ak Sara mn ShopEasy.")).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveText("0:01");
+  const sendNumber = page.getByRole("button", { name: "Send my number" });
+  await sendNumber.click();
+  await expect(page.getByLabel("Transcript").getByText("0607109922")).toBeVisible();
+  await expect(sendNumber).toHaveCount(0);
+  expect(fromBrowser.filter((m) => m.type === "text")).toEqual([{ type: "text", text: "0607109922" }]);
   await page.getByLabel("Message to Sara").fill("fin wslat commande dyali?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("fin wslat commande dyali?")).toBeVisible();
@@ -68,16 +76,12 @@ test("a call shows the transcript, the brain's step and tool calls, and ends cle
   await expect(working).toHaveAttribute("dir", "rtl");
   await expect(working.getByText("توصيل الطاجين")).toBeVisible();
   await expect(working.locator("p").first()).toHaveCSS("font-size", "20px");
-  await expect(page.getByText("Agent brain")).toBeHidden();
   advance();
   await expect(working).toContainText("كنشوف الكوموند ديالك");
   answer();
   await expect(page.getByText("Commande dyalek tsiftat.")).toBeVisible();
   await expect(working).toHaveCount(0);
-  await page.getByText("Call diagnostics").click();
-  await expect(page.getByTestId("brain-step")).toHaveText("Orders specialist");
-  await expect(page.getByText("812 ms")).toBeVisible();
-  await expect(page.getByText("gate flag")).toBeVisible();
+  await expect(page.getByText("ask_brain")).toHaveCount(0); // the tools' names are for the manager's call record
 
   // The fake microphone streams 16 kHz PCM chunks through the worklet.
   await expect.poll(() => fromBrowser.filter((m) => m.type === "audio").length).toBeGreaterThan(0);
@@ -108,6 +112,52 @@ test("the opening waits for microphone setup and the blocked caller can still ty
   await page.evaluate(() => document.dispatchEvent(new Event("deny-test-microphone")));
   await expect(page.getByText("Salam, m3ak Sara.")).toBeVisible();
   await expect(page.getByLabel("Message to Sara")).toBeEnabled();
+  await expect(page.getByText("the microphone is blocked")).toBeVisible();
+});
+
+test("after a reconnect the caller can send their number again", async ({ page }) => {
+  await mockDemo(page);
+  let calls = 0;
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    calls++;
+    ws.onMessage((raw) => { if (calls === 1 && JSON.parse(String(raw)).type === "text") ws.close(); });
+  });
+  await page.goto("/call");
+  await page.getByText("Yasmine Alaoui").click();
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  const sendNumber = page.getByRole("button", { name: "Send my number" });
+  await sendNumber.click();
+  await expect(page.getByText("Reconnecting: this starts a new call.")).toBeVisible();
+  await expect(sendNumber).toBeVisible();
+  expect(calls).toBe(2);
+});
+
+test("on a phone the call button is on the first screen, and a long chat scrolls inside the call", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await mockDemo(page);
+  let more = () => {};
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    const line = (text: string) => ws.send(JSON.stringify({ type: "output_transcript", text, partial: false }));
+    for (let i = 1; i <= 20; i++) line(`Line ${i} from Sara.`);
+    more = () => line("The newest line.");
+  });
+  await page.goto("/call");
+  const start = page.getByRole("button", { name: "Call ShopEasy" });
+  await expect(start).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 60));
+  await start.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByText("Line 20 from Sara.")).toBeInViewport();
+  await expect(page.getByRole("button", { name: "End call" })).toBeInViewport();
+  await expect(page.getByLabel("Message to Sara")).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  // reading earlier messages: a new one does not pull the chat back down
+  await page.getByLabel("Transcript").evaluate((el) => el.scrollTo(0, 0));
+  await expect(page.getByText("Line 1 from Sara.")).toBeInViewport();
+  more();
+  await expect(page.getByText("The newest line.")).toBeAttached();
+  await expect(page.getByText("Line 1 from Sara.")).toBeInViewport();
 });
 
 test("repeated short-lived connections exhaust the retry budget", async ({ page }) => {
@@ -242,7 +292,7 @@ test("ShopEasy ending the call is shown to the caller", async ({ page }) => {
   await page.goto("/call");
   await page.getByRole("button", { name: "Call ShopEasy" }).click();
   await expect(page.getByText("ShopEasy ended the call after repeated attempts")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Call ShopEasy" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Call again" })).toBeVisible();
 });
 
 test("a caller is told when all lines are busy, without a retry", async ({ page }) => {
@@ -319,24 +369,6 @@ test("the manager logs in, finishes a refund whose payment failed, and closes a 
   await expect(page.getByText("colis en retard", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Called back" }).click();
   await expect(page.getByText("Nobody to call back.")).toBeVisible();
-});
-
-test("the recording page lists the L3 clips and a click fills the clip name", async ({ page }) => {
-  await page.route(`${API}/api/dev/clips`, (r) =>
-    r.fulfill({
-      json: {
-        clips: [
-          { name: "order-darija-04-t0", text: "Ra9mi 0603216312.", noisy: true, recorded: true },
-          { name: "order-darija-04-t1", text: "Ah, Nadia.", noisy: false, recorded: false },
-        ],
-      },
-    }),
-  );
-  await page.goto("/dev/recording");
-  await expect(page.getByText("L3 clips: 1 of 2 recorded")).toBeVisible();
-  await expect(page.getByText("background noise")).toBeVisible();
-  await page.getByRole("button", { name: /Ah, Nadia/ }).click();
-  await expect(page.getByLabel("Clip name")).toHaveValue("order-darija-04-t1");
 });
 
 test("after the call the caller says whether the problem was solved", async ({ page }) => {

@@ -20,7 +20,7 @@ from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 from pydantic import BaseModel, ValidationError
 
-from shopeasy.api import demo, dev, manager
+from shopeasy.api import demo, manager
 from shopeasy.api.messages import AudioMessage, ControlMessage, TextMessage, browser_message
 from shopeasy.brain.brain import build_brain
 from shopeasy.brain.lm import configure_serving_cache, make_lm
@@ -140,7 +140,6 @@ app.add_middleware(
 )
 app.include_router(demo.router)
 app.include_router(manager.router)
-app.include_router(dev.router)
 
 
 @app.get("/health")

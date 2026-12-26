@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/call", label: "Call" },
   { href: "/manager", label: "Manager" },
-  { href: "/dev/recording", label: "Dev recording" },
 ];
 
 export function SiteHeader() {
@@ -19,7 +18,7 @@ export function SiteHeader() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
     <header className="border-b bg-card/70 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-6 px-4">
+      <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4 sm:gap-6">
         <Link href="/call" className="flex items-center gap-2 font-semibold">
           <span className="size-3 rounded-full bg-saffron ring-4 ring-primary/30" aria-hidden />
           ShopEasy <span className="font-normal text-muted-foreground">support</span>

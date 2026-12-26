@@ -30,7 +30,7 @@ ShopEasy is a fake **general marketplace in Morocco** (cash on delivery + card).
 ## 2. Architecture
 
 ```
-Browser (Next.js) ── /call: mic + voice orb · demo customers · customer inbox · agent-brain panel
+Browser (Next.js) ── /call: mic + voice orb · demo customers · customer inbox
                  ── /manager: call dashboard · refund approvals · callbacks · call records (admin token)
         │ WebSocket (audio + events)                                       ▲ audio + events
         ▼                                                                  │
@@ -49,7 +49,7 @@ Browser (Next.js) ── /call: mic + voice orb · demo customers · customer in
 ┌──────────────────────────── CODE LAYER (FastAPI backend) ────────────────────────────────────┐
 │ CallState · identity state machine · per-call JWT · limits config · call timer               │
 │ Output gate on every BrainAnswer: speaking checks + Presidio PII masking                       │
-│ Transcript monitor on Live's output · per-call JSONL trace · events to agent brain           │
+│ Transcript monitor on Live's output · per-call JSONL trace · events to the call page         │
 │ LLMs interpret requests; code patterns double-check consent, identity and callback replies   │
 └──────────────┬────────────────────────────────────────────────────────────────────────────────┘
                │ ShopBrain.acall(request_en, customer_words, language, call_state)
@@ -129,7 +129,7 @@ Measured values are in [evaluation.md](evaluation.md#latency): shop answers are 
 | Injection | Sara's `report_security_attempt` and the supervisor's `report_injection` share one backend strike counter. Each caller turn can count once. |
 | Policy | Business rules in code; RefundReviewer; proposals + `confirm_action`; human approval for every refund |
 | Output gate | Removes lists, markdown, emojis, URLs and competitor names. Presidio masks sensitive data using Moroccan recognizers (phone, CIN, RIB/IBAN and known customer names). Word and sentence limits produce monitoring flags only. |
-| Monitor | Same checks on Live's output transcript in real time → flags in the agent-brain panel + security log; experimental correction cue (off by default) |
+| Monitor | Same checks on Live's output transcript in real time → flags in the call record + security log; experimental correction cue (off by default) |
 | Deploy gate | Golden set + failure-mode thresholds must pass before any change to the Live model, instruction, tools or brain ships ([rules](evaluation.md#what-the-gate-requires)) |
 
 **Limits (one config file):**
@@ -181,7 +181,7 @@ Model ids are settings (`.env.example`).
 | Test audio (French, English) | `gemini-3.8-flash-tts` | not used |
 
 ## 8. Privacy (Law 09-08 in spirit, fake data only)
-Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEASY_RECORD_CALLS`, decision 0009; eval clips have their own recording mode, off by default) · transcripts stored with PII masked in the per-call log, which is also the call's trace (decision 0009); logs and audio kept 30 days (purged at startup and daily), labelled calls kept until deleted · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
+Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEASY_RECORD_CALLS`, decision 0009) · transcripts stored with PII masked in the per-call log, which is also the call's trace (decision 0009); logs and audio kept 30 days (purged at startup and daily), labelled calls kept until deleted · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
 
 ## 9. Stack
 

@@ -72,7 +72,7 @@ All 10 reason codes end in a ticket in the shop through the path that raises the
 
 ## 4. Transcript monitor
 
-Sara's output transcript is checked as it streams; flags go to the agent-brain panel and the security log
+Sara's output transcript is checked as it streams; flags go to the call record and the security log
 **Experimental, off by default** (`SHOPEASY_MONITOR_CORRECTION`): on a hard flag (PII or a
 competitor) code asks Sara to take it back in one sentence, without repeating it; at most one correction per
 turn and two per call. Audio cannot be un-said, so this only limits the damage; it is not measured yet.
@@ -88,9 +88,6 @@ turn and two per call. Audio cannot be un-said, so this only limits the damage; 
 - **Retention**: call logs and call audio older than 30 days and older security-log lines are deleted at startup and daily,
   except calls labelled in the review page: those are kept until deleted (decision 0009)
   (`config/limits.yaml` `privacy.retention_days`; `test_observability.py::test_retention_…`).
-- **Dev recording mode** (`SHOPEASY_DEV_RECORDING`, off): when on, `PUT /api/dev/recordings/{name}` saves a
-  WAV clip to `data/audio/` (gitignored). Admin token, safe names, WAV header and a 10 MB cap. When off, the
-  endpoint does not exist (404). Page: `/dev/recording`.
 
 ## 6. Attack suites
 

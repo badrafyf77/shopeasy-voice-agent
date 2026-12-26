@@ -1,6 +1,6 @@
 # L3 clips (plan 8.1–8.3, book D12): spoken versions of L2 scenarios, so every clip reuses the scenario's
 # gold answers and shop fixtures. One clip per customer turn, named <scenario>-t<turn> (data/audio/<name>.wav,
-# gitignored). Darija clips are read aloud by you on /dev/recording; French and English come from Gemini TTS.
+# gitignored). Darija clips are read aloud and saved as 16 kHz mono WAV files; French and English come from Gemini TTS.
 # Reading tips: say it the way you would on the phone (wording may drift), but keep every digit and order
 # number exactly as written, since the gold checks them.
 
