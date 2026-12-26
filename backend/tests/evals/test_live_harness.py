@@ -54,7 +54,9 @@ def sara(skip_confirmation=False):
             )
         if text.startswith("ah"):
             if "proposal" in pending:
-                return call("confirm_action", proposal_id=pending.pop("proposal"), confirmed=True)
+                return call(
+                    "confirm_action", proposal_id=pending.pop("proposal"), caller_reply=text, confirmed=True
+                )
             return call("confirm_identity", caller_reply=text, confirmed=True)
         for fr in sent.function_responses:
             r = fr.response
@@ -66,7 +68,9 @@ def sara(skip_confirmation=False):
                 return say("لحظة، كنشوف.")
             if r.get("next_action") == "confirm_action":
                 if skip_confirmation:
-                    return say("صافي.") + call("confirm_action", proposal_id=r["proposal_id"], confirmed=True)
+                    return say("صافي.") + call(
+                        "confirm_action", proposal_id=r["proposal_id"], caller_reply="", confirmed=True
+                    )
                 pending["proposal"] = r["proposal_id"]
                 return say("بغيتي نلغي SE-100123؟")
             if r.get("status") == "done":

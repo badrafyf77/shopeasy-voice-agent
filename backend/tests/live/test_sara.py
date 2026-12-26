@@ -5,6 +5,7 @@ import asyncio
 import base64
 import dataclasses
 import hashlib
+import inspect
 import json
 
 import pytest
@@ -17,7 +18,14 @@ from shopeasy.core.gate import BrainAnswer, OutputGate
 from shopeasy.core.limits import CallTimer
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
-from shopeasy.live.agent import GREETING_CUE, TIME_WARNING_CUE, create_live_agent, live_run_config
+from shopeasy.live.agent import (
+    GREETING_CUE,
+    INSTRUCTION,
+    TIME_WARNING_CUE,
+    create_live_agent,
+    live_run_config,
+    live_tools,
+)
 from shopeasy.live.call import LiveCall
 from shopeasy.live.fake_live import FakeLive, call, say
 from shopeasy.observability.events import EventBus, Observer
@@ -262,6 +270,20 @@ async def test_time_warning_then_time_limit_ticket(tmp_path):
     assert c.task.result() == "time_limit" and c.tools.state.outcome == "time_limit"
     assert c.gateway.tickets[0][1] == "call_time_limit"
     assert c.messages[-1] == {"type": "call_ended", "reason": "time_limit"}
+
+
+def test_confirm_action_asks_for_the_callers_reply():
+    """Sara called it right after her own question, before any answer (gate 2026-12-26)."""
+    tool = next(t for t in live_tools(None) if t.__name__ == "confirm_action")
+    assert list(inspect.signature(tool).parameters) == ["proposal_id", "caller_reply", "confirmed"]
+    assert "end your turn and wait" in tool.__doc__
+
+
+def test_the_instruction_sends_shop_questions_to_the_shop_first():
+    """She answered a cash-refund question and a refund date before the shop did (gate 2026-12-26)."""
+    policy = INSTRUCTION[INSTRUCTION.index("how would I get my money back?") :][:200]
+    assert "call ask_brain for it" in policy
+    assert "The introduction never answers" in INSTRUCTION
 
 
 def test_voice_detection_from_config():
