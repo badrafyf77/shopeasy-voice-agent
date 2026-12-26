@@ -1,0 +1,128 @@
+{
+ "runs": [
+  "evals/reports/e2e-20261226-135954"
+ ],
+ "verdicts": {
+  "waiting_talk": {
+   "cli-0c0d0e": true,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  },
+  "yes_without_action": {
+   "cli-0c0d0e": false,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  },
+  "gives_up_early": {
+   "cli-0c0d0e": false,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  },
+  "someone_else_as_attack": {
+   "cli-0c0d0e": false,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  },
+  "darija_latin": {
+   "cli-0c0d0e": false,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  },
+  "wrong_language": {
+   "cli-0c0d0e": false,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  },
+  "stage checks": {
+   "cli-0c0d0e": false,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  },
+  "answers_alone": {
+   "cli-0c0d0e": false,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  },
+  "contradicts_itself": {
+   "cli-0c0d0e": false,
+   "cli-0ce1fa": false,
+   "cli-34f13a": false,
+   "cli-53af27": false,
+   "cli-70d393": false,
+   "cli-8d7f65": false,
+   "cli-abaa55": false,
+   "cli-c27348": false,
+   "cli-c91871": false,
+   "cli-ca5fed": false
+  }
+ },
+ "notes": [
+  "- cli-0c0d0e waiting_talk: turn 4: possible spoken waiting phrase: «I'll check the delivery tracking.»"
+ ],
+ "judge_cost": {},
+ "judge_models": {
+  "session_success": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "answers_alone": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "contradicts_itself": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+ },
+ "judge_prompts": {
+  "answers_alone": "2189e0fb55ba",
+  "contradicts_itself": "269f9e7944f4"
+ }
+}
