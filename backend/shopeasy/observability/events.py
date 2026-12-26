@@ -1,5 +1,5 @@
 """Observability: one `emit()` feeds the call page (event bus), the per-call JSONL log and,
-for guardrail triggers, the security log. Text is PII-masked before it is written."""
+for guardrail triggers, the security log. Text is PII-masked first; the call log can have its own, lighter mask."""
 
 from __future__ import annotations
 
@@ -58,18 +58,19 @@ def _masked(value: Any, mask: Mask) -> Any:
 
 
 class Observer:
-    def __init__(self, bus: EventBus, log_dir: Path, mask: Mask = lambda s: s):
-        self.bus, self._dir, self._mask = bus, Path(log_dir), mask
+    def __init__(self, bus: EventBus, log_dir: Path, mask: Mask = lambda s: s, log_mask: Mask | None = None):
+        self.bus, self._dir, self._mask, self._log_mask = bus, Path(log_dir), mask, log_mask
         (self._dir / "calls").mkdir(parents=True, exist_ok=True)
 
     def emit(self, call_id: str, kind: str, data: dict | None = None, *, security: bool = False) -> Event:
-        event = Event(call_id=call_id, kind=kind, data=_masked(data or {}, self._mask))
-        line = event.model_dump_json() + "\n"
+        event = saved = Event(call_id=call_id, kind=kind, data=_masked(data or {}, self._mask))
+        if self._log_mask:
+            saved = event.model_copy(update={"data": _masked(data or {}, self._log_mask)})
         with open(self._dir / "calls" / f"{_safe(call_id)}.jsonl", "a") as f:
-            f.write(line)
+            f.write(saved.model_dump_json() + "\n")
         if security:
             with open(self._dir / "security.jsonl", "a") as f:
-                f.write(line)
+                f.write(event.model_dump_json() + "\n")
         self.bus.publish(event)
         return event
 

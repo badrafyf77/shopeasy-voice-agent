@@ -36,7 +36,10 @@ def rt(tmp_path, monkeypatch):
         rt.saved.append(state.record())
 
     rt.session_service, rt.store, rt.gate = InMemorySessionService(), CallStore(persist), GATE
-    rt.observer, rt.limits = Observer(EventBus(), tmp_path, mask=lambda t: GATE.mask(t)[0]), LIMITS
+    rt.observer, rt.limits = (
+        Observer(EventBus(), tmp_path, lambda t: GATE.mask(t)[0], GATE.mask_saved),
+        LIMITS,
+    )
     rt.monitoring = Worker(tmp_path, rt.observer)
     monkeypatch.setattr(app_module, "runtime", rt)
     monkeypatch.setattr(
@@ -85,7 +88,7 @@ def test_one_call_per_connection_greets_and_is_recorded(rt, tmp_path):
     assert rt.store.active() == []
     assert rt.monitoring.wake.is_set()
 
-    # privacy (ARCHITECTURE §8): transcripts are logged masked; the audio goes to its own WAV only
+    # privacy (ARCHITECTURE §8): transcripts are logged masked, except phone numbers; the audio goes to its own WAV only
     audio_dir = app_module.settings.call_audio_dir
     (wav,) = audio_dir.glob("*.wav")
     with wave.open(str(wav)) as w:
@@ -94,9 +97,9 @@ def test_one_call_per_connection_greets_and_is_recorded(rt, tmp_path):
     assert files and all(p.suffix == ".jsonl" for p in files)
     logged = "".join(p.read_text() for p in files)
     # The privacy mask can match a digit sequence in a randomly generated filename.
-    masked_name, _ = GATE.mask(wav.name)
+    masked_name = GATE.mask_saved(wav.name)
     assert f'"file":"{masked_name}"' in logged
-    assert AUDIO_B64 not in logged and "0612345678" not in logged
+    assert AUDIO_B64 not in logged and "0612345678" in logged
     roles = [json.loads(x)["data"]["role"] for x in logged.splitlines() if '"transcript"' in x]
     assert roles[:3] == ["sara", "customer", "sara"]
     events = [json.loads(line) for line in logged.splitlines()]

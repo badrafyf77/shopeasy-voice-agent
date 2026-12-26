@@ -36,6 +36,7 @@ const REASONS: Record<string, string> = {
   escalation: "Unhappy or not solved",
 };
 export const VERDICTS = { pass: "Good", fail: "Bad", defer: "Skipped" } as const;
+export const NO_CALLS = "No calls with this version of Sara yet. Choose \"All versions\" at the top to see older calls.";
 export const LANGUAGE_CODES = Object.keys(LANGUAGES);
 
 const readable = (code: string) => {

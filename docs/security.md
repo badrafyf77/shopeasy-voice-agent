@@ -83,7 +83,9 @@ turn and two per call. Audio cannot be un-said, so this only limits the damage; 
   `data/call-audio/` (gitignored), deleted with the call log after the retention days; `SHOPEASY_RECORD_CALLS=false`
   turns it off. Only the manager API serves it (admin token). The audio is not PII-masked: fake customers only.
   Tested: the WAV is written and the logs never contain the audio (`test_live_endpoint.py`).
-- **Transcripts** (finished turns, typed or transcribed) go to the per-call log, PII-masked by the observer.
+- **Transcripts** (finished turns, typed or transcribed) go to the per-call log, PII-masked by the observer, except
+  phone numbers: the call log keeps them as said, so the manager and the judges read them. Fake customers only: use
+  the full mask again (`mask_saved` in `core/gate.py`) before real customers call. The security log and the browser events hide them too.
   They are not sent back to the browser (it already has them).
 - **Retention**: call logs and call audio older than 30 days and older security-log lines are deleted at startup and daily,
   except calls labelled in the review page: those are kept until deleted (decision 0009)

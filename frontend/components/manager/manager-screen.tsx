@@ -4,9 +4,10 @@ import { LogOut, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { CallsPanel } from "@/components/manager/calls-panel";
+import { CallsPanel, type Only } from "@/components/manager/calls-panel";
 import { OverviewPanel } from "@/components/manager/overview-panel";
 import { CallbacksPanel, RefundsPanel } from "@/components/manager/work-panels";
+import { day } from "@/components/manager/words";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,14 +15,16 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminToken, api, ApiError, type Refund, type Ticket } from "@/lib/api";
 
-type Data = { refunds: Refund[]; tickets: Ticket[] };
+type Version = { id: string; number: number; latest: boolean; since: string | null; calls: number };
+type Data = { refunds: Refund[]; tickets: Ticket[]; versions: Version[] };
 
 async function fetchAll(): Promise<Data> {
-  const [r, t] = await Promise.all([
+  const [r, t, v] = await Promise.all([
     api<{ refunds: Refund[] }>("/api/manager/refunds", { admin: true }),
     api<{ tickets: Ticket[] }>("/api/manager/tickets", { admin: true }),
+    api<{ versions: Version[] }>("/api/manager/versions", { admin: true }),
   ]);
-  return { refunds: r.refunds, tickets: t.tickets };
+  return { refunds: r.refunds, tickets: t.tickets, versions: v.versions };
 }
 
 export function ManagerScreen() {
@@ -30,6 +33,8 @@ export function ManagerScreen() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("overview");
   const [callId, setCallId] = useState<string | null>(null);
+  const [only, setOnly] = useState<Only | null>(null); // the calls behind one problem of the overview
+  const [version, setVersion] = useState("latest"); // one choice for the overview and the calls
 
   const load = useCallback(
     () =>
@@ -86,7 +91,14 @@ export function ManagerScreen() {
   };
 
   const openCall = (id: string) => {
+    setOnly(null);
     setCallId(id);
+    setTab("calls");
+  };
+
+  const openProblem = (mode: string, ids: string[]) => {
+    setOnly({ mode, ids });
+    setCallId(null);
     setTab("calls");
   };
 
@@ -95,7 +107,14 @@ export function ManagerScreen() {
   if (!data) return null;
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="gap-6">
+    <Tabs
+      value={tab}
+      onValueChange={(next) => {
+        setOnly(null);
+        setTab(next);
+      }}
+      className="gap-6"
+    >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <h1 className="text-xl font-semibold">Manager desk</h1>
         <TabsList className="order-last w-full justify-start overflow-x-auto group-data-horizontal/tabs:h-10 sm:order-none sm:w-fit">
@@ -112,6 +131,17 @@ export function ManagerScreen() {
             </TabsTrigger>
           ))}
         </TabsList>
+        {(tab === "overview" || tab === "calls") && (
+          <VersionFilter
+            versions={data.versions}
+            value={version}
+            onChange={(v) => {
+              setVersion(v);
+              setOnly(null);
+              setCallId(null);
+            }}
+          />
+        )}
         <div className="ml-auto flex">
           {tab !== "calls" && (
             <Button variant="ghost" size="sm" onClick={load}>
@@ -132,7 +162,7 @@ export function ManagerScreen() {
       </div>
 
       <TabsContent value="overview">
-        <OverviewPanel refunds={data.refunds.length} tickets={data.tickets.length} onTab={setTab} onCall={openCall} />
+        <OverviewPanel refunds={data.refunds.length} tickets={data.tickets.length} version={version} onTab={setTab} onCall={openCall} onProblem={openProblem} />
       </TabsContent>
       <TabsContent value="refunds">
         <RefundsPanel refunds={data.refunds} busy={busy} onDecide={decide} />
@@ -141,9 +171,30 @@ export function ManagerScreen() {
         <CallbacksPanel tickets={data.tickets} busy={busy} onDone={closeTicket} onCall={openCall} />
       </TabsContent>
       <TabsContent value="calls">
-        <CallsPanel selected={callId} onSelect={setCallId} />
+        <CallsPanel version={version} only={only} onAll={() => setOnly(null)} selected={callId} onSelect={setCallId} />
       </TabsContent>
     </Tabs>
+  );
+}
+
+function VersionFilter({ versions, value, onChange }: { versions: Version[]; value: string; onChange: (value: string) => void }) {
+  const latest = versions.find((v) => v.latest);
+  return (
+    <label className="order-last flex w-full items-center gap-2 text-sm text-muted-foreground sm:order-none sm:w-auto">
+      Sara
+      <select aria-label="Sara's version" className="h-8 min-w-0 flex-1 rounded-lg border bg-card px-2 text-foreground" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="latest">Latest{latest && ` (version ${latest.number})`}</option>
+        <option value="">All versions</option>
+        {versions.map(
+          (v) =>
+            !v.latest && (
+              <option key={v.id} value={v.id}>
+                Version {v.number} · {v.since && day(v.since)} · {v.calls} {v.calls === 1 ? "call" : "calls"}
+              </option>
+            ),
+        )}
+      </select>
+    </label>
   );
 }
 

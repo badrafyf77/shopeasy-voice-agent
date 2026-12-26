@@ -13,7 +13,7 @@ from statistics import correlation, mean, quantiles
 from shopeasy.config import load_settings
 from shopeasy.evals import monitoring, monitoring_judges, review_queue
 from shopeasy.evals.rates import tpr_tnr
-from shopeasy.live.recording import first_wait
+from shopeasy.live.recording import call_waits
 
 
 def _table(headers: tuple, rows) -> str:
@@ -31,7 +31,9 @@ def _features(trace: dict, audio_dir: Path) -> dict:
     return {
         "Turns": sum(t["role"] == "customer" for t in trace["turns"]),
         "Length (seconds)": trace["duration_s"],
-        "Wait for the first reply (seconds)": first_wait(trace, audio_dir / f"{trace['call_id']}.wav"),
+        "Wait for the first reply (seconds)": next(
+            iter(call_waits(trace, audio_dir / f"{trace['call_id']}.wav")), None
+        ),
         "Shop tool calls": sum(len(t.get("shop_calls") or []) for t in trace["brain_turns"]),
         "Tokens": trace["totals"]["tokens"] if trace["totals"]["lm_calls"] else None,
         "Reported model cost": trace["totals"]["cost_usd"] if trace["totals"]["lm_calls"] else None,

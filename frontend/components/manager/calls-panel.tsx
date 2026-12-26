@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, CircleX, RefreshCw, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, CircleX, RefreshCw, ShieldAlert, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { BidiText, textDir } from "@/components/bidi-text";
 import { CallRecord } from "@/components/manager/call-record";
-import { language, LANGUAGE_CODES, length, outcome, problem, when } from "@/components/manager/words";
+import { language, LANGUAGE_CODES, length, NO_CALLS, outcome, problem, when } from "@/components/manager/words";
 import { Button } from "@/components/ui/button";
 import { api, type CallSummary } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -17,14 +17,18 @@ const REVIEW = {
   defer: { Icon: CircleDashed, ink: "text-muted-foreground", name: "Skipped" },
 };
 
+/** The calls behind one problem of the overview. */
+export type Only = { mode: string; ids: string[] };
+
 /** The list of calls on the left, the open call on the right (one at a time on a phone). Keys: N next, P previous. */
-export function CallsPanel({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
-  const [calls, setCalls] = useState<CallSummary[] | null>(null);
+export function CallsPanel({ version, only, onAll, selected, onSelect }: { version: string; only: Only | null; onAll: () => void; selected: string | null; onSelect: (id: string | null) => void }) {
+  const [loaded, setCalls] = useState<CallSummary[] | null>(null);
+  const calls = loaded && only ? loaded.filter((c) => only.ids.includes(c.call_id)) : loaded;
   const [left, setLeft] = useState(0);
   const [modes, setModes] = useState<string[]>([]);
   const [filters, setFilters] = useState({ queue: "", language: "", length: "", failure_tag: "" });
   const list = useRef<HTMLUListElement>(null);
-  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
+  const query = new URLSearchParams(Object.entries({ ...filters, version, limit: only ? "500" : "" }).filter(([, value]) => value)).toString();
   const change = (key: keyof typeof filters, value: string) => {
     setFilters((previous) => ({ ...previous, [key]: value }));
     onSelect(null);
@@ -83,40 +87,53 @@ export function CallsPanel({ selected, onSelect }: { selected: string | null; on
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
       <div className={cn("space-y-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10 lg:sticky lg:top-4", selected && "max-lg:hidden")}>
-        <div className="flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Which calls">
-          {(
-            [
-              ["", "All calls"],
-              ["true", "To review today"],
-            ] as const
-          ).map(([value, name]) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={filters.queue === value}
-              onClick={() => change("queue", value)}
-              className={cn("flex-1 rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground", filters.queue === value && "bg-background text-foreground shadow-sm")}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Filter label="Language" value={filters.language} onChange={(v) => change("language", v)} options={LANGUAGE_CODES.map((c) => [c, language(c)])} all="Any language" />
-          <Filter label="Length" value={filters.length} onChange={(v) => change("length", v)} options={[["short", "Under 1 min"], ["medium", "1 to 3 min"], ["long", "Over 3 min"]]} all="Any length" />
-          <div className="col-span-2">
-            <Filter label="Problem" value={filters.failure_tag} onChange={(v) => change("failure_tag", v)} options={modes.map((m) => [m, problem(m)])} all="Any problem or none" />
+        {only ? (
+          <div className="space-y-2 rounded-lg bg-accent p-3">
+            <p className="text-sm">
+              Only calls with this problem: <b className="block font-medium">{problem(only.mode)}</b>
+            </p>
+            <Button size="sm" variant="outline" className="w-full" onClick={onAll}>
+              <X /> Show all calls
+            </Button>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Which calls">
+              {(
+                [
+                  ["", "All calls"],
+                  ["true", "To review today"],
+                ] as const
+              ).map(([value, name]) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={filters.queue === value}
+                  onClick={() => change("queue", value)}
+                  className={cn("flex-1 rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground", filters.queue === value && "bg-background text-foreground shadow-sm")}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Filter label="Language" value={filters.language} onChange={(v) => change("language", v)} options={LANGUAGE_CODES.map((c) => [c, language(c)])} all="Any language" />
+              <Filter label="Length" value={filters.length} onChange={(v) => change("length", v)} options={[["short", "Under 1 min"], ["medium", "1 to 3 min"], ["long", "Over 3 min"]]} all="Any length" />
+              <div className="col-span-2">
+                <Filter label="Problem" value={filters.failure_tag} onChange={(v) => change("failure_tag", v)} options={modes.map((m) => [m, problem(m)])} all="Any problem or none" />
+              </div>
+            </div>
+          </>
+        )}
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span data-testid="left">
-            {calls.length} calls · {left} not reviewed
+            {calls.length} {calls.length === 1 ? "call" : "calls"} · {only ? calls.filter((c) => !c.label).length : left} not reviewed
           </span>
           <Button size="xs" variant="ghost" onClick={() => void load()}>
             <RefreshCw /> Refresh
           </Button>
         </div>
-        {calls.length === 0 && <p className="py-8 text-center text-muted-foreground">No calls match.</p>}
+        {calls.length === 0 && <p className="py-8 text-center text-muted-foreground">{version && !only && !Object.values(filters).some(Boolean) ? NO_CALLS : "No calls match."}</p>}
         <ul ref={list} className="relative -mx-1 max-h-[calc(100vh-24rem)] min-h-60 space-y-0.5 overflow-y-auto px-1" aria-label="Calls">
           {calls.map((c) => (
             <CallRow key={c.call_id} call={c} open={c.call_id === open} onOpen={() => onSelect(c.call_id)} />
@@ -127,7 +144,7 @@ export function CallsPanel({ selected, onSelect }: { selected: string | null; on
       <div className={cn("min-w-0 space-y-3", !selected && "max-lg:hidden")}>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => onSelect(null)}>
-            <ArrowLeft /> All calls
+            <ArrowLeft /> {only ? "Back to the list" : "All calls"}
           </Button>
           {position >= 0 && (
             <>
@@ -194,7 +211,7 @@ function CallRow({ call, open, onOpen }: { call: CallSummary; open: boolean; onO
         <span dir={textDir(call.preview)} className={cn("mt-0.5 block truncate text-start", !call.preview && "text-muted-foreground italic")}>
           {call.preview ? <BidiText text={call.preview} /> : "The caller said nothing"}
         </span>
-        <span className="text-xs text-muted-foreground">{[call.language && language(call.language), outcome(call.outcome)].filter(Boolean).join(" · ")}</span>
+        <span className="text-xs text-muted-foreground">{[call.language && language(call.language), outcome(call.outcome), call.version && `Version ${call.version}`].filter(Boolean).join(" · ")}</span>
       </button>
     </li>
   );

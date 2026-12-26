@@ -18,7 +18,7 @@ from shopeasy.core.gate import OutputGate
 from shopeasy.evals import measure, monitoring_judges
 from shopeasy.evals.deploy_gate import load_config
 from shopeasy.evals.rates import corrected, observed
-from shopeasy.live.recording import first_wait
+from shopeasy.live.recording import call_waits
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.observability.trace import load_trace
 from shopeasy.shop.seed_data import LAST_NAMES
@@ -49,15 +49,17 @@ def completed_calls(log_dir: Path) -> list[dict]:
 def _product(traces: list[dict], audio_dir: Path) -> dict:
     outcomes = [t["ended"]["outcome"] for t in traces]
     customers = [t["ended"]["customer_id"] for t in traces if t["ended"].get("customer_id")]
-    waits = [w for t in traces if (w := first_wait(t, audio_dir / f"{t['call_id']}.wav")) is not None]
+    waits = [call_waits(t, audio_dir / f"{t['call_id']}.wav") for t in traces]
+    replies = [w for call in waits for w in call]  # typed calls and calls without a recording have none
     return {
         "resolved": outcomes.count("resolved"),
         "handoffs": outcomes.count("handoff"),
         "callback_tickets": sum(bool(t["ended"].get("ticket_id")) for t in traces),
         "repeat_calls": len(customers) - len(set(customers)),
         "median_duration_s": median(t["duration_s"] for t in traces) if traces else None,
-        "median_first_reply_s": round(median(waits), 1) if waits else None,
-        "first_reply_calls": len(waits),  # typed calls and calls without a recording cannot be measured
+        "median_reply_s": round(median(replies), 1) if replies else None,
+        "replies": len(replies),
+        "reply_calls": sum(bool(call) for call in waits),
     }
 
 
@@ -77,34 +79,31 @@ def _days(traces: list[dict]) -> list[dict]:
 
 
 def _metric(name: str, traces: list[dict], threshold: float, calibration: dict) -> dict:
-    scores = [t["monitoring"][name] for t in traces if name in t["monitoring"]]
-    model = monitoring_judges.models()[name] if name in JUDGES and scores else None
-    scores = [
-        score
-        for score in scores
-        if score["model"] == model
-        and (name not in CHECK_VERSIONS or score.get("version") == CHECK_VERSIONS[name])
+    scored = [t for t in traces if name in t["monitoring"]]
+    model = monitoring_judges.models()[name] if name in JUDGES and scored else None
+    scored = [
+        t
+        for t in scored
+        if t["monitoring"][name]["model"] == model
+        and (name not in CHECK_VERSIONS or t["monitoring"][name].get("version") == CHECK_VERSIONS[name])
     ]
     pairs = []
     calibrated = None
     if model:
         entry = calibration.get(name, {}).get(model, {})
         calibrated = monitoring_judges.qualified(entry) and all(
-            score.get("prompt") == entry["prompt"] for score in scores
+            t["monitoring"][name].get("prompt") == entry["prompt"] for t in scored
         )
         if calibrated:
             excluded = set(entry.get("call_ids", []))
-            scores = [
-                t["monitoring"][name]
-                for t in traces
-                if t.get("call_id") not in excluded and t["monitoring"].get(name, {}).get("model") == model
-            ]
+            scored = [t for t in scored if t.get("call_id") not in excluded]
             pairs = entry["pairs"]
-    values = [score["fail"] for score in scores]
+    values = [t["monitoring"][name]["fail"] for t in scored]
     rate = observed(values) if calibrated is False else corrected(pairs, values)
     high = rate.get("observed") if threshold == 0 else rate.get("high")
     return {"mode": name, **rate, "model": model, "threshold": threshold,
             "calibrated": calibrated,
+            "call_ids": [t.get("call_id") for t in scored if t["monitoring"][name]["fail"]],
             "alert": calibrated is not False and high is not None and high > threshold + 1e-9}  # fmt: skip
 
 
@@ -141,8 +140,9 @@ def guardrails(traces: list[dict], labels: dict[str, list[dict]]) -> list[dict]:
     return rows
 
 
-def snapshot(log_dir: Path, limit: int, audio_dir: Path) -> dict:
-    traces = completed_calls(log_dir)[-limit:]
+def snapshot(log_dir: Path, limit: int, audio_dir: Path, version: str = "") -> dict:
+    """The last `limit` calls, of one version of Sara if given. Safety alerts always cover every version."""
+    traces = [t for t in completed_calls(log_dir) if version in ("", t["version"])][-limit:]
     thresholds = load_config()[1]["modes"]
     calibration = monitoring_judges.read(log_dir)
     alerts = deque(maxlen=20)
@@ -263,7 +263,9 @@ def main() -> None:
                 print(f"{name} · {exc}")
         raise SystemExit(1 if failed else 0)
     gate = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES)
-    observer = Observer(EventBus(), settings.log_dir, mask=lambda text: gate.mask(text)[0])
+    observer = Observer(
+        EventBus(), settings.log_dir, mask=lambda s: gate.mask(s)[0], log_mask=gate.mask_saved
+    )
     if args.calibrate:
         asyncio.run(monitoring_judges.calibrate(settings.log_dir))
         return

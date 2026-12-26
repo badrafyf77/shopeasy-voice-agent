@@ -61,14 +61,32 @@ def source_version() -> str:
     return h.hexdigest()[:16]
 
 
+def versions(limits: Any, *, sara: str | None, brain: str | None, models: dict) -> dict:
+    return {
+        "sara": sara,
+        "brain": brain,
+        "backend": source_version(),
+        "limits": digest(repr(limits)),
+        **models,
+    }
+
+
+def version_id(parts: dict | None) -> str | None:
+    """One fingerprint for the Sara who answered: what she and the brain are told, the models and the limits.
+    The code is left out: every edit would be a new version with too few calls to judge."""
+    if not parts:
+        return None
+    return digest(json.dumps({k: v for k, v in parts.items() if k != "backend"}, sort_keys=True))
+
+
 def call_started(tools: Any, *, runner: str, caller_type: str, models: dict, sara: str | None,
                  brain: str | None, **extra: Any) -> None:  # fmt: skip
     """The trace's header (12.2, 12.3): who, how, and the versions of everything that answered."""
     assert runner in RUNNERS and caller_type in CALLER_TYPES, (runner, caller_type)
     tools._emit("call_started", {"runner": runner, "caller_type": caller_type,
                                  "schema": 2, "shop_date": str(tools.state.today),
-                                 "versions": {"sara": sara, "brain": brain, "backend": source_version(),
-                                              "limits": digest(repr(tools.limits)), **models}, **extra})  # fmt: skip
+                                 "versions": versions(tools.limits, sara=sara, brain=brain, models=models),
+                                 **extra})  # fmt: skip
 
 
 def call_ended(tools: Any) -> None:
@@ -194,6 +212,7 @@ def load_trace(path: Path) -> dict:
         "duration_s": _seconds(events[0]["at"], (ended or events[-1])["at"]) if events else 0.0,
         "ended_at": ended["at"] if ended else None,
         **{k: (started or {}).get("data", {}).get(k) for k in ("runner", "caller_type", "versions")},
+        "version": version_id((started or {}).get("data", {}).get("versions")),
         "customer": (started or {}).get("data", {}).get("customer"),
         "ended": (ended or {}).get("data"),
         "monitoring": monitoring,

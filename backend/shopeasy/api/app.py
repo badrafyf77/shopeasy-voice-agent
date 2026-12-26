@@ -33,14 +33,15 @@ from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.refunds import open_refund_workflow
 from shopeasy.core.state import CallState, CallStore
-from shopeasy.evals import review_queue
+from shopeasy.evals import review_queue, versions
 from shopeasy.evals.monitoring import JUDGES, Worker
 from shopeasy.live.agent import create_live_agent, live_run_config, sara_version
 from shopeasy.live.call import LiveCall
 from shopeasy.live.recording import CallRecorder
 from shopeasy.mcp_servers.common import token_service
 from shopeasy.observability.events import EventBus, Observer, purge_expired
-from shopeasy.observability.trace import brain_version, call_ended, call_started
+from shopeasy.observability.trace import brain_version, call_ended, call_started, version_id
+from shopeasy.observability.trace import versions as version_parts
 from shopeasy.shop.seed_data import LAST_NAMES
 
 logger = logging.getLogger(__name__)
@@ -87,9 +88,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # shortcut: the fake shop's last names from the seed; a real shop would load customer names from its DB.
     # First names are left out: Sara reads one back on purpose during the identity check.
     rt.gate = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES)
-    rt.observer = Observer(EventBus(), settings.log_dir, mask=lambda s: rt.gate.mask(s)[0])
+    rt.observer = Observer(
+        EventBus(), settings.log_dir, mask=lambda s: rt.gate.mask(s)[0], log_mask=rt.gate.mask_saved
+    )
     rt.limits = Limits.from_config(settings.limits)
     rt.monitoring = Worker(settings.log_dir, rt.observer, judges=JUDGES if settings.monitoring_judges else ())
+    parts = version_parts(
+        rt.limits, sara=sara_version(None), brain=brain_version(app.state.brain), models=_models()
+    )
+    versions.register(settings.log_dir, version_id(parts))
     logger.info("Agent backend initialized with live model %s", settings.live_model)
     retention = asyncio.create_task(
         _purge_daily(settings.log_dir, settings.limits["privacy"]["retention_days"])

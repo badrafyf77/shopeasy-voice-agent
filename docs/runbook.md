@@ -5,8 +5,8 @@ How to debug a bad call, review real calls every week, and ship a change.
 ## 1. A call went wrong: the debug order
 
 1. **Read the trace.** Everything one call did is in `data/logs/calls/<call_id>.jsonl` (Docker: the
-   `backend-data` volume, `/data/logs`): the masked transcript, every tool call with its status and time, the
-   brain's steps, the guardrail flags, handoffs, fallbacks. Full prompts and raw model output are not
+   `backend-data` volume, `/data/logs`): the transcript (masked, except phone numbers), every tool call with its
+   status and time, the brain's steps, the guardrail flags, handoffs, fallbacks. Full prompts and raw model output are not
    saved: reproduce the turn (step 2) to see them. Guardrail events are also in `security.jsonl`.
 2. **Reproduce it.** The brain in text, with the `request_en` from the `ask_brain` tool call:
    `uv run python -m shopeasy.brain.cli --customer C003 --real` (paid, a fraction of a cent). DSPy's dev cache
@@ -39,7 +39,10 @@ uv run python -m shopeasy.evals.weekly_monitoring --days 7
 ```
 
 The daily queue refreshes at 09:00 Casablanca time while the backend runs. The Review calls tab shows the
-queue notice. Safety alerts use the security log as calls happen. Review all calls at low volume. At higher
+queue notice. Safety alerts use the security log as calls happen. The version menu at the top
+filters the overview and the calls. A new version starts when Sara's or the brain's instructions, the models or
+`limits.yaml` change and the backend restarts. A code-only fix keeps the same version. The numbers are kept in
+`data/logs/versions.txt`. Review all calls at low volume. At higher
 volume the queue targets 50% failures, 30% uncertain cases and 20% random cases, with safety calls included
 separately. Reviewers can label guardrail trips on passing calls so the dashboard can measure false
 positives against the 1% target. The report displays the sample size and pending reviews.
