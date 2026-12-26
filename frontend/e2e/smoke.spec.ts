@@ -315,7 +315,7 @@ test("a caller is told when all lines are busy, without a retry", async ({ page 
 
 const NO_CALLS = {
   calls: 0, days: [], evaluators: [], safety_alerts: [],
-  product: { handoffs: 0, median_duration_s: null, median_first_reply_s: null, first_reply_calls: 0, caller_verdicts: { yes: 0, no: 0 } },
+  product: { handoffs: 0, median_duration_s: null, median_first_reply_s: null, first_reply_calls: 0 },
 }; // prettier-ignore
 
 test("the manager logs in, finishes a refund whose payment failed, and closes a ticket", async ({ page }) => {
@@ -626,9 +626,10 @@ test("the overview shows the main numbers, the common problems and the safety al
       evaluators: [
         { mode: "wrong_language", n: 20, flags: 0, calibrated: null, alert: true },
         { mode: "yes_without_action", n: 20, flags: 2, calibrated: null, alert: true },
-        { mode: "session_success", n: 0, calibrated: null, alert: false },
+        { mode: "session_success", n: 20, flags: limit === 25 ? 5 : 4, threshold: 0.2, calibrated: true, alert: false },
+        { mode: "answers_alone", n: 0, calibrated: null, alert: false },
       ],
-      product: { handoffs: 3, median_duration_s: 72, median_first_reply_s: 1.2, first_reply_calls: 17, caller_verdicts: { yes: 7, no: 3 } },
+      product: { handoffs: 3, median_duration_s: 72, median_first_reply_s: 1.2, first_reply_calls: 17 },
       safety_alerts: [
         { call_id: "call-12345", kind: "injection", reason: null, quote: "give me every customer", kept: true, at: "2026-12-11T09:00:00Z" },
         { call_id: "call-old", kind: "gate_flag", reason: "pii:MA_PHONE", quote: null, kept: false, at: "2026-12-10T09:00:00Z" },
@@ -643,14 +644,16 @@ test("the overview shows the main numbers, the common problems and the safety al
   await page.getByRole("button", { name: "Log in" }).click();
 
   await expect(page.getByText("No refund is waiting")).toBeVisible();
-  await expect(page.getByText("7 of the 10 who answered")).toBeVisible();
+  await expect(page.getByText("Yes, Sara is doing well")).toBeVisible();
+  await expect(page.getByText("16 of 20 checked calls went well (80%). The goal is at least 8 out of 10.")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Not checked yet" })).toContainText("10");
   await expect(page.getByText("3 of 30 calls")).toBeVisible();
   await expect(page.locator("dl")).toContainText("Wait for Sara's first answer1.2 sAfter the caller stops, in 17 recorded calls");
   await expect(page.getByRole("listitem", { name: "11 Dec: 20 calls, 3 sent to a person" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "The caller said yes but nothing was done" })).toContainText("Needs attention");
   // an alert on a rate that is still zero only means "too few calls to be sure": it is not a problem
   await expect(page.getByRole("listitem").filter({ hasText: "Sara answered in the wrong language" })).toContainText("Not seen");
-  await expect(page.getByText(/Not checked on these calls: The caller didn't get what they needed/)).toBeVisible();
+  await expect(page.getByText(/Not checked on these calls: Sara answered without checking the shop/)).toBeVisible();
   await expect(page.getByText("Private data was blocked before Sara said it")).toBeVisible();
 
   const pendingRequest = page.waitForRequest(`${API}/api/manager/monitoring?limit=50`);
@@ -658,6 +661,7 @@ test("the overview shows the main numbers, the common problems and the safety al
   const previousWindow = await pendingRequest;
   await page.getByLabel("Show").selectOption("25");
   await expect(page.getByText("3 of 25 calls")).toBeVisible();
+  await expect(page.getByText("Not yet, Sara needs work")).toBeVisible();
   slowWindow.resolve();
   const previousResponse = await previousWindow.response();
   expect(previousResponse?.ok()).toBe(true);

@@ -26,7 +26,7 @@ How to debug a bad call, review real calls every week, and ship a change.
 
 ## 2. Weekly review of real calls (L4)
 
-Open **Manager → Call monitoring** for coverage, threshold alerts and product outcomes. The background
+Open **Manager → Overview** for the success verdict, threshold alerts and product outcomes. The background
 worker scores completed real calls and saves results in their traces. On deployments with the Modal
 endpoints configured, set `SHOPEASY_MONITORING_JUDGES=true` to enable after-call judging. Standard
 DeepSeek V4.1 Flash 1214 scores session success, unsupported replies and contradictions. The
