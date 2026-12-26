@@ -77,34 +77,31 @@ def _days(traces: list[dict]) -> list[dict]:
 
 
 def _metric(name: str, traces: list[dict], threshold: float, calibration: dict) -> dict:
-    scores = [t["monitoring"][name] for t in traces if name in t["monitoring"]]
-    model = monitoring_judges.models()[name] if name in JUDGES and scores else None
-    scores = [
-        score
-        for score in scores
-        if score["model"] == model
-        and (name not in CHECK_VERSIONS or score.get("version") == CHECK_VERSIONS[name])
+    scored = [t for t in traces if name in t["monitoring"]]
+    model = monitoring_judges.models()[name] if name in JUDGES and scored else None
+    scored = [
+        t
+        for t in scored
+        if t["monitoring"][name]["model"] == model
+        and (name not in CHECK_VERSIONS or t["monitoring"][name].get("version") == CHECK_VERSIONS[name])
     ]
     pairs = []
     calibrated = None
     if model:
         entry = calibration.get(name, {}).get(model, {})
         calibrated = monitoring_judges.qualified(entry) and all(
-            score.get("prompt") == entry["prompt"] for score in scores
+            t["monitoring"][name].get("prompt") == entry["prompt"] for t in scored
         )
         if calibrated:
             excluded = set(entry.get("call_ids", []))
-            scores = [
-                t["monitoring"][name]
-                for t in traces
-                if t.get("call_id") not in excluded and t["monitoring"].get(name, {}).get("model") == model
-            ]
+            scored = [t for t in scored if t.get("call_id") not in excluded]
             pairs = entry["pairs"]
-    values = [score["fail"] for score in scores]
+    values = [t["monitoring"][name]["fail"] for t in scored]
     rate = observed(values) if calibrated is False else corrected(pairs, values)
     high = rate.get("observed") if threshold == 0 else rate.get("high")
     return {"mode": name, **rate, "model": model, "threshold": threshold,
             "calibrated": calibrated,
+            "call_ids": [t.get("call_id") for t in scored if t["monitoring"][name]["fail"]],
             "alert": calibrated is not False and high is not None and high > threshold + 1e-9}  # fmt: skip
 
 

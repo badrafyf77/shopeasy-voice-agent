@@ -613,7 +613,7 @@ test("leaving a call throws nothing when a browser extension also watches the pa
   await page.getByRole("tab", { name: "Calls" }).click();
   await expect(page.getByRole("button", { name: "Play the call" })).toBeEnabled();
   await page.getByLabel("Language").selectOption("fr");
-  await expect(page.getByText("1 calls · 1 not reviewed")).toBeVisible();
+  await expect(page.getByText("1 call · 1 not reviewed")).toBeVisible();
   await page.getByRole("tab", { name: "Overview" }).click();
   await expect(page.getByText("No calls with this version of Sara yet.")).toBeVisible();
   expect(errors).toEqual([]);
@@ -712,4 +712,47 @@ test("one version choice at the top filters both the overview and the calls, sta
   await expect.poll(() => asked).toContain("monitoring ");
   await page.getByRole("tab", { name: "Refunds" }).click();
   await expect(choice).toHaveCount(0); // it changes nothing there
+});
+
+test("a click on a common problem opens exactly its calls, and one click brings all calls back", async ({ page }) => {
+  const call = (call_id: string) => ({
+    call_id, started_at: "2026-12-12T14:40:00Z", duration_s: 60, customer: null, language: "darija", outcome: "hung_up",
+    preview: `Salam ${call_id}`, safety: false, verdict: null, label: null, version: 3,
+  }); // prettier-ignore
+  await page.addInitScript(() => sessionStorage.setItem("shopeasy-admin-token", "s3cret"));
+  await page.route(`${API}/api/manager/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json: Record<string, object> = {
+      "/api/manager/refunds": { refunds: [] },
+      "/api/manager/tickets": { tickets: [] },
+      "/api/manager/versions": VERSIONS,
+      "/api/manager/monitoring": {
+        ...NO_CALLS, calls: 3, days: [{ day: "2026-12-12", calls: 3, handoffs: 0 }],
+        evaluators: [
+          { mode: "answers_alone", n: 3, flags: 2, threshold: 0, calibrated: true, alert: true, call_ids: ["call-a", "call-c"] },
+          { mode: "wrong_language", n: 3, flags: 0, threshold: 0.05, calibrated: null, alert: false, call_ids: [] },
+        ],
+      }, // prettier-ignore
+      "/api/manager/calls": { calls: ["call-a", "call-b", "call-c"].map(call), left: 3, modes: [] },
+    };
+    return json[path] ? route.fulfill({ json: json[path] }) : route.fulfill({ status: 404, json: { detail: "no such call" } });
+  });
+  await page.goto("/manager");
+  await expect(page.getByRole("button", { name: /wrong language/ })).toHaveCount(0); // nothing to open
+  await page.getByRole("button", { name: /Sara answered without checking the shop/ }).click();
+
+  const list = page.getByRole("list", { name: "Calls" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list).not.toContainText("call-b");
+  await expect(page.getByText("Only calls with this problem: Sara answered without checking the shop")).toBeVisible();
+  await expect(page.getByTestId("left")).toHaveText("2 calls · 2 not reviewed");
+  await expect(page.getByText("Call 1 of 2")).toBeVisible();
+
+  await page.getByRole("button", { name: "Show all calls" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+  await page.getByRole("tab", { name: "Overview" }).click();
+  await page.getByRole("button", { name: /Sara answered without checking the shop/ }).click();
+  await page.getByRole("tab", { name: "Overview" }).click();
+  await page.getByRole("tab", { name: "Calls" }).click(); // the tab itself always shows every call
+  await expect(list.getByRole("listitem")).toHaveCount(3);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CircleCheck, CircleMinus, CircleX, ShieldAlert, TriangleAlert } from "lucide-react";
+import { ArrowRight, ChevronRight, CircleCheck, CircleMinus, CircleX, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { BidiText, textDir } from "@/components/bidi-text";
@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type Check = { mode: string; n: number; flags?: number; threshold: number; calibrated: boolean | null; alert: boolean };
+type Check = { mode: string; n: number; flags?: number; threshold: number; call_ids: string[]; calibrated: boolean | null; alert: boolean };
 type Day = { day: string; calls: number; handoffs: number };
 type Monitoring = {
   calls: number;
@@ -27,7 +27,7 @@ type Monitoring = {
 
 const share = (part: number, whole: number) => `${whole ? Math.round((part / whole) * 100) : 0}%`;
 
-export function OverviewPanel({ refunds, tickets, version, onTab, onCall }: { refunds: number; tickets: number; version: string; onTab: (tab: string) => void; onCall: (id: string) => void }) {
+export function OverviewPanel({ refunds, tickets, version, onTab, onCall, onProblem }: { refunds: number; tickets: number; version: string; onTab: (tab: string) => void; onCall: (id: string) => void; onProblem: (mode: string, ids: string[]) => void }) {
   const [limit, setLimit] = useState(100);
   const [data, setData] = useState<Monitoring | null>(null);
   const [error, setError] = useState("");
@@ -74,7 +74,7 @@ export function OverviewPanel({ refunds, tickets, version, onTab, onCall }: { re
       </div>
       {error && <p role="alert" className="text-sm text-destructive">Could not load the numbers. {error}</p>}
       {!data && !error && <p role="status" className="text-muted-foreground">Loading…</p>}
-      {data && (data.calls === 0 ? <p className="text-muted-foreground">{version ? NO_CALLS : "No calls yet. The numbers appear after the first one."}</p> : <Numbers data={data} />)}
+      {data && (data.calls === 0 ? <p className="text-muted-foreground">{version ? NO_CALLS : "No calls yet. The numbers appear after the first one."}</p> : <Numbers data={data} onProblem={onProblem} />)}
       {data && <Alerts alerts={data.safety_alerts} onCall={onCall} />}
     </div>
   );
@@ -96,7 +96,7 @@ function Todo({ count, one, many, none, onOpen }: { count: number; one: string; 
   );
 }
 
-function Numbers({ data }: { data: Monitoring }) {
+function Numbers({ data, onProblem }: { data: Monitoring; onProblem: (mode: string, ids: string[]) => void }) {
   const { handoffs, median_duration_s: call, median_first_reply_s: reply, first_reply_calls: heard } = data.product;
   const success = data.evaluators.find((c) => c.mode === "session_success");
   const first = data.days[0]?.day;
@@ -120,7 +120,7 @@ function Numbers({ data }: { data: Monitoring }) {
         <Tile label="Sent to a person" value={share(handoffs, data.calls)} note={`${handoffs} of ${data.calls} calls`} />
         <Tile label="Wait for Sara's first answer" value={reply == null ? "–" : `${reply} s`} note={reply == null ? "Needs recorded calls" : `After the caller stops, in ${heard} recorded ${heard === 1 ? "call" : "calls"}`} />
       </dl>
-      <Checks checks={data.evaluators.filter((c) => c !== success)} />
+      <Checks checks={data.evaluators.filter((c) => c !== success)} onProblem={onProblem} />
     </>
   );
 }
@@ -241,22 +241,23 @@ function Verdict({ check, total }: { check?: Check; total: number }) {
   );
 }
 
-function Checks({ checks }: { checks: Check[] }) {
+function Checks({ checks, onProblem }: { checks: Check[]; onProblem: (mode: string, ids: string[]) => void }) {
   const done = checks.filter((c) => c.n > 0).sort((a, b) => (b.flags ?? 0) / b.n - (a.flags ?? 0) / a.n);
   const pending = checks.filter((c) => c.n === 0);
   return (
     <Card>
       <CardHeader>
         <CardTitle>Common problems</CardTitle>
-        <CardDescription>Every call is checked automatically after it ends. Shorter bars are better.</CardDescription>
+        <CardDescription>Every call is checked automatically after it ends. Click a problem to see its calls.</CardDescription>
       </CardHeader>
       <CardContent>
         <ul className="divide-y">
           {done.map((c) => {
             const flags = c.flags ?? 0;
             const bad = c.alert && flags > 0;
-            return (
-              <li key={c.mode} className="grid items-center gap-x-4 gap-y-1.5 py-3 sm:grid-cols-[1.3fr_1fr_7rem_8.5rem]">
+            const row = "grid w-full items-center gap-x-4 gap-y-1.5 py-3 text-left sm:grid-cols-[1.3fr_1fr_7rem_8.5rem_1rem]";
+            const cells = (
+              <>
                 <span className="font-medium">{problem(c.mode)}</span>
                 <span className={cn("h-2 overflow-hidden rounded-full", bad ? "bg-destructive/15" : "bg-primary/15")} aria-hidden>
                   <span className={cn("block h-full rounded-full", bad ? "bg-destructive" : "bg-primary")} style={{ width: `${(flags / c.n) * 100}%` }} />
@@ -268,6 +269,18 @@ function Checks({ checks }: { checks: Check[] }) {
                   {bad ? <TriangleAlert className="size-4 text-destructive" aria-hidden /> : <CircleCheck className="size-4 text-emerald-600 dark:text-emerald-500" aria-hidden />}
                   {bad ? "Needs attention" : flags === 0 ? "Not seen" : c.calibrated === false ? "Not verified" : "OK"}
                 </span>
+              </>
+            );
+            return (
+              <li key={c.mode}>
+                {flags > 0 ? (
+                  <button type="button" onClick={() => onProblem(c.mode, c.call_ids)} className={cn(row, "group relative rounded-lg outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50")}>
+                    {cells}
+                    <ChevronRight className="size-4 text-muted-foreground group-hover:text-foreground max-sm:absolute max-sm:top-3.5 max-sm:right-1" aria-hidden />
+                  </button>
+                ) : (
+                  <div className={row}>{cells}</div>
+                )}
               </li>
             );
           })}

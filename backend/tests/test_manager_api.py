@@ -204,6 +204,7 @@ def test_monitoring_reports_coverage_rates_and_live_safety_signals(client, revie
     metrics = {metric["mode"]: metric for metric in data["evaluators"]}
     assert len(metrics) == 7
     assert metrics["yes_without_action"]["n"] == 1 and metrics["yes_without_action"]["alert"] is True
+    assert metrics["yes_without_action"]["call_ids"] == ["c-1"]  # the page opens exactly these calls
     assert metrics["session_success"]["n"] == 0 and metrics["session_success"]["alert"] is False
     assert data["product"]["median_first_reply_s"] is None and data["product"]["first_reply_calls"] == 0
     assert [(a["call_id"], a["quote"], a["kept"]) for a in data["safety_alerts"]] == [

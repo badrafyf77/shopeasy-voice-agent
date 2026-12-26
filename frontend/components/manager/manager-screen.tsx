@@ -4,7 +4,7 @@ import { LogOut, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { CallsPanel } from "@/components/manager/calls-panel";
+import { CallsPanel, type Only } from "@/components/manager/calls-panel";
 import { OverviewPanel } from "@/components/manager/overview-panel";
 import { CallbacksPanel, RefundsPanel } from "@/components/manager/work-panels";
 import { day } from "@/components/manager/words";
@@ -33,6 +33,7 @@ export function ManagerScreen() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("overview");
   const [callId, setCallId] = useState<string | null>(null);
+  const [only, setOnly] = useState<Only | null>(null); // the calls behind one problem of the overview
   const [version, setVersion] = useState("latest"); // one choice for the overview and the calls
 
   const load = useCallback(
@@ -90,7 +91,14 @@ export function ManagerScreen() {
   };
 
   const openCall = (id: string) => {
+    setOnly(null);
     setCallId(id);
+    setTab("calls");
+  };
+
+  const openProblem = (mode: string, ids: string[]) => {
+    setOnly({ mode, ids });
+    setCallId(null);
     setTab("calls");
   };
 
@@ -99,7 +107,14 @@ export function ManagerScreen() {
   if (!data) return null;
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="gap-6">
+    <Tabs
+      value={tab}
+      onValueChange={(next) => {
+        setOnly(null);
+        setTab(next);
+      }}
+      className="gap-6"
+    >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <h1 className="text-xl font-semibold">Manager desk</h1>
         <TabsList className="order-last w-full justify-start overflow-x-auto group-data-horizontal/tabs:h-10 sm:order-none sm:w-fit">
@@ -122,6 +137,7 @@ export function ManagerScreen() {
             value={version}
             onChange={(v) => {
               setVersion(v);
+              setOnly(null);
               setCallId(null);
             }}
           />
@@ -146,7 +162,7 @@ export function ManagerScreen() {
       </div>
 
       <TabsContent value="overview">
-        <OverviewPanel refunds={data.refunds.length} tickets={data.tickets.length} version={version} onTab={setTab} onCall={openCall} />
+        <OverviewPanel refunds={data.refunds.length} tickets={data.tickets.length} version={version} onTab={setTab} onCall={openCall} onProblem={openProblem} />
       </TabsContent>
       <TabsContent value="refunds">
         <RefundsPanel refunds={data.refunds} busy={busy} onDecide={decide} />
@@ -155,7 +171,7 @@ export function ManagerScreen() {
         <CallbacksPanel tickets={data.tickets} busy={busy} onDone={closeTicket} onCall={openCall} />
       </TabsContent>
       <TabsContent value="calls">
-        <CallsPanel version={version} selected={callId} onSelect={setCallId} />
+        <CallsPanel version={version} only={only} onAll={() => setOnly(null)} selected={callId} onSelect={setCallId} />
       </TabsContent>
     </Tabs>
   );
