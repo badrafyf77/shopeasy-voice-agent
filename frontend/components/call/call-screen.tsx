@@ -24,6 +24,7 @@ export function CallScreen() {
   const [visibleRequest, setVisibleRequest] = useState<string | null>(null);
   const chat = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true); // someone reading earlier messages is not pulled back down
+  const lastTop = useRef(0);
   const inCall = status === "live" || status === "connecting" || status === "reconnecting";
   const speaking = status === "live" && mic === "on" && callerSpeaking;
 
@@ -111,7 +112,10 @@ export function CallScreen() {
             ref={chat}
             onScroll={(e) => {
               const el = e.currentTarget;
-              atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+              // only a move up is the reader's: a message can land between our own scroll and this event
+              if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) atEnd.current = true;
+              else if (el.scrollTop < lastTop.current) atEnd.current = false;
+              lastTop.current = el.scrollTop;
             }}
             className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/40 p-4"
             role="log"
