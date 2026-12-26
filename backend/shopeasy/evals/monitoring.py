@@ -263,7 +263,9 @@ def main() -> None:
                 print(f"{name} · {exc}")
         raise SystemExit(1 if failed else 0)
     gate = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES)
-    observer = Observer(EventBus(), settings.log_dir, mask=lambda text: gate.mask(text)[0])
+    observer = Observer(
+        EventBus(), settings.log_dir, mask=lambda s: gate.mask(s)[0], log_mask=gate.mask_saved
+    )
     if args.calibrate:
         asyncio.run(monitoring_judges.calibrate(settings.log_dir))
         return

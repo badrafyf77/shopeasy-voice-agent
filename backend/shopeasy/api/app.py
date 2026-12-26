@@ -88,7 +88,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # shortcut: the fake shop's last names from the seed; a real shop would load customer names from its DB.
     # First names are left out: Sara reads one back on purpose during the identity check.
     rt.gate = OutputGate.from_limits(settings.limits, known_names=LAST_NAMES)
-    rt.observer = Observer(EventBus(), settings.log_dir, mask=lambda s: rt.gate.mask(s)[0])
+    rt.observer = Observer(
+        EventBus(), settings.log_dir, mask=lambda s: rt.gate.mask(s)[0], log_mask=rt.gate.mask_saved
+    )
     rt.limits = Limits.from_config(settings.limits)
     rt.monitoring = Worker(settings.log_dir, rt.observer, judges=JUDGES if settings.monitoring_judges else ())
     parts = version_parts(

@@ -181,7 +181,7 @@ Model ids are settings (`.env.example`).
 | Test audio (French, English) | `gemini-3.8-flash-tts` | not used |
 
 ## 8. Privacy (Law 09-08 in spirit, fake data only)
-Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEASY_RECORD_CALLS`, decision 0009) · transcripts stored with PII masked in the per-call log, which is also the call's trace (decision 0009); logs and audio kept 30 days (purged at startup and daily), labelled calls kept until deleted · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
+Real calls are recorded (one stereo WAV per call in `data/call-audio/`, `SHOPEASY_RECORD_CALLS`, decision 0009) · transcripts stored with PII masked, except phone numbers, in the per-call log, which is also the call's trace (decision 0009); logs and audio kept 30 days (purged at startup and daily), labelled calls kept until deleted · handoff tickets get an after-call staff note (EN + FR, masked) · Gemini free tier may use data for training, so **fake data only** · a real deployment needs the paid tier, HTTPS and proper auth.
 
 ## 9. Stack
 

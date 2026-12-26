@@ -5,8 +5,8 @@ How to debug a bad call, review real calls every week, and ship a change.
 ## 1. A call went wrong: the debug order
 
 1. **Read the trace.** Everything one call did is in `data/logs/calls/<call_id>.jsonl` (Docker: the
-   `backend-data` volume, `/data/logs`): the masked transcript, every tool call with its status and time, the
-   brain's steps, the guardrail flags, handoffs, fallbacks. Full prompts and raw model output are not
+   `backend-data` volume, `/data/logs`): the transcript (masked, except phone numbers), every tool call with its
+   status and time, the brain's steps, the guardrail flags, handoffs, fallbacks. Full prompts and raw model output are not
    saved: reproduce the turn (step 2) to see them. Guardrail events are also in `security.jsonl`.
 2. **Reproduce it.** The brain in text, with the `request_en` from the `ask_brain` tool call:
    `uv run python -m shopeasy.brain.cli --customer C003 --real` (paid, a fraction of a cent). DSPy's dev cache

@@ -167,11 +167,16 @@ class OutputGate:
                 kept.append(r)
         return kept
 
-    def mask(self, text: str) -> tuple[str, list[Flag]]:
-        found = self.find_pii(text)
+    def mask(self, text: str, keep: str = "") -> tuple[str, list[Flag]]:
+        found = [r for r in self.find_pii(text) if r.entity_type != keep]
         for r in sorted(found, key=lambda r: r.start, reverse=True):
             text = text[: r.start] + SPOKEN_PLACEHOLDER.get(r.entity_type, "that detail") + text[r.end :]
         return text, [Flag(f"pii:{r.entity_type}") for r in found]
+
+    def mask_saved(self, text: str) -> str:
+        """For the call files the manager reads: phone numbers stay as said, the rest is masked."""
+        # shortcut: fine while the customers are fake; use `mask` here again before real customers call.
+        return self.mask(text, keep="MA_PHONE")[0]
 
     # --- speaking rules ---------------------------------------------------------------------------
 

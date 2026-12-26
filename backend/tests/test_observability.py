@@ -31,6 +31,17 @@ async def test_events_reach_subscribers_logs_and_security_log(tmp_path):
     assert len((tmp_path / "security.jsonl").read_text().splitlines()) == 1
 
 
+def test_only_the_call_file_keeps_the_phone_number_as_said(tmp_path):
+    obs = Observer(EventBus(), tmp_path, mask, GATE.mask_saved)
+    said = "I'm Mme Alaoui, 06 12 34 56 78, a@example.ma, BE123456, card 4111 1111 1111 1111, MA64011519000001205000534921"
+    event = obs.emit("c", "transcript", {"text": said}, security=True)  # what the browser gets
+    saved = (tmp_path / "calls" / "c.jsonl").read_text()
+    hidden = (tmp_path / "security.jsonl").read_text() + event.model_dump_json()
+    assert "06 12 34 56 78" in saved and "06 12 34 56 78" not in hidden
+    for private in ("Alaoui", "a@example.ma", "BE123456", "4111", "MA64"):
+        assert private not in saved and private not in hidden
+
+
 async def test_slow_subscriber_drops_old_events_instead_of_blocking():
     bus = EventBus(queue_size=2)
     async with bus.subscribe("c") as q:
