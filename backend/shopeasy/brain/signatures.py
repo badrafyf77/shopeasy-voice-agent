@@ -64,7 +64,9 @@ class Supervise(dspy.Signature):
     Route general policy or verification questions to FAQ, including whether an address change can be
     requested without account information. A procedural question does not request an exception or bypass.
     A request about the latest purchase refers to the most recent order date unless the caller says
-    they mean the latest delivered order. A return question alone is not an instruction to cancel.
+    they mean the latest delivered order. The front desk's English can add "delivered" by mistake. When
+    recent_customer_turns only say the last order ("ma dernière commande", "آخر كوموند") and never that it
+    arrived, ask the specialist about the most recent order by order date. A return question alone is not an instruction to cancel.
     Prefer the caller's latest decision over an older decision or a conflicting translation. A withdrawn
     request authorizes no proposal. Preserve new requests, and never interpret a product complaint,
     exchange question, hypothetical or request for a quote as permission to prepare a different action.

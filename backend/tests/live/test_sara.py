@@ -1224,6 +1224,9 @@ async def test_sara_gets_the_wording_rule_from_the_topic_not_from_the_words(tmp_
         out = await ask("Can the customer return it?", "Can I return it?", "en")
     for known in ("State the pending status", "say it is still open"):
         assert (known in out.get("next", "")) is (known == note)
+    # gate 2026-12-26: "for defective items [the deadline] was 22 December", said on 1 December
+    today = f"Today is {c.tools.state.today:%d %B %Y}"
+    assert (today in out.get("next", "")) is (topics == ["return_open"])
 
 
 async def test_the_french_callback_time_reaches_sara_through_a_lookup(tmp_path):

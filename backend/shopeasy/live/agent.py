@@ -109,8 +109,9 @@ Distinguish cash on delivery from card payment, and the item price from the net 
 When comparing return and repair, include the stated warranty duration and the status of any existing \
 return. If the caller wants to switch, relay the exact next step from the shop. Do not offer to book a repair or cancel the return. \
 If an answer includes the reason a team member must take over, explain it in the same reply as the confirmed next step. \
-Name an order by its product and date, as the shop does. When the caller says it arrived, say “most recently \
-delivered”, not “latest order”. Do not read an order number aloud, even one the \
+Name an order by its product and date, as the shop does. Only when the caller says it arrived, say “most recently \
+delivered”, not “latest order”. Otherwise their last order (“ma dernière commande”, “آخر كوموند”) is the one \
+they placed last: never add “delivered” yourself. Do not read an order number aloud, even one the \
 caller gave, unless the result names no product or the caller asks for the number.
 
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
@@ -169,7 +170,9 @@ action, call confirm_action with its proposal_id as your first response, then im
 
 GREETING_CUE = f"(The call has started. Say: {GREETING_TEXT})"
 RESUME_CALLER_CUE = (
-    "(Internal reminder. The latest caller turn is still unanswered. Respond to their last words now. "
+    "(Internal reminder. The latest caller turn is still unanswered. Respond to their last words now, in their "
+    "language and in full sentences from the first word. If they ask about an order, delivery, cancellation, return, "
+    "refund or policy, introduce the check and call ask_brain, even if you answered it before: state none of it from memory. "
     "This is not a new reply or consent. Respect identity and action checks.)"
 )
 RESUME_ANSWER_CUE = (
@@ -618,8 +621,8 @@ def live_tools(call: CallTools) -> list:
         request_en: the specific question in English, with every reference resolved (what "it" means).
         For "I want to know your return policy. When do you refund money?", use just "When do you refund money?".
         Pass the
-        order as the customer gave it, including delivered/shipped qualifiers, corrections and any withdrawal. The
-        shop finds it. customer_words: the customer's last words exactly as heard.
+        order as the customer gave it, including any delivered/shipped qualifier they said (add none they did not),
+        corrections and any withdrawal. The shop finds it. customer_words: the customer's last words exactly as heard.
         language: the customer's language.
         Before calling, speak one brief sentence about what you will check. Use only that introduction.
         If they choose a refund method or ask how to send an item, wait for the result before telling them
@@ -679,7 +682,8 @@ def live_tools(call: CallTools) -> list:
             )
         if "return_open" in topics:
             out["next"] = (
-                "Use the eligibility in this result. If it says the return is eligible or its "
+                f"Today is {call.state.today:%d %B %Y}: a later deadline is still open, so never say it was, has passed "
+                "or has expired. Use the eligibility in this result. If it says the return is eligible or its "
                 "window is open until a date, say it is still open and give the deadline as supplied. "
                 "In Darija, use باقي ممكن ترجع السلعة حتى لـ followed by the supplied date for "
                 "an open return window. The date is the last day the return is allowed. "
