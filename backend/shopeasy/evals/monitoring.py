@@ -8,9 +8,10 @@ import fcntl
 import json
 import logging
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import median
+from zoneinfo import ZoneInfo
 
 from shopeasy.config import load_settings
 from shopeasy.core.gate import OutputGate
@@ -22,6 +23,8 @@ from shopeasy.observability.trace import load_trace
 from shopeasy.shop.seed_data import LAST_NAMES
 
 log = logging.getLogger(__name__)
+TZ = ZoneInfo("Africa/Casablanca")
+CHART_DAYS = 14
 CODE = (*measure.CODE, "stage checks")
 JUDGES = monitoring_judges.MODES
 BATCH_SIZE = 50
@@ -66,6 +69,21 @@ def _product(traces: list[dict]) -> dict:
         "median_first_reply_s": round(median(delays), 1) if delays else None,
         "caller_verdicts": {"yes": answers.count(True), "no": answers.count(False)},
     }
+
+
+def _days(traces: list[dict]) -> list[dict]:
+    """Calls per day in shop time, quiet days included, ending on the day of the latest call."""
+    days: dict = {}
+    for t in traces:
+        row = days.setdefault(datetime.fromisoformat(t["started_at"]).astimezone(TZ).date(), [0, 0])
+        row[0] += 1
+        row[1] += t["ended"]["outcome"] == "handoff"
+    if not days:
+        return []
+    last = max(days)
+    n = min(CHART_DAYS, (last - min(days)).days + 1)
+    return [{"day": day.isoformat(), "calls": days.get(day, [0, 0])[0], "handoffs": days.get(day, [0, 0])[1]}
+            for day in (last - timedelta(days=n - 1 - i) for i in range(n))]  # fmt: skip
 
 
 def _metric(name: str, traces: list[dict], threshold: float, calibration: dict) -> dict:
@@ -133,7 +151,7 @@ def guardrails(traces: list[dict], labels: dict[str, list[dict]]) -> list[dict]:
     return rows
 
 
-def snapshot(log_dir: Path, limit: int, labels: dict[str, list[dict]] | None = None) -> dict:
+def snapshot(log_dir: Path, limit: int) -> dict:
     traces = completed_calls(log_dir)[-limit:]
     thresholds = load_config()[1]["modes"]
     calibration = monitoring_judges.read(log_dir)
@@ -150,14 +168,15 @@ def snapshot(log_dir: Path, limit: int, labels: dict[str, list[dict]] | None = N
                     flag["kind"] in ("gate_flag", "transcript_flag") and data.get("hard")
                 ):
                     alerts.append({"call_id": flag["call_id"], "kind": flag["kind"], "at": flag["at"],
-                                   "reason": data.get("kind")})  # fmt: skip
+                                   "reason": data.get("kind"), "quote": data.get("evidence"),
+                                   "kept": (log_dir / "calls" / f"{flag['call_id']}.jsonl").is_file()})  # fmt: skip
     except FileNotFoundError:
         pass
     return {
         "calls": len(traces),
         "evaluators": [_metric(name, traces, thresholds[name]["max"], calibration) for name in ONLINE],
         "product": _product(traces),
-        "guardrails": guardrails(traces, labels or {}),
+        "days": _days(traces),
         "safety_alerts": list(reversed(alerts)),
     }
 

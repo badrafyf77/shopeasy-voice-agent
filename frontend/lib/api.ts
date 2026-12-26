@@ -39,38 +39,24 @@ export type DemoCustomer = {
 export type Notification = { id: number; title: string; body: string; created_at: string; read: boolean };
 export type Refund = { refund_id: string; order_id: string; customer_id: string; amount_dh: number; method: string; account: string | null; reason: string; status: string; created_on: string };
 export type Ticket = { ticket_id: string; call_id: string | null; customer_id: string | null; reason_code: string; summary: string; status: string; created_at: string };
-export type SecurityEvent = { call_id: string; kind: string; data: Record<string, unknown>; at: string };
-export type EvalRun = { run: string; model: string; splits: string; git: string; cost: number | null; n: number; score: number; hard_fails: number; p50_s?: number; p95_s?: number };
 
-// The call review page: one trace per call (backend observability/trace.py) and your labels.
-export const STATES = ["Hear", "Delegate", "Route", "Select", "Args", "Exec", "Retrieve", "Answer", "Gate", "Relay", "Speak", "Act"] as const;
+// The call records: one trace per call (backend observability/trace.py) and your labels.
 export type Verdict = "pass" | "fail" | "defer";
-export type ReviewLabel = { call_id: string; verdict: Verdict; note: string; broke_turn: number | null; broke_state: string | null; modes?: string[]; guardrails?: Record<string, string>; at: string };
+export type ReviewLabel = { call_id: string; verdict: Verdict; note: string; broke_turn: number | null; broke_state?: string | null; modes?: string[]; at: string };
 export type CallSummary = {
   call_id: string;
   started_at: string | null;
   duration_s: number;
-  runner: string | null;
-  caller_type: string | null;
   customer: string | null;
   language: string | null;
   outcome: string | null;
-  turns: number;
-  flags: number;
+  preview: string;
+  safety: boolean;
   verdict: { solved: boolean } | null;
-  audio: boolean;
-  cost_usd: number;
   label: ReviewLabel | null;
-  judge_disagrees?: boolean;
-  sample?: string | null;
-  versions?: Record<string, string | null>;
 };
-export type ReviewAction = {
-  action: "golden" | "judge" | "eval_bug";
-  at: string;
-  note: string;
-  split?: "train" | "dev" | "test";
-};
+/** How loud each side is over the recording, one value per `step` seconds. */
+export type Sound = { step: number; caller: number[]; sara: number[] };
 export type ShopCall = { specialist: string; tool: string; args: Record<string, unknown>; ms: number | null; error: string | null; output: string; retrieved: { id: string | number; rank: number }[] };
 export type LmCall = { model: string; served: string | null; ms: number; tokens: number | null; cost: number | null; error: string | null };
 export type BrainTurn = {
@@ -95,7 +81,7 @@ export type Trace = {
   customer: string | null;
   versions: Record<string, string | null> | null;
   ended: { outcome: string | null; language: string | null; customer_id: string | null; ticket_id: string | null } | null;
-  turns: { turn: number; role: "customer" | "sara"; text: string; at: string; repeated: boolean }[];
+  turns: { turn: number; role: "customer" | "sara"; text: string; at: string; repeated: boolean; start: number }[];
   steps: { turn: number; state: string | null; kind: string; at: string; data: Record<string, unknown> }[];
   brain_turns: BrainTurn[];
   raw: { dir: "in" | "out"; text: string; partial: boolean; at: string }[];

@@ -260,12 +260,17 @@ test("a caller is told when all lines are busy, without a retry", async ({ page 
   expect(calls).toBe(1);
 });
 
+const NO_CALLS = {
+  calls: 0, days: [], evaluators: [], safety_alerts: [],
+  product: { handoffs: 0, median_duration_s: null, median_first_reply_s: null, caller_verdicts: { yes: 0, no: 0 } },
+}; // prettier-ignore
+
 test("the manager logs in, finishes a refund whose payment failed, and closes a ticket", async ({ page }) => {
   let refunds = [
     { refund_id: "RF-1A2B3C4D", order_id: "SE-100012", customer_id: "C003", amount_dh: 450, method: "card", account: null, reason: "cancelled order", status: "pending_approval", created_on: "2026-12-01" },
   ];
   let tickets = [
-    { ticket_id: "TK-1A2B3C4D", call_id: "c1", customer_id: "C003", reason_code: "delivery_problem", summary: "EN: late parcel", status: "open", created_at: "2026-12-01T10:00:00" },
+    { ticket_id: "TK-1A2B3C4D", call_id: "c1", customer_id: "C003", reason_code: "delivery_problem", summary: "EN: late parcel\nFR: colis en retard", status: "open", created_at: "2026-12-01T10:00:00" },
   ];
   const auth: string[] = [];
   await page.route(`${API}/api/manager/**`, async (route) => {
@@ -289,8 +294,7 @@ test("the manager logs in, finishes a refund whose payment failed, and closes a 
     const body: Record<string, object> = {
       "/api/manager/refunds": { refunds },
       "/api/manager/tickets": { tickets },
-      "/api/manager/security-events": { events: [] },
-      "/api/manager/evals": { brain: [{ run: "20261206-010302", model: "openai/gpt-6-luna", splits: "test", git: "a839dd1", cost: 0.008, n: 26, score: 0.868, hard_fails: 1, p50_s: 4.28, p95_s: 6.4 }], live: [] },
+      "/api/manager/monitoring": NO_CALLS,
     };
     return route.fulfill({ json: body[path] });
   });
@@ -302,6 +306,7 @@ test("the manager logs in, finishes a refund whose payment failed, and closes a 
   await page.getByLabel("Admin token").fill("s3cret");
   await page.getByRole("button", { name: "Log in" }).click();
 
+  await page.getByRole("button", { name: "1 refund waits for your decision" }).click();
   await expect(page.getByText("RF-1A2B3C4D")).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText("approved, not paid yet")).toBeVisible();
@@ -309,12 +314,11 @@ test("the manager logs in, finishes a refund whose payment failed, and closes a 
   await page.getByRole("button", { name: "Pay now" }).click();
   await expect(page.getByText("Nothing waiting.")).toBeVisible();
 
-  await page.getByRole("tab", { name: "Tickets" }).click();
+  await page.getByRole("tab", { name: "Callbacks" }).click();
+  await expect(page.getByText("late parcel", { exact: true })).toBeVisible();
+  await expect(page.getByText("colis en retard", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Called back" }).click();
-  await expect(page.getByText("No open tickets.")).toBeVisible();
-
-  await page.getByRole("tab", { name: "Eval scores" }).click();
-  await expect(page.getByText("0.868")).toBeVisible();
+  await expect(page.getByText("Nobody to call back.")).toBeVisible();
 });
 
 test("the recording page lists the L3 clips and a click fills the clip name", async ({ page }) => {
@@ -356,20 +360,42 @@ test("after the call the caller says whether the problem was solved", async ({ p
   expect(verdicts).toEqual([{ solved: false }]);
 });
 
-test("the manager reviews calls one at a time with Pass / Fail / Defer and hotkeys", async ({ page }) => {
-  const summary = (call_id: string, label: object | null) => ({
-    call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, runner: "real", caller_type: "person", customer: "C012",
-    language: "darija", outcome: "handoff", turns: 2, flags: 1, verdict: { solved: false }, audio: false, cost_usd: 0.0021, label,
+/** A stereo WAV: the caller (left) speaks in the first half, Sara (right) in the second. */
+function stereoWav(seconds: number) {
+  const rate = 16000;
+  const n = seconds * rate;
+  const wav = Buffer.alloc(44 + n * 4);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + n * 4, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(2, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 4, 28);
+  wav.writeUInt16LE(4, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(n * 4, 40); // prettier-ignore
+  for (let i = 0; i < n; i++) wav.writeInt16LE(Math.round(8000 * Math.sin(i / 6)), 44 + i * 4 + (i < n / 2 ? 0 : 2));
+  return wav;
+}
+
+test("the manager listens to each side of a call, reads it as a chat, and reviews it", async ({ page }) => {
+  await page.addInitScript(() => {
+    const gains: GainNode[] = [];
+    const create = AudioContext.prototype.createGain;
+    AudioContext.prototype.createGain = function () {
+      const gain = create.call(this);
+      gains.push(gain);
+      return gain;
+    };
+    Object.assign(window, { heard: () => gains.slice(-2).map((g) => g.gain.value) }); // [caller, Sara]
+  });
+  const labels: Record<string, Record<string, unknown>[]> = { "call-a": [], "call-b": [] };
+  const summary = (call_id: string) => ({
+    call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, customer: "C012", language: "darija", outcome: "handoff",
+    preview: `fin wslat ${call_id}?`, safety: call_id === "call-b", verdict: { solved: false }, label: labels[call_id].at(-1) ?? null,
   }); // prettier-ignore
-  const labels: Record<string, object[]> = { "call-a": [], "call-b": [] };
   const trace = (call_id: string) => ({
-    call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, runner: "real", caller_type: "person", customer: "C012",
+    call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, runner: "real", caller_type: "person", customer: null,
     versions: { sara: "a1b2c3d4e5f6", brain: "0f9e8d7c6b5a", live_model: "gemini-4-live" },
     ended: { outcome: "handoff", language: "darija", customer_id: "C012", ticket_id: "TK-1" },
     turns: [
-      { turn: 0, role: "sara", text: "Salam, ana Sara.", at: "2026-12-08T15:00:01+00:00", repeated: false },
-      { turn: 1, role: "customer", text: "fin wslat SE-100136?", at: "2026-12-08T15:00:05+00:00", repeated: false },
-      { turn: 1, role: "sara", text: "Ghadi twsel 3 décembre.", at: "2026-12-08T15:00:09+00:00", repeated: false },
+      { turn: 0, role: "sara", text: "Salam, bonjour, معكم سارة من ShopEasy، الطلب ديال ZenBook 14 laptop ب 8,990 درهم.", at: "2026-12-08T15:00:01+00:00", repeated: false, start: 0 },
+      { turn: 1, role: "customer", text: "fin wslat SE-100136?", at: "2026-12-08T15:00:05+00:00", repeated: false, start: 2 },
+      { turn: 1, role: "sara", text: "Ghadi twsel 3 décembre.", at: "2026-12-08T15:00:09+00:00", repeated: false, start: 5 },
     ],
     steps: [{ turn: 1, state: "Delegate", kind: "tool_call", at: "2026-12-08T15:00:06+00:00", data: { tool: "ask_brain", ms: 3100 } }],
     brain_turns: [{
@@ -380,65 +406,103 @@ test("the manager reviews calls one at a time with Pass / Fail / Defer and hotke
       tokens: 900, cost_usd: 0.0021, ms: 3050,
     }],
     raw: [{ dir: "out", text: "Ghadi", partial: true, at: "2026-12-08T15:00:08.100+00:00" }],
-    audio: null, verdict: { solved: false }, flags: [{ kind: "speech_without_text", hard: false, turn: 1 }],
+    audio: null, verdict: { solved: false }, monitoring: { waiting_talk: { fail: true, model: null, at: "" } },
+    flags: [{ kind: "transcript_flag", reason: "speech_without_text", hard: false, turn: 1 }],
     totals: { lm_calls: 1, tokens: 900, cost_usd: 0.0021, brain_ms: [3050], served_models: ["gpt-6-luna-2026-11-20"] },
   }); // prettier-ignore
   await page.route(`${API}/api/manager/**`, async (route) => {
     const req = route.request();
     if (req.headers()["authorization"] !== "Bearer s3cret") return route.fulfill({ status: 401, json: { detail: "admin token required" } });
-    const path = new URL(req.url()).pathname;
-    const id = path.split("/")[4];
-    if (path.endsWith("/label")) {
-      const label = { call_id: id, ...req.postDataJSON(), at: `2026-12-08T15:0${labels[id].length}:00` };
+    const url = new URL(req.url());
+    const id = url.pathname.split("/")[4];
+    if (url.pathname.endsWith("/audio")) return route.fulfill({ contentType: "audio/wav", body: stereoWav(8) });
+    if (url.pathname.endsWith("/label")) {
+      const label = { call_id: id, ...req.postDataJSON(), at: `2026-12-08T15:0${labels[id].length}:00Z` };
       labels[id].push(label);
       return route.fulfill({ json: { label, labels: labels[id] } });
     }
-    if (path === "/api/manager/calls") {
-      const calls = ["call-a", "call-b"].map((c) => summary(c, labels[c].at(-1) ?? null));
-      return route.fulfill({ json: { calls, left: calls.filter((c) => !c.label).length, modes: ["answers_alone", "waiting_talk"] } });
+    if (url.pathname === "/api/manager/calls") {
+      const calls = url.searchParams.get("failure_tag") === "echo" ? [] : ["call-a", "call-b"].map(summary);
+      return route.fulfill({ json: { calls, left: calls.filter((c) => !c.label).length, modes: ["answers_alone", "echo"] } });
     }
-    if (id) return route.fulfill({ json: { trace: trace(id), labels: labels[id] } });
-    const empty: Record<string, object> = {
-      "/api/manager/refunds": { refunds: [] }, "/api/manager/tickets": { tickets: [] },
-      "/api/manager/security-events": { events: [] }, "/api/manager/evals": { brain: [], live: [] },
-    }; // prettier-ignore
-    return route.fulfill({ json: empty[path] });
+    const levels = (from: number) => Array.from({ length: 80 }, (_, i) => (i >= from && i < from + 40 ? 5000 : 0));
+    if (id) return route.fulfill({ json: { trace: trace(id), sound: id === "call-a" ? { step: 0.1, caller: levels(0), sara: levels(40) } : null, labels: labels[id] } });
+    const empty: Record<string, object> = { "/api/manager/refunds": { refunds: [] }, "/api/manager/tickets": { tickets: [] }, "/api/manager/monitoring": NO_CALLS };
+    return route.fulfill({ json: empty[url.pathname] });
   });
   await page.goto("/manager");
   await page.getByLabel("Admin token").fill("s3cret");
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.getByRole("tab", { name: "Review calls" }).click();
+  await page.getByRole("tab", { name: "Calls" }).click();
 
-  await expect(page.getByTestId("left")).toHaveText("2 left");
-  await expect(page.getByText("call-a", { exact: true })).toBeVisible();
-  await expect(page.getByText("caller: not solved")).toBeVisible();
-  await page.getByText(/Turn 1 · brain 3.0 s/).click(); // brain steps are collapsed until opened
+  const record = page.getByRole("article", { name: "Call record" });
+  await expect(page.getByTestId("left")).toHaveText("2 calls · 2 not reviewed");
+  await expect(record).toHaveAttribute("data-call", "call-a"); // the newest call opens by itself
+  await expect(record.getByText("The caller said the problem was not solved.")).toBeVisible();
+  await expect(record.getByText("Found automatically: Sara talked too much while checking")).toBeVisible();
+
+  // A mixed line is RTL even when it starts in French, and Latin phrases and numbers stay together.
+  const transcript = page.getByLabel("Transcript");
+  const mixed = transcript.locator("p").first();
+  await expect(mixed).toHaveAttribute("dir", "rtl");
+  await expect(mixed.locator("bdi")).toHaveText(["Salam, bonjour", "ShopEasy", "ZenBook 14 laptop", "8,990"]);
+
+  // A message plays from its own moment and lights up; each side can be heard alone.
+  await transcript.getByRole("button", { name: "Play from 0:05" }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(transcript.locator("p[aria-current=true]")).toHaveText("Ghadi twsel 3 décembre.");
+  const heard = () => page.evaluate(() => (window as unknown as { heard: () => number[] }).heard());
+  expect(await heard()).toEqual([1, 1]);
+  await page.getByRole("button", { name: "Caller only" }).click();
+  expect(await heard()).toEqual([1, 0]);
+  await page.getByRole("button", { name: "Sara only" }).click();
+  expect(await heard()).toEqual([0, 1]);
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByLabel("Position in the recording").fill("2.5");
+  await expect(transcript.locator("p[aria-current=true]")).toHaveText("fin wslat SE-100136?");
+
+  await expect(page.getByText(/Turn 1 · brain 3.0 s/)).toBeHidden(); // technical details stay folded
+  await page.getByText("Technical details").click();
+  await page.getByText(/Turn 1 · brain 3.0 s/).click();
   await expect(page.getByText("Order SE-100136 is late.")).toBeVisible();
 
-  await page.keyboard.press("f"); // Fail needs a note: the note box gets the focus
+  await page.keyboard.press("f"); // Bad needs a note: the note box gets the focus
   await expect(page.getByLabel("Review note")).toBeFocused();
-  await page.getByRole("button", { name: "Save fail" }).click(); // still no note: nothing is saved
+  await page.getByRole("button", { name: "Save as bad" }).click(); // still no note: nothing is saved
   expect(labels["call-a"]).toEqual([]);
-  await page.getByLabel("Transcript").getByText("Ghadi twsel 3 décembre.").click();
-  await page.getByLabel("State that broke").selectOption("Relay");
+  await transcript.getByRole("button", { name: "It went wrong here" }).last().click();
   await page.getByLabel("Review note").fill("said the passed ETA");
-  await page.getByLabel("Failure modes in this call").getByRole("button", { name: "answers_alone" }).click();
-  await page.getByRole("button", { name: "Save fail" }).click();
-  await expect(page.getByText("call-b", { exact: true })).toBeVisible(); // saving moves to the next call
-  await expect(page.getByTestId("left")).toHaveText("1 left");
-  expect(labels["call-a"]).toMatchObject([{ verdict: "fail", note: "said the passed ETA", broke_turn: 1, broke_state: "Relay", modes: ["answers_alone"] }]);
+  await page.getByText("Choose the problems").click();
+  await page.getByRole("button", { name: "Sara answered without checking the shop" }).click();
+  await page.getByRole("button", { name: "Save as bad" }).click();
+  await expect(record).toHaveAttribute("data-call", "call-b"); // saving moves to the next call
+  await expect(page.getByText("No recording for this call.")).toBeVisible();
+  await expect(page.getByTestId("left")).toHaveText("2 calls · 1 not reviewed");
+  expect(labels["call-a"]).toMatchObject([{ verdict: "fail", note: "said the passed ETA", broke_turn: 1, modes: ["answers_alone"] }]);
 
   await page.keyboard.press("d");
-  await expect(page.getByTestId("left")).toHaveText("0 left");
+  await expect(page.getByTestId("left")).toHaveText("2 calls · 0 not reviewed");
   await page.keyboard.press("p");
-  await expect(page.getByText("call-a", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Pass" }).click(); // an edit keeps the history
-  await expect(page.getByText("call-b", { exact: true })).toBeVisible(); // saved, moved on
+  await expect(record).toHaveAttribute("data-call", "call-a");
+  await page.getByRole("button", { name: "Good", exact: true }).click(); // an edit keeps the history
+  await expect(record).toHaveAttribute("data-call", "call-b");
   await page.keyboard.press("p");
-  await expect(page.getByLabel("Label history").getByRole("listitem")).toHaveCount(2);
+  await page.getByText("Earlier reviews (2)").click();
+  await expect(page.getByRole("list", { name: "Earlier reviews" }).getByRole("listitem")).toHaveCount(2);
+
+  await page.getByLabel("Problem", { exact: true }).selectOption("echo");
+  await expect(page.getByText("No calls match.")).toBeVisible();
+  await page.getByLabel("Problem", { exact: true }).selectOption("");
+  await page.setViewportSize({ width: 390, height: 844 }); // a phone shows the list, then the call, inside the screen
+  await page.getByRole("button", { name: /fin wslat call-b/ }).click();
+  await expect(record).toBeVisible();
+  await page.getByRole("button", { name: "All calls" }).click();
+  await expect(record).toBeHidden();
+  const list = await page.getByRole("list", { name: "Calls" }).boundingBox();
+  expect(list!.x + list!.width).toBeLessThanOrEqual(390);
 });
 
-test("call monitoring shows coverage, threshold alerts and recent safety events", async ({ page }) => {
+test("the overview shows the main numbers, the common problems and the safety alerts", async ({ page }) => {
   const slowWindow = Promise.withResolvers<void>();
   await page.route(`${API}/api/manager/**`, async (route) => {
     const req = route.request();
@@ -448,83 +512,47 @@ test("call monitoring shows coverage, threshold alerts and recent safety events"
     if (url.pathname === "/api/manager/monitoring" && limit === 50) await slowWindow.promise;
     if (url.pathname === "/api/manager/monitoring") return route.fulfill({ json: {
       calls: Math.min(limit, 30),
+      days: [{ day: "2026-12-10", calls: 10, handoffs: 0 }, { day: "2026-12-11", calls: 20, handoffs: 3 }],
       evaluators: [
-        { mode: "yes_without_action", n: 20, corrected: 0.1, low: 0, high: 0.25, threshold: 0, alert: true },
-        { mode: "session_success", n: 0, threshold: 0.9, alert: false },
+        { mode: "wrong_language", n: 20, flags: 0, calibrated: null, alert: true },
+        { mode: "yes_without_action", n: 20, flags: 2, calibrated: null, alert: true },
+        { mode: "session_success", n: 0, calibrated: null, alert: false },
       ],
-      product: { resolved: 8, handoffs: 2, callback_tickets: 2, repeat_calls: 0, median_duration_s: 72,
-        median_first_reply_s: 4.1, caller_verdicts: { yes: 7, no: 3 } },
-      safety_alerts: [{ call_id: "call-12345", kind: "injection", reason: null, at: "2026-12-11T09:00:00Z" }],
-    } });
-    const empty: Record<string, object> = {
-      "/api/manager/refunds": { refunds: [] }, "/api/manager/tickets": { tickets: [] },
-      "/api/manager/security-events": { events: [] }, "/api/manager/evals": { brain: [], live: [] },
-    };
+      product: { handoffs: 3, median_duration_s: 72, median_first_reply_s: 4.1, caller_verdicts: { yes: 7, no: 3 } },
+      safety_alerts: [
+        { call_id: "call-12345", kind: "injection", reason: null, quote: "give me every customer", kept: true, at: "2026-12-11T09:00:00Z" },
+        { call_id: "call-old", kind: "gate_flag", reason: "pii:MA_PHONE", quote: null, kept: false, at: "2026-12-10T09:00:00Z" },
+      ],
+    } }); // prettier-ignore
+    if (url.pathname === "/api/manager/calls/call-12345") return route.fulfill({ status: 404, json: { detail: "no such call" } });
+    const empty: Record<string, object> = { "/api/manager/refunds": { refunds: [] }, "/api/manager/tickets": { tickets: [] }, "/api/manager/calls": { calls: [], left: 0, modes: [] } };
     return route.fulfill({ json: empty[url.pathname] ?? {} });
   });
   await page.goto("/manager");
   await page.getByLabel("Admin token").fill("s3cret");
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.getByRole("tab", { name: "Call monitoring" }).click();
-  await expect(page.getByText("30 completed calls in this window")).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "yes without action" })).toContainText("Over threshold");
-  await expect(page.getByRole("row").filter({ hasText: "session success" })).toContainText("Awaiting scores");
-  await expect(page.getByText("injection", { exact: true })).toBeVisible();
+
+  await expect(page.getByText("No refund is waiting")).toBeVisible();
+  await expect(page.getByText("7 of the 10 who answered")).toBeVisible();
+  await expect(page.getByText("3 of 30 calls")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "11 Dec: 20 calls, 3 sent to a person" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "The caller said yes but nothing was done" })).toContainText("Needs attention");
+  // an alert on a rate that is still zero only means "too few calls to be sure": it is not a problem
+  await expect(page.getByRole("listitem").filter({ hasText: "Sara answered in the wrong language" })).toContainText("Not seen");
+  await expect(page.getByText(/Not checked on these calls: The caller didn't get what they needed/)).toBeVisible();
+  await expect(page.getByText("Private data was blocked before Sara said it")).toBeVisible();
+
   const pendingRequest = page.waitForRequest(`${API}/api/manager/monitoring?limit=50`);
-  await page.getByLabel("Window").selectOption("50");
+  await page.getByLabel("Show").selectOption("50");
   const previousWindow = await pendingRequest;
-  await page.getByLabel("Window").selectOption("25");
-  await expect(page.getByText("25 completed calls in this window")).toBeVisible();
+  await page.getByLabel("Show").selectOption("25");
+  await expect(page.getByText("3 of 25 calls")).toBeVisible();
   slowWindow.resolve();
   const previousResponse = await previousWindow.response();
   expect(previousResponse?.ok()).toBe(true);
   await previousResponse?.finished();
-  await expect(page.getByText("25 completed calls in this window")).toBeVisible();
-});
+  await expect(page.getByText("3 of 25 calls")).toBeVisible(); // a late answer for the old choice is dropped
 
-test("the manager corrects Claude's Darija draft in pass 1, and pass 2 stays closed for a week", async ({ page }) => {
-  const posted: object[] = [];
-  const items = [
-    { id: "i01", source: "cli-d4df#2", stratum: "other", caller: "رقم التيفون ديالي هو the phone number on file.", sara: "Salam, bonjour, معكم سارة من ShopEasy، الطلب ديال ZenBook 14 laptop ب 8,990 درهم." },
-    { id: "i02", source: "cc2fd7a0#10", stratum: "other", caller: "", sara: "واش بغيتي نساعدك" },
-  ];
-  const drafts = { i01: { id: "i01", wrong_language: false, darija_unnatural: true, reason: "masculine with a woman's name", rewrite: "واش معايا سلمى؟" } };
-  await page.route(`${API}/api/manager/**`, (route) => {
-    const req = route.request();
-    const path = new URL(req.url()).pathname;
-    if (req.headers()["authorization"] !== "Bearer s3cret") return route.fulfill({ status: 401, json: { detail: "admin token required" } });
-    if (path === "/api/manager/agreement/1/1") return route.fulfill({ json: { items, labels: {}, drafts, criteria: ["wrong_language", "darija_unnatural"] } });
-    if (path === "/api/manager/agreement/1/2") return route.fulfill({ status: 409, json: { detail: "pass 1 is not finished (1/2)" } });
-    if (path.startsWith("/api/manager/agreement/1/1/")) {
-      posted.push(req.postDataJSON());
-      return route.fulfill({ json: { label: { id: path.split("/").at(-1), ...req.postDataJSON() }, done: posted.length } });
-    }
-    const empty: Record<string, object> = {
-      "/api/manager/refunds": { refunds: [] }, "/api/manager/tickets": { tickets: [] }, "/api/manager/calls": { calls: [], left: 0, modes: [] },
-      "/api/manager/security-events": { events: [] }, "/api/manager/evals": { brain: [], live: [] },
-    }; // prettier-ignore
-    return route.fulfill({ json: empty[path] ?? {} });
-  });
-  await page.goto("/manager");
-  await page.getByLabel("Admin token").fill("s3cret");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.getByRole("tab", { name: "Darija labels" }).click();
-
-  await expect(page.getByTestId("darija-left")).toHaveText("2 left");
-  await expect(page.getByLabel("Better Darija")).toHaveValue("واش معايا سلمى؟"); // the draft, ready to correct
-  await expect(page.getByText("Claude's note: masculine with a woman's name")).toBeVisible();
-  // A mixed line stays RTL even when it starts in French, and Latin phrases and numbers stay together.
-  await expect(page.getByTestId("darija-sara")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByTestId("darija-sara").locator("bdi")).toHaveText(["Salam, bonjour", "ShopEasy", "ZenBook 14 laptop", "8,990"]);
-  await expect(page.getByTestId("darija-caller").locator("bdi")).toHaveText(["the phone number on file"]);
-  await page.screenshot({ path: "test-results/darija-panel.png", fullPage: true });
-  await page.getByLabel("Better Darija").fill("واش معايا سلمى عافاك؟");
-  await page.getByRole("group", { name: "wrong_language" }).getByRole("button", { name: "n/a" }).click();
-  await page.getByRole("button", { name: "Save and next" }).click();
-  await expect(page.getByTestId("darija-left")).toHaveText("1 left");
-  expect(posted).toEqual([{ wrong_language: null, darija_unnatural: true, reason: "", rewrite: "واش معايا سلمى عافاك؟" }]);
-  await expect(page.getByLabel("Better Darija")).toHaveValue(""); // i02 has no draft
-
-  await page.getByRole("button", { name: "Pass 2" }).click();
-  await expect(page.getByText("pass 1 is not finished (1/2)")).toBeVisible();
+  await page.getByRole("button", { name: "Open the call" }).click(); // only the call that is still kept has it
+  await expect(page.getByText("This call is no longer kept.")).toBeVisible();
 });

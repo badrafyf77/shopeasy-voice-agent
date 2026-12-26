@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from shopeasy.evals.review_queue import select_calls
+from shopeasy.evals.review_queue import actions, add_action, select_calls
 
 
 def call(index, *, rule=False, judge=False, safety=False):
@@ -29,3 +29,10 @@ def test_large_queue_reserves_random_calls_and_balances_failure_and_disagreement
     assert [row["sample"] for row in chosen].count("failure") == 5
     assert [row["sample"] for row in chosen].count("uncertain") == 3
     assert [row["sample"] for row in chosen].count("random") == 2
+
+
+def test_an_action_is_recorded_once_per_call(tmp_path):
+    label = {"verdict": "pass", "at": "2026-12-11T12:00:00Z"}
+    first = add_action(tmp_path, "call-1", "judge", label, "")
+    assert add_action(tmp_path, "call-1", "judge", label, "") == first and first["split"] == "train"
+    assert actions(tmp_path, "call-1") == [first] and actions(tmp_path, "call-2") == []

@@ -13,6 +13,7 @@ import base64
 import re
 import time
 import wave
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -110,3 +111,58 @@ class CallRecorder:
             w.writeframes(stereo.tobytes())
         tmp.replace(self.path)
         return {"file": self.path.name, "seconds": round(n / RATE, 1), "channels": ["caller", "sara"]}
+
+
+STEP_S = 0.1  # one loudness value per 100 ms
+VOICE = (
+    300  # shortcut: a fixed RMS level for "someone speaks"; make it relative if a quiet microphone is missed
+)
+PAUSE_S = 2.0  # a longer silence means the caller's earlier sound was not part of this line
+
+
+def loudness(path: Path) -> dict | None:
+    """How loud each side is over a saved call, for the review page's two tracks. None without a readable WAV."""
+    try:
+        with wave.open(str(path)) as w:
+            window = int(w.getframerate() * STEP_S)
+            audio = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2)
+    except (OSError, EOFError, wave.Error):
+        return None
+    windows = audio[: len(audio) // window * window].reshape(-1, window, 2).astype(np.float32)
+    rms = np.sqrt((windows**2).mean(axis=1)).round().astype(int)
+    return {"step": STEP_S, "caller": rms[:, 0].tolist(), "sara": rms[:, 1].tolist()}
+
+
+def line_starts(trace: dict, sound: dict | None) -> list[float]:
+    """Seconds into the recording where each transcript line begins. Sara's text arrives with her voice. The
+    caller's text arrives after they spoke, so their line starts where that last stretch of sound began."""
+    t0 = datetime.fromisoformat(trace["started_at"]) if trace["started_at"] else None
+
+    def at(stamp: str) -> float:
+        return max(0.0, (datetime.fromisoformat(stamp) - t0).total_seconds())
+
+    spoken: dict[str, list[tuple[float, float]]] = {"in": [], "out": []}
+    first: dict[str, float] = {}
+    for chunk in trace["raw"]:
+        first.setdefault(chunk["dir"], at(chunk["at"]))
+        if not chunk["partial"]:
+            spoken[chunk["dir"]].append((first.pop(chunk["dir"]), at(chunk["at"])))
+
+    starts, heard = [], 0.0
+    for line in trace["turns"]:
+        caller, end = line["role"] == "customer", at(line["at"])
+        start = next((a for a, b in spoken["in" if caller else "out"] if abs(b - end) <= 1), end)
+        if caller:
+            shown = start
+            if sound:
+                loud = [
+                    i * STEP_S
+                    for i, v in enumerate(sound["caller"])
+                    if v > VOICE and heard <= i * STEP_S <= shown
+                ]
+                for a, b in zip([None, *loud], loud, strict=False):
+                    if a is None or b - a > PAUSE_S:
+                        start = b
+            heard = shown
+        starts.append(round(start, 1))
+    return starts

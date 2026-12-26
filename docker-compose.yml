@@ -21,13 +21,11 @@ services:
         mkdir -p /data/logs
         cp /app/data/logs/monitoring-calibration.json /data/logs/ 2>/dev/null || true
         exec uvicorn shopeasy.api.app:app --host 0.0.0.0 --port 8000
-    # Refunds waiting for a manager survive restarts. The manager page reads the eval reports and limits, and the
-    # judges read their example calls: mounted read-only, because private call logs must not be in an image.
-    # The Darija labels are also saved in the repo.
+    # Refunds waiting for a manager survive restarts. The dashboard reads the check limits and rubrics, and
+    # the judges read their example calls: mounted read-only, because private call logs must not be in an image.
     volumes:
       - backend-data:/data
       - ./evals:/app/evals:ro
-      - ./evals/agreement:/app/evals/agreement
       - ./data/logs:/app/data/logs:ro
     ports: ["127.0.0.1:8000:8000"]
     networks: [default, internal]

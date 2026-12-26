@@ -31,7 +31,7 @@ ShopEasy is a fake **general marketplace in Morocco** (cash on delivery + card).
 
 ```
 Browser (Next.js) ── /call: mic + voice orb · demo customers · customer inbox · agent-brain panel
-                 ── /manager: approval queue · handoff tickets · eval scores (admin token)
+                 ── /manager: call dashboard · refund approvals · callbacks · call records (admin token)
         │ WebSocket (audio + events)                                       ▲ audio + events
         ▼                                                                  │
 ┌──────────────────────────── GEMINI LIVE "Sara" (ADK run_live) ───────────────────────────────┐

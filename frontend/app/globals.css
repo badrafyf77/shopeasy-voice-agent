@@ -72,8 +72,9 @@
   --border: oklch(0.91 0.01 190);
   --input: oklch(0.91 0.01 190);
   --ring: oklch(0.6 0.1 190);
-  --chart-1: oklch(0.52 0.1 190);
-  --chart-2: oklch(0.8 0.16 75);
+  /* chart-1 = Sara, chart-2 = the caller or a person; checked for colour-blind readers in both themes */
+  --chart-1: #009b95;
+  --chart-2: #dd881b;
   --chart-3: oklch(0.65 0.12 160);
   --chart-4: oklch(0.6 0.15 30);
   --chart-5: oklch(0.45 0.05 230);
@@ -109,8 +110,8 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.6 0.1 190);
-  --chart-1: oklch(0.72 0.12 188);
-  --chart-2: oklch(0.82 0.15 78);
+  --chart-1: #009b95;
+  --chart-2: #c9780f;
   --chart-3: oklch(0.7 0.12 160);
   --chart-4: oklch(0.68 0.15 30);
   --chart-5: oklch(0.6 0.05 230);

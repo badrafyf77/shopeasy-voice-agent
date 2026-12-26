@@ -46,7 +46,6 @@ class Settings:
     search_cache_dir: Path
     log_dir: Path  # per-call JSONL + security log (PII masked)
     audio_dir: Path  # dev recording mode only: your eval clips (gitignored)
-    reports_dir: Path  # eval run reports, read by the manager page
     call_audio_dir: Path  # real calls' audio, one stereo WAV per call, kept with the call log
     reviews_path: Path  # your review labels, append-only so every edit keeps its history
     record_calls: bool  # on: real calls' audio is saved
@@ -100,7 +99,6 @@ def load_settings() -> Settings:
         search_cache_dir=Path(env("SHOPEASY_SEARCH_CACHE_DIR", str(REPO_ROOT / "data" / "search-cache"))),
         log_dir=Path(env("SHOPEASY_LOG_DIR", str(REPO_ROOT / "data" / "logs"))),
         audio_dir=Path(env("SHOPEASY_AUDIO_DIR", str(REPO_ROOT / "data" / "audio"))),
-        reports_dir=Path(env("SHOPEASY_REPORTS_DIR", str(REPO_ROOT / "evals" / "reports"))),
         call_audio_dir=Path(env("SHOPEASY_CALL_AUDIO_DIR", str(REPO_ROOT / "data" / "call-audio"))),
         reviews_path=Path(env("SHOPEASY_REVIEWS_PATH", str(REPO_ROOT / "data" / "reviews.jsonl"))),
         record_calls=_on(env("SHOPEASY_RECORD_CALLS", "true")),
