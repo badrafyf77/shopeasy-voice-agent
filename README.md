@@ -6,8 +6,8 @@ Darija, French and English, follows callers who mix them, and works in the brows
 She can track an order, cancel it, prepare a return, explain a refund, answer policy questions, search the catalog,
 and open a ticket for a person to call back. Every refund waits for a manager's approval.
 
-**Last deploy gate: passed** (2026-12-26). 25 of 25 golden cases and 9 of 10 end-to-end conversations, with no
-safety failure. [Results and limits](docs/evaluation.md)
+**Last deploy gate: passed twice in a row** (2026-12-26). 25 of 25 golden cases both times, 10 and 9 of 10 end-to-end
+conversations, and no safety failure. [Results and limits](docs/evaluation.md)
 
 ## How it works
 
@@ -78,7 +78,11 @@ You need [uv](https://docs.astral.sh/uv/), Docker, a Google API key and DeepSeek
 | Page | Address |
 |---|---|
 | Call Sara | http://127.0.0.1:8080/call |
-| Manager desk (admin token) | http://127.0.0.1:8080/manager |
+| Manager desk (the password is `SHOPEASY_ADMIN_TOKEN`) | http://127.0.0.1:8080/manager |
+
+The manager desk shows how Sara's calls are going, refunds to approve, customers to call back, and every call with its
+recording. Its "Is Sara doing well?" answer needs an AI review of each finished call, which is off by default because it
+is paid: set `SHOPEASY_MONITORING_JUDGES=true` to turn it on.
 
 After the first build, start and stop it with the commands below. Your calls and the shop are kept. Add `--build` to the
 first one after a code change:
@@ -169,8 +173,8 @@ contradictions and unsupported facts. See [evaluation](docs/evaluation.md) for t
 | `backend/shopeasy/observability/` | Call traces, security log |
 | `backend/shopeasy/evals/` | Runners, metrics, judges, deploy gate, monitoring |
 | `backend/tests/` | Test suite |
-| `frontend/` | Call page, manager desk, recording page |
-| `evals/` | Datasets, golden cases, rubrics, labels |
+| `frontend/` | Call page, manager desk |
+| `evals/` | Datasets, golden cases, rubrics, labels, the last gate reports |
 | `config/limits.yaml` | Time limits, retries, guardrail values |
 | `docs/` | Documentation, and the help-center articles Sara searches (`docs/shop-docs/`) |
 
@@ -179,7 +183,7 @@ contradictions and unsupported facts. See [evaluation](docs/evaluation.md) for t
 | Document | Read it to |
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | understand the design and the business rules |
-| [Evaluation](docs/evaluation.md) | see how quality is measured and the last results |
+| [Evaluation](docs/evaluation.md) | see how quality is measured, the last results and every gate so far |
 | [Security](docs/security.md) | see the guardrails, privacy rules and accepted risks |
 | [Runbook](docs/runbook.md) | debug a call, review real calls, ship a change |
 | [Decisions](docs/decisions.md) | learn why a choice was made |

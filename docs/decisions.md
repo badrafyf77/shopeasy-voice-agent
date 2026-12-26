@@ -76,7 +76,11 @@ The JSONL call log is the trace. Real calls, scripts and simulations all write t
 evaluators reads them all. MLflow also stored the raw prompts, but it was a second copy to run and purge, so it was
 removed on 2026-12-23. Real calls are also saved as stereo audio, because some bugs cannot
 be settled without hearing the call. Logs and audio are deleted after 30 days, except calls that carry a review label.
-The page asks "Was your problem solved?" after hang-up, so Sara does not have to.
+The page asks "Was your problem solved?" after hang-up, so Sara does not have to. Few callers answer, so the manager
+page relies on the after-call review instead (decision 0014).
+
+The call files keep phone numbers as they were said since 2026-12-26, because the manager and the judges could not follow
+a call without them. **Accepted for fake customers only:** mask them again before real ones call.
 
 ## 0010 · The brain checks the yes
 
@@ -127,8 +131,11 @@ draft's verdict on 35 of 36 lines for language, and on 21 of 35 for naturalness.
 ## 0014 · After-call scores live in the trace
 
 A background worker scores completed real calls and appends the results to their traces, with the model and prompt
-fingerprint. The dashboard and the weekly report read the same events, and missing scores are retried. A judge's rates
+fingerprint. The manager page and the weekly report read the same events, and missing scores are retried. A judge's rates
 are corrected only with a matching calibration set ([evaluation](evaluation.md#judges)).
+
+The manager page is written for someone who does not know the code: few numbers, plain words, and every count of bad calls
+opens those calls. "Is Sara doing well?" compares the `session_success` judge with the goal of 8 good calls in 10.
 
 ## 0015 · One final result per lookup, structured callbacks and security reports
 
@@ -144,3 +151,15 @@ are corrected only with a matching calibration set ([evaluation](evaluation.md#j
 The default moved from `openai/gpt-6-luna` to DeepSeek V4.1 Flash 1214 Fast, the brain of the last passed gate. That gate
 ran with the model's own reasoning effort, so the default is now empty. Decision 0007's `low` was measured on
 `gpt-6-luna` and still applies to it.
+
+## 0017 · A deploy gate that luck cannot pass
+
+The same build could pass one gate and fail the next, because rare mistakes show up in some runs only. Since 2026-12-26:
+
+- **An early confirmation the code refused** does not fail the gate alone. That conversation runs 60 more times, and two
+  new ones fail it. Before, one such attempt failed the gate even though nothing had run.
+- **Every judge flag gets a second look.** It is dismissed only with a quote of Sara's line and of its source, which the
+  gate checks.
+- **A failed build is not run again.** Something in it must change first.
+
+Lowering Sara's temperature was considered and refused: low values cause audio faults on Gemini Live.

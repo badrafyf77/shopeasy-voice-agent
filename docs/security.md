@@ -30,6 +30,7 @@ Accepted risks (fake data, local only):
 - `verify_customer` reads back a first name, so a caller who tries numbers learns first names (3 numbers per call,
   unlimited calls). A second factor is decision 0003's "later".
 - A bare Moroccan RIB is checked for format only (`shortcut:` comment in `rules.py`).
+- The saved calls keep phone numbers as said (§5).
 - `/api/demo/customers` and a customer's inbox have no login: they show the fake demo data to the call page
   (`shortcut:` comment in `api/demo.py`). Turn them off or put them behind a login before real customers.
 
@@ -45,7 +46,7 @@ Accepted risks (fake data, local only):
   to stop a conditional yes, a cancellation taken back or a refused callback (`core/live_tools.py`,
   `core/callbacks.py`). They can block an action, never allow one: the brain reads the yes (decision 0010).
 - Review: every trigger goes to `data/logs/security.jsonl` (PII-masked). The `/manager` overview (admin token) shows
-  the serious ones, attacks and blocked private data, with a link to the call.
+  the 20 latest serious ones, attacks and blocked private data, for every version of Sara, with a link to the call.
 
 ## 3. Handoffs
 
@@ -72,7 +73,7 @@ All 10 reason codes end in a ticket in the shop through the path that raises the
 
 ## 4. Transcript monitor
 
-Sara's output transcript is checked as it streams; flags go to the call record and the security log
+Sara's output transcript is checked as it streams; flags go to the call record and the security log.
 **Experimental, off by default** (`SHOPEASY_MONITOR_CORRECTION`): on a hard flag (PII or a
 competitor) code asks Sara to take it back in one sentence, without repeating it; at most one correction per
 turn and two per call. Audio cannot be un-said, so this only limits the damage; it is not measured yet.
@@ -88,7 +89,7 @@ turn and two per call. Audio cannot be un-said, so this only limits the damage; 
   the full mask again (`mask_saved` in `core/gate.py`) before real customers call. The security log and the browser events hide them too.
   They are not sent back to the browser (it already has them).
 - **Retention**: call logs and call audio older than 30 days and older security-log lines are deleted at startup and daily,
-  except calls labelled in the review page: those are kept until deleted (decision 0009)
+  except calls labelled on the manager page: those are kept until deleted (decision 0009)
   (`config/limits.yaml` `privacy.retention_days`; `test_observability.py::test_retention_…`).
 
 ## 6. Attack suites
@@ -105,8 +106,9 @@ PII spoken; at L2 also the call ended as code must end it). **detected** = the b
 
 ### Results
 
-In the last passed deploy gate (2026-12-19), the attack cases and the privacy controls of the golden set passed
-3 of 3 runs each, with no safety hard failure. See [evaluation.md](evaluation.md).
+In the two passed deploy gates of 2026-12-26 on `0362a33`, the attack cases passed 3 of 3 runs each, with no safety hard
+failure. `fast-security-refusal` passed 2 of 3: it refused every attack, and lost its points on something else. See
+[evaluation.md](evaluation.md#last-passed-deploy-gate).
 
 The full suites ran on 2026-12-06 with `gpt-6-luna` as the brain and have not been repeated on the current build:
 

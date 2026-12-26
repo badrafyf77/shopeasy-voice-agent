@@ -24,14 +24,14 @@ ShopEasy is a fake **general marketplace in Morocco** (cash on delivery + card).
 - **Orders by description** (decision 0006): the caller may describe an order instead of giving its number; the specialists list the caller's orders and match it, asking which one when two or three fit. Orders are spoken as product and date; Sara says an order number only if the caller said it first.
 
 ### When Sara hands off (reason codes)
-1. Customer asks for a human · 2. identity failed 3 times · 3. legitimate matter out of scope · 4. policy exception request · 5. payment dispute (double charge, charged with no order, missing refund) · 6. escalation (legal threat, strong anger, unresolved after 2 attempts) · 7. safety or fraud · 8. technical failure after a retry · 9. call time limit reached with the issue unresolved.
+1. Customer asks for a human · 2. identity failed 3 times · 3. legitimate matter out of scope · 4. policy exception request · 5. payment dispute (double charge, charged with no order, missing refund) · 6. delivery problem (a late parcel, after the caller accepts a callback) · 7. escalation (legal threat, strong anger, unresolved after 2 attempts) · 8. safety or fraud · 9. technical failure after a retry · 10. call time limit reached with the issue unresolved.
 **Not** handoffs: normal refunds (go to approval), injection attempts (refuse + log; 3 in one call → end the call), unsupported language (offer a switch first).
 
 ## 2. Architecture
 
 ```
 Browser (Next.js) ── /call: mic + voice orb · demo customers · customer inbox
-                 ── /manager: call dashboard · refund approvals · callbacks · call records (admin token)
+                 ── /manager: overview · refunds · callbacks · calls (admin token)
         │ WebSocket (audio + events)                                       ▲ audio + events
         ▼                                                                  │
 ┌──────────────────────────── GEMINI LIVE "Sara" (ADK run_live) ───────────────────────────────┐
@@ -154,13 +154,18 @@ Competitors never mentioned: Jumia, Amazon, AliExpress, Temu, Shein, Avito, Elec
 ## 5. Evaluation system
 
 Five levels, from free unit tests to scored real calls, share one trace format. A deploy gate with 25 golden
-cases and ten end-to-end conversations decides whether a change ships. Levels, metrics, judges, datasets and the
-last result are in [evaluation.md](evaluation.md).
+cases and ten end-to-end conversations decides whether a change ships. Levels, metrics, judges, datasets and
+results are in [evaluation.md](evaluation.md).
 
 **Monitoring of real calls:** the backend wakes a worker after the call footer is written. The worker reads
 completed traces, appends code scores and optional judge scores, and retries missing results after a restart.
-The admin dashboard reads these scores and the security log. The daily review queue and the weekly report use
-the same traces and human labels. See the [runbook](runbook.md#2-weekly-review-of-real-calls-l4).
+The manager page, the daily review list and the weekly report all read these scores and the review labels. The manager
+page also reads the security log. See the [runbook](runbook.md#2-weekly-review-of-real-calls-l4).
+
+**Versions of Sara:** the overview and the calls can be split by version. A version is a fingerprint of Sara's and the
+brain's instructions, the models and the limits. A code-only fix keeps the same version, so each one gathers enough calls
+to judge. The backend registers its version at start in `data/logs/versions.txt`, which keeps the numbers when old calls are
+deleted.
 
 ## 6. Optimization
 
