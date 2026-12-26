@@ -103,7 +103,14 @@ def state_of(event: dict) -> str | None:
             return "Hear" if data.get("dir") == "in" else "Speak"
         case "sara_turn" | "audio_saved":
             return "Speak"
-        case "lookup_started" | "lookup_attempt" | "lookup_cancelled" | "ask_brain_progress" | "waiting_line":
+        case (
+            "lookup_started"
+            | "lookup_attempt"
+            | "lookup_cancelled"
+            | "ask_brain_progress"
+            | "waiting_line"
+            | "must_say"
+        ):
             return "Delegate"
         case "case_file":
             return "Retrieve"

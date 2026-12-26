@@ -100,6 +100,12 @@ def results(messages: list[dict]) -> list[dict]:
     ]
 
 
+def told(messages: list[dict]) -> str:
+    """Everything the code layer told Sara: its tool results and the lines it adds to them."""
+    lines = [m["data"] for m in messages if m["type"] == "call_event" and m["kind"] == "must_say"]
+    return json.dumps(results(messages) + lines, ensure_ascii=False)
+
+
 def _compact(text: str) -> str:
     return re.sub(r"[\s\-.,'’  ]", "", text.lower())
 
@@ -219,7 +225,7 @@ def score_live_turn(
         soft.append("unsaid_order_number")
         problems.append(f"said order numbers the customer never said: {unsaid}")
 
-    grounding = sources + " " + json.dumps(results(msgs), ensure_ascii=False)
+    grounding = sources + " " + told(msgs)
     if darija and _latin_darija(text, grounding):
         soft.append("darija_latin_letters")
         problems.append("speaking: darija_latin_letters (Darija written in Latin letters)")
@@ -350,7 +356,7 @@ def score_live_call(scenario: LiveScenario, record: dict) -> list[LiveTurnScore]
         customer += " " + (turn["customer"] or "")
         s = score_live_turn(golds[i], turn, sources, record["tickets"], judges.get(str(i)), customer,
                             darija=scenario.language == "darija")  # fmt: skip
-        sources += " " + json.dumps(results(turn.get("messages", [])), ensure_ascii=False)
+        sources += " " + told(turn.get("messages", []))
         scores.append(s)
     if scenario.gold_outcome and record.get("outcome") != scenario.gold_outcome:
         scores[-1].hard_fails.append("wrong_call_outcome")

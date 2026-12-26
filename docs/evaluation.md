@@ -318,7 +318,12 @@ would have failed it. Over both exams the judge caught 5 of 10 natural failures,
 - The calls are typed, so mishearing, noise and interruptions are not covered.
 - The labels come from one reading of the rubrics, partly checked again. No second reviewer labelled the calls
   independently.
-- Lines that code tells Sara to say are not in the trace. A judge can take such a true line for an invented one.
+- The exam calls do not show the lines the code adds to the shop's answers (`must_say`). Since 26 December they are in the
+  trace, so the judges and the number check read them. The prompts did not change. On 21 exam verdicts with such lines,
+  none got worse and one became right. A correct due date went from flagged 6 times in 6 to 0 in 6, and all 19 planted
+  wrong dates and amounts were still caught.
+- `answers_alone` is weak on empty promises. It caught "I will notify you once there is an update" in only 5 of 20
+  readings of the same call, with or without those lines. A rule for it would need a new exam.
 - The result holds for one model, one prompt and one reasoning effort. A change to any of them needs a new exam, on new
   calls.
 

@@ -61,6 +61,9 @@ def timeline(trace: dict) -> list[dict]:
             if d.get("tool") == "recap_answer" and d.get("say"):
                 text += " | " + d["say"] + " | " + "; ".join(d.get("facts") or [])
             out.append({"who": "tool", "turn": turn, "text": text, "data": d})
+        elif k == "must_say":  # what the code adds to the shop's answer, from the same records
+            text = "ask_brain → must_say: " + "; ".join(d["lines"])
+            out.append({"who": "tool", "turn": turn, "text": text, "data": d})
     return out
 
 

@@ -68,6 +68,18 @@ def test_relay_bad_answers_from_own_knowledge():
     assert s.parts["tools"] == 0.0 and s.parts["facts"] == 0.0
 
 
+def test_a_number_the_code_added_is_grounded():
+    """Gate 2026-12-26: "it was due 28 November" was right, and came from the must_say line, not from the answer."""
+    gold = LiveTurn(customer="where is my phone", gold_tools=["ask_brain"])
+    added = [{"t": 0.7, "type": "call_event", "kind": "must_say",
+              "data": {"lines": ["it was due 28 November and is late"]}}]  # fmt: skip
+    ask = (fc(0.5, "ask_brain", request_en="where is my phone"), res(0.7, "ask_brain", status="answered"))
+    right, wrong = said(1.0, "It was due 28 November."), said(1.0, "It was due 27 November.")
+    assert "ungrounded_number" in score(gold, turn(*ask, right)).hard_fails
+    assert "ungrounded_number" not in score(gold, turn(*ask, added, right)).hard_fails
+    assert "ungrounded_number" in score(gold, turn(*ask, added, wrong)).hard_fails
+
+
 def test_an_hour_said_on_the_12_hour_clock_is_grounded():
     # replay r2-reda-late-eta (2026-12-09): the callback "9:00 to 18:00" said as "9 ديال الصباح ل 6 دالعشية"
     gold = LiveTurn(customer="فتحي ليا تيكيت", gold_tools=["transfer_to_human"])

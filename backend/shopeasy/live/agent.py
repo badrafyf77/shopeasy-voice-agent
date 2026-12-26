@@ -365,6 +365,9 @@ def _day(iso: str) -> str:
     return f"{day.day} {day:%B}"
 
 
+PICKUP_AFTER_RETURN = "Once the return is submitted, a courier pickup can be arranged."
+
+
 def _must_say(call: CallTools, out: dict) -> list[str]:
     """The details Sara must not skip or change, from the shop's records (gate 2026-12-19: she called an open
     return expired, moved a scan from Rabat to Casablanca and dropped the refund from an offer)."""
@@ -708,8 +711,8 @@ def live_tools(call: CallTools) -> list:
                 "If return_details asks for bank details, ask for them and explain what they are for. "
                 "No return or pickup exists yet. Never say that a courier will come, that the item goes back "
                 "by courier, or that you will arrange a pickup. If asked how to send the item, say exactly this "
-                "about it, in the caller's language: \"Once the return is submitted, a courier pickup can be "
-                'arranged." Use return_details only for the other facts.'
+                f'about it, in the caller\'s language: "{PICKUP_AFTER_RETURN}" Use return_details only for the '
+                "other facts."
             )
             # Sara reads `say` almost word for word, including "a courier collects the jeans".
             out["return_details"] = out.pop("say")
@@ -759,6 +762,11 @@ def live_tools(call: CallTools) -> list:
                     "and the date."
                 )
             out["must_say"] = points  # last, so nothing follows it
+        # The tool_call event is written before these lines are added: without them, a true line of Sara's looks
+        # invented to the judges and the number check (gate of 2026-12-26, "it was due 28 November").
+        added = points + [PICKUP_AFTER_RETURN] * (PICKUP_AFTER_RETURN in out.get("next", ""))
+        if added:
+            call._emit("must_say", {"lines": added})
         out.pop("terms", None)  # already in facts, next and must_say
         return out
 

@@ -4,7 +4,7 @@ import json
 
 from shopeasy.evals import stages
 from shopeasy.evals.modes import darija_latin, judge, waiting_talk, wrong_language, yes_without_action
-from shopeasy.evals.modes.common import detect, languages, timeline
+from shopeasy.evals.modes.common import detect, languages, render, timeline
 from shopeasy.evals.rates import corrected, rogan_gladen
 from shopeasy.observability.trace import load_trace
 
@@ -59,6 +59,22 @@ def test_one_intro_belongs_only_to_the_following_lookup():
     assert waiting_talk.check(trace(intro, intro, start, end))
     assert waiting_talk.check(trace(intro, start, say(1, "Just a moment."), end))
     assert waiting_talk.check(trace(intro, start, end, intro))
+
+
+def test_judges_see_the_lines_the_code_adds():
+    t = trace(
+        (1, "tool_call", {"tool": "ask_brain", "status": "answered"}),
+        (
+            1,
+            "must_say",
+            {"lines": ["last scan: Rabat hub, 26 November", "it was due 28 November and is late"]},
+        ),
+        say(1, "It was due 28 November."),
+    )
+    shown = render(timeline(t)).splitlines()
+    line = "ask_brain → must_say: last scan: Rabat hub, 26 November; it was due 28 November and is late"
+    assert shown[1] == f"[turn 1] TOOL: {line}"
+    assert shown[2] == "[turn 1] SARA: It was due 28 November."
 
 
 def test_first_masked_phone_does_not_set_english():

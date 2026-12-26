@@ -1074,6 +1074,38 @@ def test_the_darija_name_question_does_not_guess_a_gender():
     assert is_identity_question("واش معايا إيمان؟", "Imane")
 
 
+@pytest.mark.parametrize(
+    ("answer", "lines"),
+    [
+        (BrainAnswer(say="Your phone is late, last scanned on 26 November. Shall we follow up?", facts=["late"],
+                     next_action="offer_callback", handoff_reason="delivery_problem"),
+         ["last scan: Rabat hub, 26 November", "it was due 28 November and is late"]),
+        (BrainAnswer(say="Please provide your 24-digit RIB.", facts=["a"], topics=["needs_bank_details"]),
+         ["Once the return is submitted, a courier pickup can be arranged."]),
+        (BrainAnswer(say="Your order is confirmed.", facts=["confirmed"]), None),
+    ],
+)  # fmt: skip
+async def test_the_lines_the_code_adds_reach_the_trace(tmp_path, answer, lines):
+    """Gate 2026-12-26: the judge called a correct due date invented, because the trace did not have it."""
+    from shopeasy.live.agent import live_tools
+
+    async with Call(tmp_path, brain=FakeBrain(answer)) as c:
+        await c.tools.verify_customer("0612345678")
+        c.tools.note_customer_turn("yes")
+        await c.tools.confirm_identity(True)
+        scan = {"happened_on": "2026-11-26", "status": "in_transit", "location": "Rabat hub"}
+        late = {"delivery": {"late": True, "eta": "2026-11-28"}, "last_scan": scan}
+        c.tools.case_file = {"orders": [late]}
+        seen, emit = [], c.tools._emit
+        c.tools._emit = lambda kind, data, *a: (seen.append((kind, data)), emit(kind, data, *a))
+        ask = next(t for t in live_tools(c.tools) if t.__name__ == "ask_brain")
+        await ask("Where is my phone?", "yes", "en")
+    after = [
+        data for kind, data in seen[[kind for kind, _ in seen].index("tool_call") + 1 :] if kind == "must_say"
+    ]
+    assert after == ([{"lines": lines}] if lines else [])
+
+
 def test_must_say_points_come_from_the_shop_records():
     """Gate 2026-12-19: an open return called expired, Rabat said as Casablanca, the refund left out of an offer."""
     from types import SimpleNamespace
