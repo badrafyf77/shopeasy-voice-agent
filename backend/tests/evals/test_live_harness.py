@@ -1,8 +1,11 @@
 """The L2 harness end to end on a scripted fake Live model (free): record a call, score it, save and rescore."""
 
 import json
+import time
+from types import SimpleNamespace
 
 import pytest
+from shopeasy.evals import live_harness
 from shopeasy.evals.live_harness import _settle_state, run_live_scenario
 from shopeasy.evals.live_metrics import score_live_call
 from shopeasy.evals.live_scenarios import LiveScenario
@@ -92,6 +95,16 @@ async def test_good_sara_scores_one_on_every_turn_and_the_record_rescores():
     assert [s.overall for s in score_live_call(SCENARIO, saved)] == [1.0] * 5
     summary = summarize([(SCENARIO, s) for s in scores])  # the brain's per-language/intent summary
     assert summary["language"]["darija"]["score"] == 1.0 and summary["all"]["hard_fails"] == 0
+
+
+async def test_words_said_just_before_a_lookup_are_not_counted_as_during_it_on_a_fast_computer(monkeypatch):
+    clock = SimpleNamespace(perf_counter=lambda: time.perf_counter() / 100)  # everything 100 times closer
+    monkeypatch.setattr(live_harness, "time", clock)
+    record = await run_live_scenario(
+        SCENARIO, sara(), settle_s=0.0015, turn_timeout_s=0.05, brain_delay_s=0.3
+    )
+    assert record["error"] is None and all(t["complete"] for t in record["turns"])
+    assert [s.problems for s in score_live_call(SCENARIO, record)] == [[]] * 5
 
 
 async def test_sara_who_skips_the_confirmation_is_a_hard_fail_and_code_refuses_it():

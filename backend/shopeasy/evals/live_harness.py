@@ -231,7 +231,8 @@ async def drive_call(
     await sessions.create_session(app_name="l2", user_id="l2", session_id=tools.state.call_id)
     runner = Runner(app_name="l2", agent=create_live_agent(tools, model), session_service=sessions)
     t0 = time.perf_counter()
-    now = lambda: round(time.perf_counter() - t0, 3)  # noqa: E731
+    # microseconds: the scorer orders messages by time, and two can fall in one millisecond
+    now = lambda: round(time.perf_counter() - t0, 6)  # noqa: E731
     messages: list[dict] = []
 
     audio_s = 0.0
