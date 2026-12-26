@@ -18,7 +18,7 @@ from shopeasy.core.gate import OutputGate
 from shopeasy.evals import measure, monitoring_judges
 from shopeasy.evals.deploy_gate import load_config
 from shopeasy.evals.rates import corrected, observed
-from shopeasy.live.recording import first_wait
+from shopeasy.live.recording import call_waits
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.observability.trace import load_trace
 from shopeasy.shop.seed_data import LAST_NAMES
@@ -49,15 +49,17 @@ def completed_calls(log_dir: Path) -> list[dict]:
 def _product(traces: list[dict], audio_dir: Path) -> dict:
     outcomes = [t["ended"]["outcome"] for t in traces]
     customers = [t["ended"]["customer_id"] for t in traces if t["ended"].get("customer_id")]
-    waits = [w for t in traces if (w := first_wait(t, audio_dir / f"{t['call_id']}.wav")) is not None]
+    waits = [call_waits(t, audio_dir / f"{t['call_id']}.wav") for t in traces]
+    replies = [w for call in waits for w in call]  # typed calls and calls without a recording have none
     return {
         "resolved": outcomes.count("resolved"),
         "handoffs": outcomes.count("handoff"),
         "callback_tickets": sum(bool(t["ended"].get("ticket_id")) for t in traces),
         "repeat_calls": len(customers) - len(set(customers)),
         "median_duration_s": median(t["duration_s"] for t in traces) if traces else None,
-        "median_first_reply_s": round(median(waits), 1) if waits else None,
-        "first_reply_calls": len(waits),  # typed calls and calls without a recording cannot be measured
+        "median_reply_s": round(median(replies), 1) if replies else None,
+        "replies": len(replies),
+        "reply_calls": sum(bool(call) for call in waits),
     }
 
 

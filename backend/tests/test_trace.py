@@ -143,11 +143,21 @@ def test_unfinished_lookup_marks_partial_evidence():
     assert [(c["output_chars"], c["truncated"]) for c in trace["shop_calls"]] == [(1000, False), (1001, True)]
 
 
+def test_reply_speed_counts_every_reply_of_every_call(monkeypatch, tmp_path):
+    from shopeasy.evals import monitoring
+
+    waits = {"a": [1.0, 2.0, 9.0], "b": [], "c": [3.0]}
+    monkeypatch.setattr(monitoring, "call_waits", lambda t, path: waits[path.stem])
+    calls = [{"call_id": c, "ended": {"outcome": "hung_up"}, "duration_s": 60} for c in waits]
+    product = monitoring._product(calls, tmp_path)
+    assert (product["median_reply_s"], product["replies"], product["reply_calls"]) == (2.5, 4, 2)
+
+
 def test_each_line_starts_where_it_is_heard_in_the_recording(tmp_path):
     import wave
 
     import numpy as np
-    from shopeasy.live.recording import RATE, first_wait, line_starts, loudness, reply_waits
+    from shopeasy.live.recording import RATE, call_waits, line_starts, loudness, reply_waits
 
     def stamp(s):
         return f"2026-12-12T10:00:{s:06.3f}+00:00"
@@ -179,11 +189,11 @@ def test_each_line_starts_where_it_is_heard_in_the_recording(tmp_path):
     assert reply_waits(turns, sound) == [None, 1.0, None, None]
     assert reply_waits(turns, None) == [None] * 4
     later = tmp_path / "later.wav"  # not saved yet: asked again once it is there, then kept
-    assert first_wait(trace, later) is None
+    assert call_waits(trace, later) == []
     later.write_bytes(path.read_bytes())
-    assert first_wait(trace, later) == 1.0
+    assert call_waits(trace, later) == [1.0]
     later.unlink()
-    assert first_wait(trace, later) == 1.0
+    assert call_waits(trace, later) == [1.0]
     # the caller speaks over Sara until 2 s, she stops at 2.5 s and answers at 4 s
     over = {"caller": [0] * 10 + [900] * 10 + [0] * 40, "sara": [900] * 25 + [0] * 15 + [900] * 20}
     said = [{"role": "customer", "start": 1.0}, {"role": "sara", "start": 5.0}]

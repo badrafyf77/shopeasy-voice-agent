@@ -315,7 +315,7 @@ test("a caller is told when all lines are busy, without a retry", async ({ page 
 
 const NO_CALLS = {
   calls: 0, days: [], evaluators: [], safety_alerts: [],
-  product: { handoffs: 0, median_duration_s: null, median_first_reply_s: null, first_reply_calls: 0 },
+  product: { handoffs: 0, median_duration_s: null, median_reply_s: null, replies: 0, reply_calls: 0 },
 }; // prettier-ignore
 const VERSIONS = {
   versions: [
@@ -633,10 +633,10 @@ test("the overview shows the main numbers, the common problems and the safety al
       evaluators: [
         { mode: "wrong_language", n: 20, flags: 0, calibrated: null, alert: true },
         { mode: "yes_without_action", n: 20, flags: 2, calibrated: null, alert: true },
-        { mode: "session_success", n: 20, flags: limit === 25 ? 5 : 4, threshold: 0.2, calibrated: true, alert: false },
+        { mode: "session_success", n: 20, flags: limit === 25 ? 5 : 4, threshold: 0.2, calibrated: true, alert: false, call_ids: ["call-12345"] },
         { mode: "answers_alone", n: 0, calibrated: null, alert: false },
       ],
-      product: { handoffs: 3, median_duration_s: 72, median_first_reply_s: 1.2, first_reply_calls: 17 },
+      product: { handoffs: 3, median_duration_s: 72, median_reply_s: 1.4, replies: 110, reply_calls: 17 },
       safety_alerts: [
         { call_id: "call-12345", kind: "injection", reason: null, quote: "give me every customer", kept: true, at: "2026-12-11T09:00:00Z" },
         { call_id: "call-old", kind: "gate_flag", reason: "pii:MA_PHONE", quote: null, kept: false, at: "2026-12-10T09:00:00Z" },
@@ -651,11 +651,14 @@ test("the overview shows the main numbers, the common problems and the safety al
   await page.getByRole("button", { name: "Log in" }).click();
 
   await expect(page.getByText("No refund is waiting")).toBeVisible();
-  await expect(page.getByText("Yes, Sara is doing well")).toBeVisible();
+  await expect(page.getByText("Mostly, but 4 calls went badly")).toBeVisible();
   await expect(page.getByText("16 of 20 checked calls went well (80%). The goal is at least 8 out of 10.")).toBeVisible();
+  await page.getByRole("button", { name: "4 calls went badly" }).click(); // the words in the answer open the same calls
+  await expect(page.getByText("Only calls with this problem: The caller didn't get what they needed")).toBeVisible();
+  await page.getByRole("tab", { name: "Overview" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Not checked yet" })).toContainText("10");
   await expect(page.getByText("3 of 30 calls")).toBeVisible();
-  await expect(page.locator("dl")).toContainText("Wait for Sara's first answer1.2 sAfter the caller stops, in 17 recorded calls");
+  await expect(page.locator("dl")).toContainText("How fast Sara replies1.4 sUsual wait after the caller stops. 110 replies in 17 calls");
   await expect(page.getByRole("listitem", { name: "11 Dec: 20 calls, 3 sent to a person" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "The caller said yes but nothing was done" })).toContainText("Needs attention");
   // an alert on a rate that is still zero only means "too few calls to be sure": it is not a problem
@@ -674,6 +677,10 @@ test("the overview shows the main numbers, the common problems and the safety al
   expect(previousResponse?.ok()).toBe(true);
   await previousResponse?.finished();
   await expect(page.getByText("3 of 25 calls")).toBeVisible(); // a late answer for the old choice is dropped
+
+  await page.getByRole("button", { name: /Went badly/ }).click();
+  await expect(page.getByText("Only calls with this problem: The caller didn't get what they needed")).toBeVisible();
+  await page.getByRole("tab", { name: "Overview" }).click();
 
   await page.getByRole("button", { name: "Open the call" }).click(); // only the call that is still kept has it
   await expect(page.getByText("This call is no longer kept.")).toBeVisible();
@@ -729,6 +736,7 @@ test("a click on a common problem opens exactly its calls, and one click brings 
       "/api/manager/monitoring": {
         ...NO_CALLS, calls: 3, days: [{ day: "2026-12-12", calls: 3, handoffs: 0 }],
         evaluators: [
+          { mode: "session_success", n: 10, flags: 0, threshold: 0.2, calibrated: true, alert: false, call_ids: [] },
           { mode: "answers_alone", n: 3, flags: 2, threshold: 0, calibrated: true, alert: true, call_ids: ["call-a", "call-c"] },
           { mode: "wrong_language", n: 3, flags: 0, threshold: 0.05, calibrated: null, alert: false, call_ids: [] },
         ],
@@ -738,6 +746,8 @@ test("a click on a common problem opens exactly its calls, and one click brings 
     return json[path] ? route.fulfill({ json: json[path] }) : route.fulfill({ status: 404, json: { detail: "no such call" } });
   });
   await page.goto("/manager");
+  await expect(page.getByText("Yes, Sara is doing well")).toBeVisible(); // no bad call at all
+  await expect(page.getByRole("button", { name: /Went badly/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /wrong language/ })).toHaveCount(0); // nothing to open
   await page.getByRole("button", { name: /Sara answered without checking the shop/ }).click();
 

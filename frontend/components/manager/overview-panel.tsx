@@ -20,8 +20,9 @@ type Monitoring = {
   product: {
     handoffs: number;
     median_duration_s: number | null;
-    median_first_reply_s: number | null;
-    first_reply_calls: number;
+    median_reply_s: number | null;
+    replies: number;
+    reply_calls: number;
   };
 };
 
@@ -97,14 +98,14 @@ function Todo({ count, one, many, none, onOpen }: { count: number; one: string; 
 }
 
 function Numbers({ data, onProblem }: { data: Monitoring; onProblem: (mode: string, ids: string[]) => void }) {
-  const { handoffs, median_duration_s: call, median_first_reply_s: reply, first_reply_calls: heard } = data.product;
+  const { handoffs, median_duration_s: call, median_reply_s: reply, replies, reply_calls: heard } = data.product;
   const success = data.evaluators.find((c) => c.mode === "session_success");
   const first = data.days[0]?.day;
   const last = data.days.at(-1)?.day;
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Verdict check={success} total={data.calls} />
+        <Verdict check={success} total={data.calls} onProblem={onProblem} />
         <Card>
           <CardHeader>
             <CardTitle>Calls per day</CardTitle>
@@ -118,7 +119,7 @@ function Numbers({ data, onProblem }: { data: Monitoring; onProblem: (mode: stri
       <dl className="grid gap-3 sm:grid-cols-3">
         <Tile label="Calls" value={data.calls} note={call == null ? "" : `Usually ${length(call)} long`} />
         <Tile label="Sent to a person" value={share(handoffs, data.calls)} note={`${handoffs} of ${data.calls} calls`} />
-        <Tile label="Wait for Sara's first answer" value={reply == null ? "–" : `${reply} s`} note={reply == null ? "Needs recorded calls" : `After the caller stops, in ${heard} recorded ${heard === 1 ? "call" : "calls"}`} />
+        <Tile label="How fast Sara replies" value={reply == null ? "–" : `${reply} s`} note={reply == null ? "Needs spoken calls" : `Usual wait after the caller stops. ${replies} ${replies === 1 ? "reply" : "replies"} in ${heard} ${heard === 1 ? "call" : "calls"}`} />
       </dl>
       <Checks checks={data.evaluators.filter((c) => c !== success)} onProblem={onProblem} />
     </>
@@ -191,14 +192,19 @@ function Key({ className, children }: { className: string; children: React.React
 }
 
 /** The automatic review of every finished call, against the project's own target (evals/golden/thresholds.yaml). */
-function Verdict({ check, total }: { check?: Check; total: number }) {
+function Verdict({ check, total, onProblem }: { check?: Check; total: number; onProblem: (mode: string, ids: string[]) => void }) {
   const checked = check?.n ?? 0;
   const bad = check?.flags ?? 0;
   const good = checked - bad;
   const target = Math.round((1 - (check?.threshold ?? 0)) * 10);
-  const well = good * 10 >= target * checked;
-  const early = checked < 10;
-  const Icon = early ? CircleMinus : well ? CircleCheck : TriangleAlert;
+  const openBad = () => check && onProblem(check.mode, check.call_ids);
+  const state = checked < 10 ? "early" : good * 10 < target * checked ? "poor" : bad > 0 ? "mostly" : "well";
+  const { Icon, ink, answer } = {
+    early: { Icon: CircleMinus, ink: "text-muted-foreground", answer: "Too early to tell" },
+    poor: { Icon: TriangleAlert, ink: "text-destructive", answer: "Not yet, Sara needs work" },
+    mostly: { Icon: CircleCheck, ink: "text-amber-600 dark:text-amber-500", answer: "Mostly, but " },
+    well: { Icon: CircleCheck, ink: "text-emerald-600 dark:text-emerald-500", answer: "Yes, Sara is doing well" },
+  }[state];
   const parts = [
     { name: "Went well", n: good, fill: "bg-emerald-600", Icon: CircleCheck, ink: "text-emerald-600 dark:text-emerald-500" },
     { name: "Went badly", n: bad, fill: "bg-destructive", Icon: CircleX, ink: "text-destructive" },
@@ -213,8 +219,15 @@ function Verdict({ check, total }: { check?: Check; total: number }) {
       <CardContent className="space-y-4">
         <div>
           <p className="flex items-center gap-2 text-2xl font-semibold">
-            <Icon className={cn("size-6 shrink-0", early ? "text-muted-foreground" : well ? "text-emerald-600 dark:text-emerald-500" : "text-destructive")} aria-hidden />
-            {early ? "Too early to tell" : well ? "Yes, Sara is doing well" : "Not yet, Sara needs work"}
+            <Icon className={cn("size-6 shrink-0", ink)} aria-hidden />
+            <span>
+              {answer}
+              {state === "mostly" && (
+                <button type="button" onClick={openBad} className="rounded text-left underline decoration-2 underline-offset-4 outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+                  {bad} {bad === 1 ? "call" : "calls"} went badly
+                </button>
+              )}
+            </span>
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {checked === 0 ? "No call has been checked yet." : `${good} of ${checked} checked calls went well (${share(good, checked)}). The goal is at least ${target} out of 10.`}
@@ -224,13 +237,29 @@ function Verdict({ check, total }: { check?: Check; total: number }) {
           {parts.map((p) => p.n > 0 && <span key={p.name} title={`${p.name}: ${p.n}`} className={cn("rounded", p.fill)} style={{ flex: p.n }} />)}
         </div>
         <ul className="divide-y">
-          {parts.map(({ name, n, Icon, ink }) => (
-            <li key={name} className="flex items-center gap-2 py-2 text-sm">
-              <Icon className={cn("size-4", ink)} aria-hidden />
-              <span className="flex-1">{name}</span>
-              <span className="font-medium tabular-nums">{n}</span>
-            </li>
-          ))}
+          {parts.map(({ name, n, Icon, ink }) => {
+            const cells = (
+              <>
+                <Icon className={cn("size-4", ink)} aria-hidden />
+                <span className="flex-1">{name}</span>
+                <span className="font-medium tabular-nums">{n}</span>
+              </>
+            );
+            return (
+              <li key={name} className="text-sm">
+                {name === "Went badly" && bad > 0 ? (
+                  <button type="button" onClick={openBad} className="group flex w-full items-center gap-2 rounded-lg py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50">
+                    {cells}
+                    <span className="flex items-center text-primary">
+                      See them <ChevronRight className="size-4" aria-hidden />
+                    </span>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2 py-2">{cells}</div>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <p className="text-xs text-muted-foreground">
           An AI reviewer reads each call after it ends. It can miss problems, so listen to a few calls yourself.
