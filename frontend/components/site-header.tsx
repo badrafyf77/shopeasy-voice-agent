@@ -21,7 +21,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4 sm:gap-6">
         <Link href="/call" className="flex items-center gap-2 font-semibold">
           <span className="size-3 rounded-full bg-saffron ring-4 ring-primary/30" aria-hidden />
-          ShopEasy <span className="font-normal text-muted-foreground">support</span>
+          ShopEasy <span className="font-normal text-muted-foreground max-[374px]:hidden">support</span>
         </Link>
         <nav className="flex gap-1 text-sm">
           {LINKS.map((l) => (

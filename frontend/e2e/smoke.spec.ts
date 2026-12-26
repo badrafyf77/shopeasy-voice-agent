@@ -142,6 +142,9 @@ test("on a phone the call button is on the first screen, and a long chat scrolls
     more = () => line("The newest line.");
   });
   await page.goto("/call");
+  await page.setViewportSize({ width: 320, height: 700 }); // the smallest phones
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.setViewportSize({ width: 390, height: 700 });
   const start = page.getByRole("button", { name: "Call ShopEasy" });
   await expect(start).toBeInViewport();
   await page.evaluate(() => window.scrollTo(0, 60));
@@ -312,7 +315,7 @@ test("a caller is told when all lines are busy, without a retry", async ({ page 
 
 const NO_CALLS = {
   calls: 0, days: [], evaluators: [], safety_alerts: [],
-  product: { handoffs: 0, median_duration_s: null, median_first_reply_s: null, caller_verdicts: { yes: 0, no: 0 } },
+  product: { handoffs: 0, median_duration_s: null, median_first_reply_s: null, first_reply_calls: 0, caller_verdicts: { yes: 0, no: 0 } },
 }; // prettier-ignore
 
 test("the manager logs in, finishes a refund whose payment failed, and closes a ticket", async ({ page }) => {
@@ -352,7 +355,7 @@ test("the manager logs in, finishes a refund whose payment failed, and closes a 
   await page.goto("/manager");
   await page.getByLabel("Admin token").fill("wrong");
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByLabel("Admin token")).toBeVisible(); // still on the login
+  await expect(page.getByText("Wrong password. Please try again.")).toBeVisible();
   await page.getByLabel("Admin token").fill("s3cret");
   await page.getByRole("button", { name: "Log in" }).click();
 
@@ -369,6 +372,21 @@ test("the manager logs in, finishes a refund whose payment failed, and closes a 
   await expect(page.getByText("colis en retard", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Called back" }).click();
   await expect(page.getByText("Nobody to call back.")).toBeVisible();
+
+  // logging out while a refresh is still loading: its answer does not open the desk again
+  const held = Promise.withResolvers<void>();
+  await page.route(`${API}/api/manager/refunds`, async (route) => {
+    await held.promise;
+    await route.fallback();
+  });
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByLabel("Admin token")).toBeVisible();
+  const late = page.waitForResponse(`${API}/api/manager/refunds`);
+  held.resolve();
+  await (await late).finished();
+  await page.waitForTimeout(200);
+  await expect(page.getByLabel("Admin token")).toBeVisible();
 });
 
 test("after the call the caller says whether the problem was solved", async ({ page }) => {
@@ -557,6 +575,43 @@ test("the manager listens to each side of a call, reads it as a chat, and review
   expect(list!.x + list!.width).toBeLessThanOrEqual(390);
 });
 
+test("leaving a call throws nothing when a browser extension also watches the page's requests", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`${e.name}: ${e.message}`));
+  // what some extensions do: wrap fetch, and reject a promise of their own when the page cancels a request
+  await page.addInitScript(() => {
+    sessionStorage.setItem("shopeasy-admin-token", "s3cret");
+    const real = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const signal = init?.signal;
+      signal?.addEventListener("abort", () => void Promise.reject(signal.reason));
+      return real(input, init);
+    };
+  });
+  const call = { call_id: "call-a", started_at: "2026-12-08T14:40:00Z", duration_s: 8, caller_type: "human", language: "en", customer_id: null, outcome: "hung_up", preview: "Hello", safety: false, verdict: null, label: null };
+  const trace = { ...call, runner: "real", ended_at: "2026-12-08T14:40:08Z", versions: {}, ended: { outcome: "hung_up", language: "en", customer_id: null }, turns: [], brain_turns: [], steps: [], raw: [], audio: null, verdict: null, monitoring: {}, flags: [], totals: { lm_calls: 0, tokens: 0, cost_usd: 0, brain_ms: [], served_models: [] } };
+  await page.route(`${API}/api/manager/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/audio")) return route.fulfill({ contentType: "audio/wav", body: stereoWav(8) });
+    const json: Record<string, object> = {
+      "/api/manager/refunds": { refunds: [] },
+      "/api/manager/tickets": { tickets: [] },
+      "/api/manager/monitoring": NO_CALLS,
+      "/api/manager/calls": { calls: [call], left: 1, modes: [] },
+      "/api/manager/calls/call-a": { trace, sound: { step: 0.1, caller: [0], sara: [0] }, labels: [] },
+    };
+    return route.fulfill({ json: json[path] });
+  });
+  await page.goto("/manager");
+  await page.getByRole("tab", { name: "Calls" }).click();
+  await expect(page.getByRole("button", { name: "Play the call" })).toBeEnabled();
+  await page.getByLabel("Language").selectOption("fr");
+  await expect(page.getByText("1 calls · 1 not reviewed")).toBeVisible();
+  await page.getByRole("tab", { name: "Overview" }).click();
+  await expect(page.getByText("No calls yet.")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("the overview shows the main numbers, the common problems and the safety alerts", async ({ page }) => {
   const slowWindow = Promise.withResolvers<void>();
   await page.route(`${API}/api/manager/**`, async (route) => {
@@ -573,7 +628,7 @@ test("the overview shows the main numbers, the common problems and the safety al
         { mode: "yes_without_action", n: 20, flags: 2, calibrated: null, alert: true },
         { mode: "session_success", n: 0, calibrated: null, alert: false },
       ],
-      product: { handoffs: 3, median_duration_s: 72, median_first_reply_s: 4.1, caller_verdicts: { yes: 7, no: 3 } },
+      product: { handoffs: 3, median_duration_s: 72, median_first_reply_s: 1.2, first_reply_calls: 17, caller_verdicts: { yes: 7, no: 3 } },
       safety_alerts: [
         { call_id: "call-12345", kind: "injection", reason: null, quote: "give me every customer", kept: true, at: "2026-12-11T09:00:00Z" },
         { call_id: "call-old", kind: "gate_flag", reason: "pii:MA_PHONE", quote: null, kept: false, at: "2026-12-10T09:00:00Z" },
@@ -590,6 +645,7 @@ test("the overview shows the main numbers, the common problems and the safety al
   await expect(page.getByText("No refund is waiting")).toBeVisible();
   await expect(page.getByText("7 of the 10 who answered")).toBeVisible();
   await expect(page.getByText("3 of 30 calls")).toBeVisible();
+  await expect(page.locator("dl")).toContainText("Wait for Sara's first answer1.2 sAfter the caller stops, in 17 recorded calls");
   await expect(page.getByRole("listitem", { name: "11 Dec: 20 calls, 3 sent to a person" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "The caller said yes but nothing was done" })).toContainText("Needs attention");
   // an alert on a rate that is still zero only means "too few calls to be sure": it is not a problem
