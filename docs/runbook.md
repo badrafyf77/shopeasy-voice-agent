@@ -61,7 +61,7 @@ pending. See [Judges](evaluation.md#judges).
 | Symptom | Likely cause | What to do |
 |---|---|---|
 | Sara greets, then never reacts to speech | no `input_transcript` events: audio not reaching Live, mic blocked | check the browser's mic permission; `live/agent.py` sends audio as `audio=` (a Live model ADK does not know ignores the old field) |
-| A short "yes" / "Ah." is ignored | voice detection missed it | `live.vad.start_sensitivity: high` |
+| A short "yes" / "Ah." is ignored | voice detection missed it | known cost of the default; `live.vad.start_sensitivity: high` hears it but garbles first messages ([measurements](evaluation.md#audio)) |
 | The caller is cut off while saying a number | end-of-speech too eager | keep `live.vad.end_sensitivity` at the default |
 | Darija caller answered in French | known language drift | log the call as an example |
 | "Live session failed" in the browser | the Live model is down or over quota | a failure before the call starts switches to `gemini-3.8-live` automatically; otherwise check the key's quota (free tier) |

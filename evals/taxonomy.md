@@ -71,7 +71,8 @@ What past failures changed. Each became a code rule, a test or an eval case.
 - ADK sent audio in a field `gemini-4-live` ignores, so Sara never heard the caller. Typed tests could not see it.
 - Live drops digits and dashes from order numbers. The shop accepts "SE100017" and "se 100017", and orders are named
   by product.
-- High start sensitivity hears a short "Ah."; high end sensitivity cuts callers off between digit groups.
+- High start sensitivity hears a short "Ah." but turns first messages into another language or loses them; high end
+  sensitivity cuts callers off between digit groups.
 - What is heard and what is read are two separate streams. Audio is held until its text starts.
 - If the caller talks over the greeting, they miss the recording notice, so Sara says it again.
 

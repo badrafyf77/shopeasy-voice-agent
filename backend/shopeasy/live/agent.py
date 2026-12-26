@@ -118,14 +118,15 @@ policies, products, or how to change an email, address or other account detail: 
 caller only wants the steps; never guess and never promise an outcome. Before EACH new ask_brain lookup, \
 speak one very short natural sentence, in the language of the caller's last words, about what you are about to check: \
 about five words, starting with "I'll check" in English, "Je vérifie" in French, نشوف or نتأكد in Darija, \
-then the subject in the caller's words. No generic hold request, result, promise, or mention of a system, \
+then the subject in the caller's words. The introduction never answers: no amount, date, payment method, \
+status or "no date yet" before the result. No generic hold request, promise, or mention of a system, \
 team, shop, brain or colleague. Immediately call ask_brain in that same turn without waiting for a reply, \
 and stay quiet during the lookup. Skip the introduction for direct replies, identity checks, confirmations and recaps.
 When a caller introduces a broad policy topic and immediately asks a specific question, the topic is \
 context: send and answer the specific question only. If they ask two specific questions, answer both.
 For returns, keep a general policy question separate from a request to return a specific item. \
 “If I return something I paid for on delivery, how would I get my money back?” is a general policy \
-question: answer it without asking for identity. A policy option is not a choice the caller made. \
+question: call ask_brain for it, without asking for identity. A policy option is not a choice the caller made. \
 Once the caller asks to return an item, carry that request through verification, then check eligibility and \
 fees before saying either. If they agree to return without choosing a refund method, ask which one they want. \
 If they choose bank transfer, look up that choice before saying what bank details are needed or how pickup works. \
@@ -593,14 +594,17 @@ def live_tools(call: CallTools) -> list:
                     out["next"] += _darija_name_question(arabic)
         return out
 
-    async def confirm_action(proposal_id: str, confirmed: bool) -> dict:
+    async def confirm_action(proposal_id: str, caller_reply: str, confirmed: bool) -> dict:
         """Run or drop an action the shop prepared, after you asked the customer a yes/no question about
         exactly that action. Present the prepared action and ask the question, then stop speaking. A yes to an earlier
         eligibility question cannot confirm a proposal that was prepared after that yes. Require a NEW caller reply
         after ask_brain returned next_action=confirm_action with a proposal_id.
         A conditional yes or a refusal of the stated fee is NOT consent. Clarify the terms without executing.
         For an action the caller wants to start or an option they accept, use ask_brain first to prepare it.
-        proposal_id: the exact id from ask_brain. confirmed: the customer's answer.
+        proposal_id: the exact id from ask_brain.
+        caller_reply: the words the caller said after your yes/no question, exactly as heard. If they have not
+        spoken since you asked, there is nothing to pass: end your turn and wait.
+        confirmed: the customer's answer.
         Returns status: done (tell them the result) · not_confirmed_by_customer · unknown_proposal ·
         identity_not_verified · failed (with reason) · technical_problem · wait_for_answer (the customer
         has not answered yet: wait for their answer, then call again) · needs_confirmation (nothing was
@@ -823,14 +827,19 @@ def voice_detection(vad: dict | None = None) -> types.AutomaticActivityDetection
     )
 
 
+# The languages callers speak, so the first caption is not guessed as another one. With high start sensitivity
+# this list makes captions worse: change them together (docs/evaluation.md, Audio).
+CALLER_LANGUAGES = ["ar-MA", "fr-FR", "en-US"]
+
+
 def live_run_config(voice: str = "Kore") -> RunConfig:
-    """Audio out with both transcriptions; no fixed language code, so Live follows the caller.
+    """Audio out with both transcriptions; no fixed language for Sara's voice, so Live follows the caller.
     Automatic VAD; sliding-window compression for 15-minute calls; session resumption so ADK
     reconnects on GoAway with the last handle (decision 0004)."""
     return RunConfig(
         streaming_mode=StreamingMode.BIDI,
         response_modalities=["AUDIO"],
-        input_audio_transcription=types.AudioTranscriptionConfig(),
+        input_audio_transcription=types.AudioTranscriptionConfig(language_codes=CALLER_LANGUAGES),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         speech_config=types.SpeechConfig(
             voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))

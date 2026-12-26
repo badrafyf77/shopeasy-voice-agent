@@ -8,7 +8,7 @@ live:
   answer_wait_s: 2         # a confirm before the customer answered waits this long for their words
   confirm_check_timeout_s: 10  # the brain reads the yes before any action (decision 0010); no verdict = nothing runs
   vad:                     # Live's voice detection; a missing key = Gemini's default
-    start_sensitivity: high    # high | low; high hears a short "Ah." (docs/evaluation.md, audio)
+    start_sensitivity: null    # high | low; high hears a short "Ah." but garbles first messages (docs/evaluation.md, audio)
     end_sensitivity: null      # high | low; high cut callers off between digit groups
     silence_ms: null           # silence that ends the caller's turn
     prefix_padding_ms: null
