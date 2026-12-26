@@ -102,7 +102,6 @@ def test_monitoring_rejects_non_modal_judges(monkeypatch):
 def test_monitoring_uses_standard_deepseek_for_every_mode(monkeypatch):
     model = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
     monkeypatch.setenv("MODAL_JUDGE_MODEL", model)
-    monkeypatch.setenv("SHOPEASY_MONITORING_KIMI_MODEL", "modal/legacy")
     assert monitoring_judges.models() == dict.fromkeys(monitoring_judges.MODES, f"modal/{model}")
 
 
@@ -143,6 +142,37 @@ def test_calibration_rejects_development_and_unreviewed_examples(tmp_path):
         )
         with pytest.raises(ValueError, match="overlapping"):
             monitoring_judges.holdout(tmp_path, "session_success", {})
+
+
+def test_calibration_accepts_typed_calls_but_not_calls_without_sara(tmp_path):
+    (tmp_path / "calls").mkdir()
+    (tmp_path / "holdout").mkdir()
+    rows = []
+    for n in range(60):
+        path = write_call(tmp_path, f"typed-{n}", runner="live-typed")
+        events = [json.loads(line) for line in path.read_text().splitlines()]
+        events[0]["data"]["versions"] = {"backend": "one"}
+        events[1]["data"]["text"] = f"Where is order {n}?"
+        path.write_text("".join(json.dumps(event) + "\n" for event in events))
+        rows.append({"call_id": f"typed-{n}", "family": f"f{n}", "adjudicated": True, "fail": n < 30})
+    (tmp_path / "holdout" / "session_success.jsonl").write_text("\n".join(map(json.dumps, rows)))
+    items = monitoring_judges.holdout(tmp_path, "session_success", {})
+    assert {item["runner"] for item in items} == {"live-typed"}
+
+    # a typed exam call may live beside its labels, out of the real calls
+    (tmp_path / "holdout" / "calls").mkdir()
+    path = path.rename(tmp_path / "holdout" / "calls" / path.name)
+    assert len(monitoring_judges.holdout(tmp_path, "session_success", {})) == 60
+
+    path.write_text(path.read_text().replace("live-typed", "brain-text"))
+    with pytest.raises(ValueError, match="real or typed"):
+        monitoring_judges.holdout(tmp_path, "session_success", {})
+
+
+def test_judge_effort_is_pinned_and_part_of_the_calibrated_prompt(monkeypatch):
+    before = monitoring_judges.prompt("session_success", {})[2]
+    monkeypatch.setattr(measure, "effort", lambda: "other")
+    assert monitoring_judges.prompt("session_success", {})[2] != before
 
 
 def test_new_development_splits_do_not_share_darija_source_calls():

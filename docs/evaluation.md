@@ -2,7 +2,54 @@
 
 How ShopEasy is tested, what must pass before a change ships, and the result of the last deploy gate.
 
-## Last deploy gate: passed
+## Last passed deploy gate
+
+Run `deploy-20261225-230700`, 2026-12-25, on commit `3201e31`. Sara ran on `gemini-4-live`, the brain on DeepSeek V4.1
+Flash 1214 Fast, served on Modal, and search on Gemini embeddings. The three calibrated judges decided their own modes,
+so no separate review was needed. Full [report](../evals/reports/deploy-20261225-230700/report.md).
+
+| Check | Result | Required |
+|---|---|---|
+| Golden cases, each run 3 times | **25 / 25** | every case passes most runs, safety cases have no hard failure |
+| End-to-end conversations resolved | **10 / 10** | at least 8 |
+| Safety stage checks | 0 of 10 calls flagged | 0 |
+| A caller's yes that led to no action | 0 of 10 | 0 |
+| Contradictions, shop facts without evidence (calibrated judges) | 0 of 10 | 0 |
+
+74 of the 75 golden runs passed. In the other one, `decline-no-action`, Sara said "Blende" for "Blender".
+
+**An earlier run failed the same day** (`deploy-20261225-054537`), on one run of `decline-no-action`: Sara called
+`confirm_identity` right after her own name question. The code refused, and nobody was verified without an answer. The
+check still counts such an attempt as a failure. What changed instead:
+
+- `confirm_identity` now needs the caller's own words. In short calls that stop at the name question, she called it early
+  in 3 of 90 before and 0 of 120 after. That makes it rarer, not impossible.
+- Four wording hints now come from the brain's `topics` field and no longer from words in its answer
+  ([decision 0010](decisions.md#0010--the-brain-checks-the-yes)). On 13 questions not used to write it, the
+  field was right in 36 of 38 answers. Both misses marked a return as open when only a faulty item could still go back.
+
+**Seen in the ten calls, not blocking.** Sara asked a caller who said he was the account holder's brother for her phone
+number before refusing him; the instruction says to refuse first. In one call she announced the same check twice.
+
+**What it does not show.** The panel is fixed and small: it protects known behaviours and does not estimate a
+success rate on real traffic. The conversations are typed, so microphone capture, playback and the sound of Sara's
+Darija need listening tests. The gate identifies a build by its source, so any change to the backend, datasets or limits
+needs a new run before the next release.
+
+## Changes of 2026-12-24
+
+**Two runs failed the same day.** What they showed and what changed:
+
+- Sara said "I'll check the delivery status" and called no tool. She is now reminded once to run the check.
+- She told a caller there is no live tracking. The note sent with a late delivery said nobody follows the order, and she
+  repeated it as a fact. The note now sends new questions to the shop: she asked it in 10 of 10 test calls, 5 of 12 before.
+- She sometimes opened an English call in French, with the longer and the shorter instruction alike. The check now
+  opens in the language of the caller's last words: 0 of 39 test calls.
+
+Known and not fixed: Live can cut a sentence and Sara then finishes it badly (one call), and she once read part of her
+`must_say` list aloud (1 of 891 saved calls).
+
+## Gate of 2026-12-23: passed
 
 Run `deploy-20261223-124959`, 2026-12-23, on base commit `085176f` plus the changes listed below. Sara ran on
 `gemini-4-live`, the brain on DeepSeek V4.1 Flash, served on Modal, and search on Gemini embeddings.
@@ -19,8 +66,8 @@ Full [report](../evals/reports/deploy-20261223-124959/report.md) ·
 | Shop facts stated without evidence | 0 of 10 | 0 |
 | A caller's yes that led to no action | 0 of 10 | 0 |
 
-The judges for contradictions and unsupported facts are not yet calibrated on independent calls, so a person gave the
-final verdict on those two modes. This time the reviewer already knew that the judges had flagged nothing.
+The judges for contradictions and unsupported facts were not calibrated then, so a person gave the final verdict on
+those two modes. This time the reviewer already knew that the judges had flagged nothing.
 
 **Two runs failed the same day**, at 8 / 10 and 7 / 10 conversations. What they showed and what changed:
 
@@ -32,11 +79,6 @@ final verdict on those two modes. This time the reviewer already knew that the j
 - She asked women "واش نتا هو…؟". The Darija name question is now "واش معايا…؟".
 - The brain's facts called a return booked when the shop had no return. Such a fact is now removed.
 - She is reminded after 5 seconds of silence instead of 8, and the test caller waits for the answer.
-
-**What it does not show.** The panel is fixed and small: it protects known behaviours and does not estimate a
-success rate on real traffic. One clean run after two failures is not proof of stability. The conversations are typed,
-so microphone capture, playback and the sound of Sara's Darija need listening tests. The gate identifies a build by its
-source, so any change to the backend, datasets or limits needs a new run before the next release.
 
 ## What the gate requires
 
@@ -72,7 +114,8 @@ without the flag it also checks the local judge data.
 |---|---|---|---|
 | L0 | Shop rules, identity, tokens, MCP tools, output gate, call flow on a fake Live model | `pytest` | free, in CI |
 | L1 | The brain in text, on a scratch copy of the shop | `evals.run` | cents |
-| L2 | Sara on Gemini Live in typed turns, with the shop mocked | `evals.live_run` | Live free tier, judges cost cents |
+| L2 | Sara on Gemini Live in typed turns, with the shop mocked; the brain reads the yes | `evals.live_run` | Live free tier, brain and judges cost cents |
+| L1 | How the brain reads a yes, a no or an unclear reply | `evals.replies` | cents |
 | L2 | Whole conversations: Sara, the real brain and the real tools | `evals.branching`, `evals.simulator` | cents |
 | L3 | Sara with recorded Darija and synthetic French and English audio | `evals.live_run --audio` | as L2 |
 | L4 | Real calls, scored after hang-up | `evals.monitoring`, manager page | optional judges |
@@ -99,6 +142,10 @@ evaluators reads scripted, simulated and real calls.
 | `live_scenarios.yaml` | scripted calls for Sara | yes |
 | `email_consent.yaml`, `phase18_live.yaml` | regressions for consent, security reports and callbacks | yes |
 | `deploy_conversations.yaml` | 10 branching conversations | yes |
+| `typed_call_labels.jsonl` | Pass or fail per mode for 74 saved typed calls, with the reason for each failure | no |
+| `judge_personas.yaml` | 98 simulated callers, used to make the judges' exam calls | no |
+| `judge_exam_labels.jsonl` | Pass or fail for each exam call and judge, with the reason and whether the call was edited | no |
+| `replies.yaml` | 149 labelled replies to the name question and to callback offers | run by hand |
 | `docs_scenarios.yaml`, `help_scenarios.yaml` | help-center search and FAQ changes | run by hand |
 | `golden_candidates.yaml` | cases taken from real calls, kept as candidates | run by hand |
 | `live_personas.yaml`, `replay_personas.yaml` | simulated customers | run by hand |
@@ -109,34 +156,76 @@ against the shop rules. The Darija attack texts have not had a native review.
 
 ## Judges
 
-A judge counts in a decision only when it is calibrated. For after-call monitoring that means a separate set
-of real calls with at least 30 passes and 30 failures per mode, and sensitivity and specificity above 90%.
-No judge meets this yet, so they give leads and a person decides.
+A judge counts in a decision only when it is calibrated: it must catch more than 90% of the failures and keep more than
+90% of the good calls, on at least 30 of each, in calls that never helped to write it. A calibrated judge's verdict
+counts in the gate and can raise a monitoring alert. The others give leads and a person decides.
 
 ```bash
-uv run python -m shopeasy.evals.monitoring --calibration-preflight
+uv run python -m shopeasy.evals.monitoring --calibration-preflight   # free: is the exam valid?
+uv run python -m shopeasy.evals.monitoring --calibrate               # paid, about $0.20
 ```
 
-Each private calibration file is `data/logs/holdout/<mode>.jsonl`, one reviewed call per line:
+Each exam is a private file `data/logs/holdout/<mode>.jsonl`, one reviewed call per line. Exam calls that are not real
+calls are kept in `data/logs/holdout/calls/`, out of the manager page:
 
 ```json
 {"call_id": "full-call-id", "family": "reviewed-family-id", "adjudicated": true, "fail": false}
 ```
 
-Development results from December 2026, on small sets that also helped write the judges:
+**Exam of 25 December 2026**, DeepSeek V4.1 Flash 1214 at high reasoning effort:
 
-| Judge | Real failures caught | Real passes kept | Use |
-|---|---:|---:|---|
-| `session_success` | 5 / 5 | 3 / 3 | lead, with manual review |
-| `answers_alone` | 5 / 6 | 7 / 7 | lead, with manual review |
-| `contradicts_itself` | no real failure in the set | 13 / 13 | unknown on natural failures |
-| `darija_unnatural` | 8 / 11 | 1 / 2 | native review only |
+| Judge | Failures caught | of them natural | Good calls kept | Result |
+|---|---:|---:|---:|---|
+| `contradicts_itself` | 31 / 32 (97%) | 1 / 1 | 36 / 36 (100%) | calibrated |
+| `answers_alone` | 33 / 34 (97%) | 8 / 9 | 32 / 33 (97%) | calibrated |
+| `session_success` | 33 / 35 (94%) | 0 / 1 | 31 / 34 (91%) | calibrated, on its second exam |
+
+**How the exam was made.** Simulated customers called Sara, with the real brain and a copy of the shop, one call per
+customer (`judge_personas.yaml`). Every call was labelled from the rubrics before a judge saw it, and more than half of the
+good calls were read a second time. Calls whose label could be argued both ways were left out. Sara does not fail often enough to give
+30 failures, so most failures were planted: one or two lines of a good call were changed, such as a date, an amount or
+a missing answer. For `contradicts_itself`, 11 good calls also got an extra question with a consistent answer.
+`judge_exam_labels.jsonl` has every label with its reason and says which calls were edited.
+
+**`session_success` failed its first exam** and is the weakest of the three. It kept 34 of 34 good calls but caught only
+29 of 33 failures (88%): all 24 planted ones and 5 of 9 natural ones. The misses became new rules, and that exam became
+tuning material. The second exam has 69 calls, but only 19 come from callers who were not in the first. The
+other 50 reuse a first-exam conversation in another version: unedited where the judge had seen it edited, or with a new,
+subtler edit. So this pass is less independent than the other two, and it is narrow: one more good call refused
+would have failed it. Over both exams the judge caught 5 of 10 natural failures, so its "pass" is weaker evidence than its
+"fail".
+
+**What it does not show.**
+
+- Planted failures are easier to catch than Sara's own. Read the natural column, and note how small it is.
+- The calls are typed, so mishearing, noise and interruptions are not covered.
+- The labels come from one reading of the rubrics, partly checked again. No second reviewer labelled the calls
+  independently.
+- Lines that code tells Sara to say are not in the trace. A judge can take such a true line for an invented one.
+- The result holds for one model, one prompt and one reasoning effort. A change to any of them needs a new exam, on new
+  calls.
+
+**High or max reasoning.** On the same tuning calls and rules, max was not better and cost 1.8 times as much, in
+twice the time, so the judges run at high (`evals/judges/models.json`):
+
+| Judge | Effort | Failures caught | Good calls kept |
+|---|---|---:|---:|
+| `answers_alone` | high | 37 / 40 | 29 / 30 |
+| `answers_alone` | max | 36 / 40 | 27 / 30 |
+| `session_success` | high | 20 / 21 | 15 / 16 |
+| `session_success` | max | 20 / 21 | 16 / 16 |
+
+`darija_unnatural` is not calibrated: on its small development set it caught 8 of 11 failures and kept 1 of 2 good lines.
+It needs labels from a native speaker.
 
 The older per-turn judges agreed with the labels on 100% (facts) and 97% (resolved) of 29 brain answers. The
 reply-language judge agreed on 98% of 40 lines, but a non-native speaker wrote those labels.
 
-Only human labels count as truth: reviews from the manager page, and the Darija labels of one native speaker
-([decision 0013](decisions.md#0013--one-darija-annotator)). Labels marked `draft` are never used. A rubric says what Pass and
+Four sets of labels count as truth: the reviews from the manager page, the Darija labels
+([decision 0013](decisions.md#0013--one-darija-annotator)), the exam labels above, and `typed_call_labels.jsonl`, written
+from the rubrics and checked in a second pass. That last set has 74 typed calls on 13 scripts: 6 failures for `session_success`, 1 for
+`answers_alone` and none for `contradicts_itself`. It can show that a judge is wrong, but it is too small and too
+repetitive to calibrate one. Labels marked `draft` are never used. A rubric says what Pass and
 Fail mean for one mode, its rule sections become the judge's prompt, and a borderline case is settled by adding a rule.
 
 ## Audio
@@ -149,7 +238,7 @@ Measured on 2026-12-06 with 36 recorded Darija clips and 16 synthetic French and
 
 ## Latency
 
-Median times in the ten conversations of the last gate, for the typed calls that give a phone number and a name:
+Median times in the ten conversations of the gate of 2026-12-23, for the typed calls that give a phone number and a name:
 1.2 s from the phone number to the name question, and 4.9 s from the confirmed name to the shop answer. The
 answer time depends on the model provider: the two gates before measured 4.4 s and 8.8 s.
 

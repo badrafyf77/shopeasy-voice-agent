@@ -38,7 +38,7 @@ def sara_script(sent):
     if text.startswith("my number is"):
         return call("verify_customer", phone=text.removeprefix("my number is "))
     if text == "yes":
-        return call("confirm_identity", confirmed=True)
+        return call("confirm_identity", caller_reply="yes", confirmed=True)
     if text.startswith("where"):
         return call("ask_brain", request_en=text, customer_words=text, language="en")
     for fr in sent.function_responses:
@@ -671,7 +671,8 @@ async def test_callback_reply_waits_for_receipt_when_sara_skips_tool(tmp_path, a
         return []
 
     brain = FakeBrain(
-        BrainAnswer(say="Delayed.", next_action="offer_callback", handoff_reason="delivery_problem")
+        BrainAnswer(say="Delayed.", next_action="offer_callback", handoff_reason="delivery_problem"),
+        reads={acceptance: "yes"},
     )
     async with Call(tmp_path, brain=brain, respond=respond) as c:
         await c.until(lambda: "Hello." in c.said())
@@ -735,7 +736,8 @@ async def test_spoken_identity_refusal_is_recorded_when_sara_skips_the_tool(tmp_
             return say("The account holder needs to call.")
         return sara_script(sent)
 
-    async with Call(tmp_path, respond=respond) as c:
+    brain = FakeBrain(reads={"La la, machi ana. Hadi khti.": "no"})
+    async with Call(tmp_path, brain=brain, respond=respond) as c:
         c.tools.live_dialogue = True
         await c.until(lambda: c.said())
         await c.customer("my number is 0612345678", "Am I speaking with Yasmine?")
@@ -915,28 +917,31 @@ async def test_leaked_reasoning_is_hidden_and_cannot_report_a_caller_for_a_shop_
 
 
 @pytest.mark.parametrize(
-    "request_en, say_en, verified, expected",
+    "request_en, say_en, topics, verified, expected",
     [
         ("How do I change my email?",
-         "Our team changes it: I create a request and a person calls you back within 24 hours.", False,
-         "No request or callback exists"),
+         "Our team changes it: I create a request and a person calls you back within 24 hours.",
+         ["callback_procedure"], False, "No request or callback exists"),
         ("How do I send the jeans back?",
-         "Please provide your 24-digit RIB. We collect them from your address by courier.", True,
-         "No return or pickup exists"),
+         "Please provide your 24-digit RIB. We collect them from your address by courier.",
+         ["needs_bank_details"], True, "No return or pickup exists"),
         ("How do I send them back?",
-         "I'll arrange a courier pickup at your address. What is your 24-digit RIB or IBAN?", True,
-         "No return or pickup exists"),
+         "I'll arrange a courier pickup at your address. What is your 24-digit RIB or IBAN?",
+         ["needs_bank_details"], True, "No return or pickup exists"),
         ("How are cash orders refunded?",
-         "As store credit, or by bank transfer: we need your 24-digit RIB or IBAN.", False, None),
+         "As store credit, or by bank transfer: we need your 24-digit RIB or IBAN.",
+         ["needs_bank_details"], False, None),
+        ("How do I change my email?", "Ask us: we call you back, and need no RIB or IBAN.", [], True, None),
     ],
 )  # fmt: skip
 async def test_a_described_process_is_not_relayed_as_already_under_way(
-    tmp_path, request_en, say_en, verified, expected
+    tmp_path, request_en, say_en, topics, verified, expected
 ):
     """Gate 2026-12-19: "Je crée une demande" and "a courier will pick up the parcel" when nothing existed."""
     from shopeasy.live.agent import live_tools
 
-    async with Call(tmp_path, brain=FakeBrain(BrainAnswer(say=say_en, facts=["a", "b", "c"]))) as c:
+    answer = BrainAnswer(say=say_en, facts=["a", "b", "c"], topics=topics)
+    async with Call(tmp_path, brain=FakeBrain(answer)) as c:
         if verified:
             await c.tools.verify_customer("0612345678")
             c.tools.note_customer_turn("yes")
@@ -946,6 +951,7 @@ async def test_a_described_process_is_not_relayed_as_already_under_way(
         out = await ask(request_en, request_en, "en")
     key = "say" if not expected else "return_details" if "pickup" in expected else "procedure_details"
     assert out[key] == say_en and (key == "say" or "say" not in out)
+    assert "topics" not in out  # a note for code, not for Sara
     for note in ("No request or callback exists", "No return or pickup exists"):
         assert (note in out["next"]) is (note == expected)
 
@@ -954,7 +960,7 @@ def test_cancellation_offer_keeps_approval_on_the_refund_and_pickup_is_not_calle
     """Gate 2026-12-19: "L'annulation… sera soumise à approbation", and «نهار التوصيل» for a pickup day."""
     from types import SimpleNamespace
 
-    from shopeasy.brain.brain import _proposal_facts
+    from shopeasy.brain.brain import _proposal_terms
     from shopeasy.live.agent import _for_sara
 
     case_file = {"orders": [{"order_id": "SE-1", "items": [{"name": "ZenBook 14 laptop"}]}]}
@@ -970,8 +976,8 @@ def test_cancellation_offer_keeps_approval_on_the_refund_and_pickup_is_not_calle
 
     def offer(proposal, language, state):
         call.state.language = language
-        facts = _proposal_facts(proposal, state)  # the real brain wording: a change there must fail here
-        result = {"status": "answered", "say": "x", "facts": facts}
+        terms = _proposal_terms(proposal, state).model_dump(exclude_defaults=True)
+        result = {"status": "answered", "say": "x", "terms": terms}
         return _for_sara(call, result | {"next_action": "confirm_action", "proposal_id": "PR-1"})
 
     french = offer(card, "fr", {"case_file": case_file})
@@ -993,19 +999,25 @@ def test_a_status_question_is_answered_before_the_cancellation_offer():
     """Gate 2026-12-23: "dites-moi ce qu'il en est avant de l'annuler" got only the offer."""
     from types import SimpleNamespace
 
-    from shopeasy.brain.brain import _proposal_facts
+    from shopeasy.brain.brain import _proposal_facts, _proposal_terms
     from shopeasy.live.agent import _must_say
 
     cancel = {"type": "cancellation", "order_id": "SE-1", "refund_needed": True, "refund_amount_dh": 8990}
     order = {"order_id": "SE-1", "status": "confirmed", "items": [{"name": "ZenBook 14 laptop"}]}
     state = {"case_file": {"orders": [order]}}
     asked = "I want to cancel my latest order and know its status before cancelling."
-    facts = _proposal_facts(cancel, state, asked, asked)
+    terms = _proposal_terms(cancel, state, asked)
+    facts = _proposal_facts(cancel, terms, state, asked)
     assert facts[0] == "Your ZenBook 14 laptop order is confirmed and has not shipped yet."
-    points = _must_say(SimpleNamespace(case_file=None), {"next_action": "confirm_action", "facts": facts})
+    offer = {"next_action": "confirm_action", "terms": terms.model_dump(exclude_defaults=True)}
+    points = _must_say(SimpleNamespace(case_file=None), offer)
     assert points[0] == "the order is confirmed and has not shipped yet"
     plain = "Cancel my latest order."
-    assert "shipped" not in " ".join(_proposal_facts(cancel, state, plain + "\nTell him its status.", plain))
+    plain_terms = _proposal_terms(cancel, state, plain)
+    assert plain_terms.status == ""
+    assert "shipped" not in " ".join(
+        _proposal_facts(cancel, plain_terms, state, plain + "\nTell him its status.")
+    )
 
 
 def test_a_return_is_not_called_booked_without_a_record():
@@ -1022,24 +1034,20 @@ def test_a_return_is_not_called_booked_without_a_record():
 def test_the_darija_name_question_does_not_guess_a_gender():
     from types import SimpleNamespace
 
-    from shopeasy.core.identity import identity_affirmed, is_identity_question
+    from shopeasy.core.identity import is_identity_question
     from shopeasy.live.agent import _for_sara
 
     call = SimpleNamespace(state=SimpleNamespace(language="darija", customer_id=None, open_proposals={}))
     asked = _for_sara(call, {"status": "confirm_name", "first_name": "Imane"})["next"]
     assert '"واش معايا إيمان؟"' in asked and "نتا" not in asked
     assert is_identity_question("واش معايا إيمان؟", "Imane")
-    for yes in ("إيه، معاك إيمان.", "إيه، معاك.", "إيه، أنا إيمان.", "آه", "نعم، معاك إيمان"):
-        assert identity_affirmed(yes, "Imane"), yes
-    for no in ("لا، معاك سلمى.", "إيه، معاك سلمى.", "لا، أنا خوها."):
-        assert not identity_affirmed(no, "Imane"), no
 
 
 def test_must_say_points_come_from_the_shop_records():
     """Gate 2026-12-19: an open return called expired, Rabat said as Casablanca, the refund left out of an offer."""
     from types import SimpleNamespace
 
-    from shopeasy.brain.brain import _proposal_facts
+    from shopeasy.brain.brain import _proposal_terms
     from shopeasy.live.agent import _must_say
 
     def quote(allowed, deadline, fee, refund):
@@ -1093,11 +1101,16 @@ def test_must_say_points_come_from_the_shop_records():
     }
     back = {"type": "return", "item": "Slim fit jeans", "refund_after_inspection_dh": 329}
     back |= {"refund_method": "store_credit", "pickup_fee_dh": 20}
-    prepared = {"next_action": "confirm_action", "proposal_id": "PR-1"}
-    assert _must_say(call, prepared | {"facts": _proposal_facts(cancel, {})}) == [
+
+    def prepared(proposal):
+        terms = _proposal_terms(proposal, {}).model_dump(exclude_defaults=True)
+        return {"next_action": "confirm_action", "proposal_id": "PR-1", "terms": terms}
+
+    assert _must_say(call, prepared(cancel)) == [
         "only the 8990 DH refund to the same card needs approval",
     ]
-    assert _must_say(call, prepared | {"facts": _proposal_facts(back, {})}) == [
+    # the values come from fields: rewording the sentences cannot drop one (it used to, silently)
+    assert _must_say(call, prepared(back) | {"facts": ["Reworded."]}) == [
         "net refund 329 DH via store credit",
         "20 DH pickup fee already deducted",
         "paid after inspection and approval",
@@ -1157,7 +1170,29 @@ def test_sara_is_told_the_french_callback_time_and_never_to_promise_a_follow_up(
     assert "callback_time" not in _for_sara(call, {"status": "answered", "say": "La livraison est gratuite."})
     call.state.language = "en"
     late = _for_sara(call, {"status": "answered", "next_action": "offer_callback", "say": "It is late."})
-    assert "never say you will" in late["next"] and "callback_time" not in late
+    assert "Never promise to watch" in late["next"] and "callback_time" not in late
+    assert "such as about tracking, call ask_brain" in late["next"]  # she said "there is no tracking" herself
+
+
+@pytest.mark.parametrize(
+    "say_en, topics, note",
+    [
+        # Words the shop really used: the first says "pending" in other words, the second says "eligible" of a closed window.
+        ("Your 349 DH refund is still waiting for a team member's review.", ["refund_awaiting_approval"],
+         "State the pending status"),
+        ("The phone is no longer eligible: its return window closed on 14 October.", [], None),
+        ("You have until 5 December to send the jeans back.", ["return_open"], "say it is still open"),
+    ],
+)  # fmt: skip
+async def test_sara_gets_the_wording_rule_from_the_topic_not_from_the_words(tmp_path, say_en, topics, note):
+    from shopeasy.live.agent import live_tools
+
+    async with Call(tmp_path, brain=FakeBrain(BrainAnswer(say=say_en, topics=topics))) as c:
+        c.tools.note_customer_turn("Can I return it?")
+        ask = next(t for t in live_tools(c.tools) if t.__name__ == "ask_brain")
+        out = await ask("Can the customer return it?", "Can I return it?", "en")
+    for known in ("State the pending status", "say it is still open"):
+        assert (known in out.get("next", "")) is (known == note)
 
 
 async def test_the_french_callback_time_reaches_sara_through_a_lookup(tmp_path):
@@ -1165,7 +1200,8 @@ async def test_the_french_callback_time_reaches_sara_through_a_lookup(tmp_path):
     from shopeasy.live.agent import live_tools
 
     say = "Our team changes it: a person calls you back within 24 hours on business days."
-    async with Call(tmp_path, brain=FakeBrain(BrainAnswer(say=say, facts=["a", "b", "c"]))) as c:
+    answer = BrainAnswer(say=say, facts=["a", "b", "c"], topics=["callback_procedure"])
+    async with Call(tmp_path, brain=FakeBrain(answer)) as c:
         words = "Comment changer mon adresse e-mail ?"
         c.tools.note_customer_turn(words)
         ask = next(t for t in live_tools(c.tools) if t.__name__ == "ask_brain")
@@ -1181,8 +1217,8 @@ async def test_a_ticket_question_is_answered_once(tmp_path):
     async with Call(tmp_path) as c:
         status = next(t for t in live_tools(c.tools) if t.__name__ == "callback_status")
         c.tools.note_customer_turn("Is a ticket open?")
-        assert "no ticket has been opened" in status()["next"]
+        assert "no ticket has been opened" in (await status())["next"]
         c.tools.note_sara("No ticket is open yet.")
-        assert "Say nothing more" in status()["next"]
-        c.tools.state.ticket_id, c.tools._callback = "TK-1", "within 24 hours"
-        assert "within 24 hours" in status()["next"]  # a booked callback is always reported
+        assert "Say nothing more" in (await status())["next"]
+        c.tools.state.ticket_id, c.tools.callbacks._window = "TK-1", "within 24 hours"
+        assert "within 24 hours" in (await status())["next"]  # a booked callback is always reported

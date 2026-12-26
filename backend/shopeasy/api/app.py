@@ -32,7 +32,7 @@ from shopeasy.core.limits import CallTimer, Limits
 from shopeasy.core.live_tools import CallTools
 from shopeasy.core.monitor import TranscriptMonitor
 from shopeasy.core.refunds import open_refund_workflow
-from shopeasy.core.state import CallStore
+from shopeasy.core.state import CallState, CallStore
 from shopeasy.evals import review_queue
 from shopeasy.evals.monitoring import JUDGES, Worker
 from shopeasy.live.agent import create_live_agent, live_run_config, sara_version
@@ -47,6 +47,7 @@ logger = logging.getLogger(__name__)
 APP_NAME = "shopeasy"
 DEFAULT_USER_ID = "browser-user"
 POLICY_VIOLATION = 1008
+TRY_AGAIN_LATER = 1013
 
 
 class Runtime:
@@ -161,8 +162,20 @@ async def live(websocket: WebSocket) -> None:
 
     await websocket.accept()
     rt = _runtime()
+    if len(rt.store.active()) >= rt.limits.max_active_calls:
+        logger.warning("Refused a call: %d are active", len(rt.store.active()))
+        await websocket.send_json({"type": "call_ended", "reason": "busy"})
+        await websocket.close(code=TRY_AGAIN_LATER)
+        return
+    call_id = str(uuid.uuid4())
+    try:
+        await _run_call(websocket, rt, await rt.store.start(call_id))
+    finally:
+        rt.store.drop(call_id)
+
+
+async def _run_call(websocket: WebSocket, rt: Runtime, state: CallState) -> None:
     user_id = websocket.query_params.get("user_id", DEFAULT_USER_ID)
-    state = await rt.store.start(str(uuid.uuid4()))
     tools = CallTools(
         state,
         rt.store,
@@ -240,10 +253,16 @@ async def live(websocket: WebSocket) -> None:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        await rt.store.end(state.call_id, "hung_up")
-        await tools.finish()  # the staff note for a handoff ticket, once the caller is gone
-        if recorder and (audio := await asyncio.to_thread(recorder.save)):
-            tools._emit("audio_saved", audio)
+        try:
+            await rt.store.end(state.call_id, "hung_up")
+        except Exception:  # the shop's row is not updated; the note, the audio and the log below still are
+            logger.exception("Call record not saved for %s", state.call_id)
+        await tools.callbacks.finish()  # the staff note for a handoff ticket, once the caller is gone
+        try:
+            if recorder and (audio := await asyncio.to_thread(recorder.save)):
+                tools._emit("audio_saved", audio)
+        except Exception:
+            logger.exception("Call audio not saved for %s", state.call_id)
         call_ended(tools)
         if rt.monitoring is not None:
             rt.monitoring.wake.set()

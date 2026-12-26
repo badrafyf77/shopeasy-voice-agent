@@ -3,11 +3,10 @@
 import pytest
 from shopeasy.core.identity import (
     Identity,
-    identity_affirmed,
     normalize_phone,
     on_confirmation,
     on_phone,
-    only_affirms_identity,
+    on_unclear,
 )
 
 FOUND = ("C001", "Yasmine")
@@ -85,7 +84,17 @@ def test_verified_caller_cannot_switch_identity_mid_call():
 def test_new_phone_while_awaiting_confirmation_replaces_the_candidate():
     s, _ = on_phone(Identity(), "0612345678", FOUND)
     s, out = on_phone(s, "0711111111", ("C002", "Karim"))
-    assert out["first_name"] == "Karim" and s.candidate_id == "C002"
+    assert out["first_name"] == "Karim" and s.candidate_id == "C002" and s.failures == 1
+
+
+def test_a_caller_cannot_try_numbers_to_collect_names():
+    """Known numbers did not count: 50 numbers read out 50 names."""
+    s, names = Identity(), []
+    for i in range(50):
+        for _ in range(2):  # the same number again is not a new try
+            s, out = on_phone(s, f"06123456{i:02d}", (f"C{i}", f"Name{i}"))
+        names += [out["first_name"]] if out["status"] == "confirm_name" else []
+    assert names == ["Name0", "Name1", "Name2"] and s.status == "failed"
 
 
 def test_failure_limit_is_configurable():
@@ -100,48 +109,10 @@ def test_spoken_identity_question_ignores_diacritics_but_requires_the_correct_na
     assert not is_identity_question("واش معاك حجر؟", "Hajar")
 
 
-@pytest.mark.parametrize("reply, only", [
-    ("Yes", True), ("Yes, I'm Karim.", True), ("Oui, je suis Karim.", True), ("إيه، أنا كريم.", True), ("iyeh", True),
-    ("إيه، أنا كريم. وفوقاش غادي يرجعو الفلوس؟", False), ("Oui, mais annulez tout", False), ("No", False),
-    ("Yes, I'm Omar", False), ("", False),
-])  # fmt: skip
-def test_a_reply_that_only_confirms_the_name(reply, only):
-    assert only_affirms_identity(reply, "Karim") is only
-
-
-@pytest.mark.parametrize(
-    "reply",
-    [
-        "Oui, c'est moi.",
-        "Oui, c’est bien moi.",
-        "Oui, je suis bien Hicham.",
-        "Oui, c'est moi, Hicham.",
-        "Oui, c'est moi. Où sont mes commandes ?",
-        "Yes, this is me.",
-        "Yes, this is he.",
-    ],
-)
-def test_a_yes_followed_by_its_me_confirms_the_name(reply):
-    """Call cli-1805: "Oui, c'est moi." was refused because "moi" was read as another name."""
-    assert identity_affirmed(reply, "Hicham")
-
-
-@pytest.mark.parametrize(
-    "reply",
-    [
-        "Oui, c'est moi, Karim.",
-        "Oui, c'est moi, son frère.",
-        "Oui, c'est moi. Je suis Karim.",
-        "Oui, c'est Karim.",
-        "Yes, I'm her brother.",
-        "Yes, this is her husband.",
-        "Non, c'est pas moi.",
-    ],
-)
-def test_its_me_never_hides_another_person(reply):
-    assert not identity_affirmed(reply, "Hicham")
-
-
-def test_its_me_alone_keeps_the_saved_request():
-    assert only_affirms_identity("Oui, c'est moi.", "Hicham")
-    assert not only_affirms_identity("Oui, c'est moi. Où sont mes commandes ?", "Hicham")
+def test_unclear_replies_keep_the_question_open_until_the_third():
+    s, _ = on_phone(Identity(), "0612345678", FOUND)
+    for failures in (1, 2):
+        s, out = on_unclear(s)
+        assert out == {"status": "wait_for_answer"} and s.candidate_id == "C001" and s.failures == failures
+    s, out = on_unclear(s)
+    assert out == {"status": "handoff", "reason": "identity_failed"} and s.status == "failed"

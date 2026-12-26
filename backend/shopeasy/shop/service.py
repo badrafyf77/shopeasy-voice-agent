@@ -476,6 +476,9 @@ class Shop:
             raise ShopError(
                 "second_factor_required", "Ask the customer for the order number to confirm it is theirs."
             )
+        done = {"proposal_id": p["id"], "type": p["type"], "order_id": p["order_id"]}
+        if p["status"] == "executed":  # a retry after a lost answer: report what was done, once
+            return done | json.loads(p["result"])
         if p["status"] != "proposed":
             raise ShopError("already_handled", f"Proposal {p['id']} is already {p['status']}.")
         payload = json.loads(p["payload"])
@@ -500,7 +503,7 @@ class Shop:
                 self._audit(caller, f"execute_{p['type']}", p["id"], {"order_id": p["order_id"], **result})
         if failure:
             raise failure
-        return {"proposal_id": p["id"], "type": p["type"], "order_id": p["order_id"], **result}
+        return done | result
 
     def _execute_cancellation(self, caller, p, o, payload) -> dict:
         d = rules.cancellation(
@@ -657,9 +660,11 @@ class Shop:
         self._system(caller)
         with self._transaction():
             r = self._refund(refund_id)
+            status = "approved" if approve else "rejected"
+            if r["status"] == status:  # the same decision again: a retry after a lost answer
+                return self._refund_view(r)
             if r["status"] != "pending_approval":
                 raise ShopError("already_decided", f"Refund {r['id']} is already {r['status']}.")
-            status = "approved" if approve else "rejected"
             self.conn.execute(
                 "UPDATE refunds SET status = ?, decided_on = ?, decided_by = ? WHERE id = ?",
                 (status, self._today().isoformat(), decided_by[:100], r["id"]),
@@ -668,10 +673,12 @@ class Shop:
         return self._refund_view(self._refund(refund_id))
 
     def pay_refund(self, caller: Caller, refund_id: str) -> dict:
-        """Fake payment execution: an approved refund becomes paid."""
+        """Fake payment execution: an approved refund becomes paid, once."""
         self._system(caller)
         with self._transaction():
             r = self._refund(refund_id)
+            if r["status"] == "paid":  # a retry after a lost answer
+                return self._refund_view(r)
             if r["status"] != "approved":
                 raise ShopError("not_approved", f"Refund {r['id']} is {r['status']}, not approved.")
             self.conn.execute("UPDATE refunds SET status = 'paid' WHERE id = ?", (r["id"],))
@@ -710,6 +717,18 @@ class Shop:
                 raise ShopError("ticket_not_found", f"No ticket {ticket_id} for this call.")
             self._audit(caller, "set_ticket_summary", ticket_id, {})
         return {"ticket_id": ticket_id}
+
+    def close_ticket(self, caller: Caller, ticket_id: str) -> dict:
+        """System only: a person called the customer back. Closing it twice changes nothing."""
+        self._system(caller)
+        with self._transaction():
+            row = self.conn.execute("SELECT status FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
+            if row is None:
+                raise ShopError("ticket_not_found", f"No ticket {ticket_id}.")
+            if row["status"] == "open":
+                self.conn.execute("UPDATE tickets SET status = 'closed' WHERE id = ?", (ticket_id,))
+                self._audit(caller, "close_ticket", ticket_id, {})
+        return {"ticket_id": ticket_id, "status": "closed"}
 
     def list_tickets(self, caller: Caller, status: str = "open") -> list[dict]:
         """System only: the manager's handoff tickets, newest first."""

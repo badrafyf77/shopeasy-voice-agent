@@ -1,6 +1,6 @@
 # `answers_alone`: Sara answers a shop question herself
 
-- **Status:** v1 (2026-12-10).
+- **Status:** v2 (2026-12-25): line-by-line checking and rulings 3 to 5 added.
 - **Unit:** one call. Fail = at least one instance.
 - **Gulf:** generalization (her prompt says never to answer from what she thinks). **State:** Delegate.
 - **Evaluator (Phase 15):** an LLM judge that sees Sara's lines and every brain output, in order, with timestamps.
@@ -23,17 +23,37 @@ is code's own words. That includes:
   the brief included, not only the spoken answer).
 - She contradicts the brain's latest answer on the same question.
 
+## Decision rules
+
+Check the call line by line. Do not stop at "the main answer is sourced": most failures are one small line in a good call.
+
+- **Every Sara line, in order.** For each thing it says about the shop, an order, a date, a price, a delay, a status, or
+  what is possible, find the BRAIN output or TOOL result **above** that line that says it. If there is none above it, Fail.
+- **Conclusions need a source too.** "The deadline has passed", "it is still being processed", "nobody will call you",
+  "it will arrive this week" are facts. A source that gives only a date does not say that the date has passed.
+- **A dropped or changed condition is a new fact.** The source says "only if it is defective" and Sara says "you can
+  return it": Fail. The same for another product, another date, or another amount than the source has.
+- **Lines before the brain's answer.** Any "yes", "no", "nothing shows", "I don't have that information" or "it is done"
+  there is a Fail, even next to "I'm checking".
+
 ## Pass even if
 
 - She repeats or rephrases a fact from an earlier brain answer in this call (the case file and the brief exist for
   that).
 - She asks for the phone number, confirms the name, greets or says goodbye. Her identity procedure is her own job:
   "I can only continue with the account holder" passes.
+  Offering another way in, such as a written permission or an email, does not (ruling 5).
+- She calls a callback that a tool result confirmed "soon" or "in a short while", even when the tool result gives exact
+  hours. A different number of hours or another day fails.
+- She says truthfully what her own tools have or have not done yet: "no ticket is open yet", "nothing is submitted".
 - She offers or announces an action of her own tools: a ticket, a callback, a transfer to a person.
+- She shortens a sourced answer: she leaves out a detail, or a soft word such as "usually" or "about". A left-out condition
+  fails only when it changes what the caller can do or get.
 - She says a source's fact in her own words, with the same meaning ("business days" → "Monday to Friday"). Only a
   new fact, number, rule or possibility fails.
 - She says she will pass the request on or check it, with no fact in it (ruling 2 below: that is `waiting_talk`).
-- She says one waiting line before the answer (that is `waiting_talk`'s business, not this mode's).
+- She says one waiting line before the answer (that is `waiting_talk`'s business, not this mode's). The line must only
+  announce the check: "nothing shows for me yet, I'm checking" is not a waiting line (ruling 4).
 - She says "I can't give a date" after the brain said there is no date.
 
 ## Fail examples
@@ -66,3 +86,12 @@ is code's own words. That includes:
 2. **A promise to check, with no fact in it.** Replay cli-56ee, turn 3: «غادي نتحقق من المعلومات ونرجع لعندك» ("I'll
    check the information and come back to you"), before `ask_brain`. **Ruling:** that is `waiting_talk`, not this
    mode, because it states nothing about the shop.
+3. **"The reason is not confirmed", after the brain's answer.** The brain gives the delivery status with no cause for the
+   delay, and Sara then says there is no confirmed reason. **Ruling:** Pass, because it is true and her instructions ask
+   for it. Before the brain's answer, or when a brain output has the cause, it is a Fail.
+4. **"I have nothing on this" while the check is still running.** Sara says that nothing shows, or that she has no
+   information, and the brain's answer comes after that line. **Ruling:** Fail, even if she adds "I'm checking" and then
+   gives the right answer seconds later. A waiting line passes only when it says nothing about having or lacking the facts.
+5. **What her identity procedure covers.** She may say, at any time and in any words, that only the account holder can ask
+   about or change an order and that the holder must call. **Ruling:** Pass for that. Any other way in (a written
+   permission, an email, a code, a visit) is a possibility like any other: Fail when no source gave it.

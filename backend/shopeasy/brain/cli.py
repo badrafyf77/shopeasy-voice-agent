@@ -184,7 +184,7 @@ async def open_call(
                 raise
             else:
                 await store.end(state.call_id, "resolved")
-                await tools.finish()
+                await tools.callbacks.finish()
             finally:
                 call_ended(tools)
 

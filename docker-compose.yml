@@ -14,8 +14,9 @@ services:
       SHOPEASY_CALL_AUDIO_DIR: /data/call-audio
       SHOPEASY_REVIEWS_PATH: /data/reviews.jsonl
       SHOPEASY_REPORTS_DIR: /reports
-    # refunds waiting for a manager survive restarts; eval reports are read by the manager page
-    volumes: [backend-data:/data, ./evals/reports:/reports:ro]
+    # refunds waiting for a manager survive restarts; eval reports are read by the manager page, and the
+    # Darija labels are read and saved in the repo
+    volumes: [backend-data:/data, ./evals/reports:/reports:ro, ./evals/agreement:/app/evals/agreement]
     ports: ["127.0.0.1:8000:8000"]
     networks: [default, internal]
     depends_on:

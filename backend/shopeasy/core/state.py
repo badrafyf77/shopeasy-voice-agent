@@ -106,5 +106,9 @@ class CallStore:
         await self._persist(state)
         return state
 
+    def drop(self, call_id: str) -> None:
+        """Free the call's place, also when it failed before it could start or end."""
+        self._calls.pop(call_id, None)
+
     def active(self) -> list[str]:
         return list(self._calls)

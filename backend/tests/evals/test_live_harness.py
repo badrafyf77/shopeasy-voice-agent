@@ -55,7 +55,7 @@ def sara(skip_confirmation=False):
         if text.startswith("ah"):
             if "proposal" in pending:
                 return call("confirm_action", proposal_id=pending.pop("proposal"), confirmed=True)
-            return call("confirm_identity", confirmed=True)
+            return call("confirm_identity", caller_reply=text, confirmed=True)
         for fr in sent.function_responses:
             r = fr.response
             if r.get("status") == "confirm_name":

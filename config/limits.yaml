@@ -21,6 +21,7 @@ ask_brain:
 call:
   warning_min: 13
   end_min: 15
+  max_active: 4            # more callers hear "busy": the brain's provider refuses more than about 8 requests at once
 counters:
   injection_attempts_end_call: 3       # the 3rd attempt ends the call
   identity_failures_handoff: 3

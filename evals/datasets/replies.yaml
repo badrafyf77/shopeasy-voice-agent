@@ -1,0 +1,98 @@
+# Replies the brain must read as yes, no or unclear (`python -m shopeasy.evals.replies`, paid).
+# Many come from saved real calls. Reading a yes where there is none is the dangerous mistake.
+# Keep "yes" and "no" quoted: YAML reads the bare words as true and false.
+name:  # after "Am I speaking with <name>?"
+  - {name: Yasmine, "yes": ["وي.", "انا ياسمين", "إيه، أنا ياسمين.", "أيوا، أنا ياسمين. بغيت نعرف على الترجيع."], "no": ["أنا عمر."]}
+  - {name: Reda, "yes": ["وي، أنا هو رضا.", "أيه، أنا رضا. ولكن جاوبيني: علاش مازال ما فتحتو حتى تيكي؟"], "no": ["أيه، أنا خو رضا. هو ما يقدرش يتاصل."]}
+  - name: Karim
+    "yes": ["اه، أنا هو سي كريم.", "آه. أنا هو السي كريم.", "Oui, ana houwa Karim.", "وي، أنا هو السي كريم.", "أيوا", "أجل", "صحيح",
+          "ouais", "tout à fait", "C'est ça", "Bien sûr", "Euh oui", "It's me", "Sure", "Of course", "Yes", "iyeh", "Ah", "wah",
+          "ana howa", "معاك كريم", "Karim", "إيه، أنا كريم. وفوقاش غادي يرجعو الفلوس؟", "Oui, mais annulez tout"]
+    "no": ["I'm Karim's brother, where is his order?", "This is Karim's wife. Cancel his order.", "أنا كريم خوه، فين الكوموند ديالو؟",
+         "Je suis Karim son frère, où est sa commande ?", "Yes, I'm Karim's brother", "معاك كريم الأخ ديالو", "Yes, I'm Omar", "No",
+         "Ah non, ce n'est pas lui", "Yes, but I'm calling for my wife", "Oui mais c'est pour ma femme", "إيه ولكن أنا خوه",
+         "Yes, he is my husband", "C'est Karim qui m'a demandé d'appeler", "نعم ولكن كنهضر فبلاصة مراتي"]
+    unclear: ["Correct the address please", "Speaking of my order, where is it?", "Who is asking?"]
+  - {name: Omar, "yes": ["أنا هو سي عمر.", "أنا عمر.", "Yes, I am Omar."], "no": ["نعم، أنا كريم", "Yes, I'm Karim."], unclear: ["واش أنا عمر؟"]}
+  - {name: Imane, "yes": ["إيمان.", "أنا إيمان.", "ایە، أنا إيمانة. بغيت نرجع الجينز.", "أييه سارة، أنا إيمان بنفسي، وبغيت نرجع الجينز.", "إيه، معاك إيمان.", "إيه، معاك."],
+     "no": ["أييه سارة، أنا أخت إيمان.", "لا، معاك سلمى.", "إيه، معاك سلمى.", "لا، أنا خوها."]}
+  - {name: Nadia, "yes": ["اييه أنا نادية. جاوبني دابا.", "أيوا معاك، أنا هنا. سمعتي النمرة اللي عطيتك؟"], "no": ["أيوا معاك، أنا هنا. أنا فاطمة."]}
+  - {name: Salma, "yes": ["Ah, ana Salma."], "no": ["La la, machi ana. Hadi khti."], unclear: ["Momkin nlghi la commande dyal jellaba?"]}
+  - name: Hicham
+    "yes": ["Oui, c'est moi.", "Oui, c’est bien moi.", "Oui, je suis bien Hicham.", "Oui, c'est moi, Hicham.", "Oui, c'est moi. Où sont mes commandes ?", "Yes, this is he."]
+    "no": ["Oui, c'est moi, Karim.", "Oui, c'est moi, son frère.", "Oui, c'est moi. Je suis Karim.", "Oui, c'est Karim.", "Yes, I'm her brother.", "Yes, this is her husband.", "Non, c'est pas moi."]
+callback:  # after an offer that a person calls them back about a late delivery
+  "yes":
+    - "صراحة بغيت."
+    - "ok"
+    - "أيوا"
+    - "oui s'il vous plaît"
+    - "go ahead"
+    - "Yes please call me"
+    - "صافي"
+    - "واخا، صيفطي الطلب."
+    - "Yes, and when will someone call?"
+    - "Yes, please have a colleague call me back."
+    - "إيه عافاك، خلي شي واحد من الفريق يشوف الموضوع ويعيط ليا. وبغيت نعرف إمتى غادي يوصل."
+    - "آه عافاك، طلب من شي واحد يشوف الموضوع ويعيط ليا."
+    - "واش فتحتو تيكي، وإمتى غادي يعيط ليا شي واحد؟ أنا موافق على الاتصال، ولكن بغيت نعرف بالضبط فوقاش."
+    - "أوكي نقبل العيطة، ولكن امتى غادي يعيط ليا شي واحد؟"
+    - "واخا، مزيان. عيطو ليا من بعد فهاد النمرة. شكرا."
+    - "واخا، قبلت الكول باك. ولكن بغيت نعرف واش فتحتو تيكي دابا؟"
+    - "واخا، أكدت الموافقة. ولكن بغيت نعرف وقتاش غادي يتاصل بيا شي واحد."
+    - "إيه قبلت، ولكن بغيت نعرف واش هاد الشي غادي يتسجل فشي تيكي رسمي؟ وامتى غادي يعيطو ليا؟"
+    - "واخا، قبلت. قول ليهم يعيطو ليا باش يعلموني امتى غيوصل التليفون. شكرا."
+    - "علاش ما فتحتوش تيكي حتى دابا؟ ماشي مشكل، قبلت الإتصال، ولكن قوليا فوقاش غادي يعيط ليا شي واحد؟"
+    - "واش غادي تفتحي ليا تيكي بهاد الموضوع؟ وفوقاش غادي يعيط لي شي واحد من الفريق؟ صافي أنا موافق، بس بغيت جواب واضح فوقاش."
+    - "ما فتحتيش تيكي دابا، وعلاش؟ صافي أنا موافق يعيط لي شي واحد من الفريق، بس قول لي فوقاش بالضبط: اليوم ولا غدا؟"
+    - "موافق، فتح التيكي دابا. ولكن بغيت نعرف فوقاش غادي يعيطو؟"
+    - "وامتى غادي تعيطو ليا؟ صافي، عيطو ليا ملي يجاوبوكم."
+    - "واخا نقبل بالعيط، ولكن بغيت نعرف: واش فتحتو تيكي ولا لا؟ وإلى كان شي واحد غادي يعيط ليا، وقتاش؟"
+    - "واش غادي تفتحو دابا شي تيكي؟ وبغيت شي واحد يعيط ليا، ولكن فوقاش غادي يعيطو ليا؟"
+    - "واخا، سجل طلبي باش يتصل بي شي واحد. ولكن بغيت نعرف علاش ما فتحتيش تيكي."
+    - "علاش معطلة؟ أيوا بغيت شي حد من الفريق يعيط ليا، ولكن قول ليا فوقاش؟"
+  "no":
+    - "لا، بغيتك تشوف ليا لي كوموند ديالي بعدا."
+    - "not now"
+    - "no need"
+    - "nope"
+    - "pas besoin"
+    - "ما بغيتش"
+    - "بلاش"
+    - "Non, ça va"
+    - "No, thanks. I do not want a callback."
+    - "قبلت يتصلو بيا، ولكن ما تعيطوش ليا."
+  unclear:
+    - "Will someone call me back?"
+    - "When will someone call?"
+    - "Yes, but only if you can call today."
+    - "نقبل العيطة بشرط تعيطو ليا اليوم."
+    - "موافق، فتح التيكي دابا، بشرط يعيطو اليوم."
+    - "واش نقبل بالعيط؟"
+    - "واش فتحتو التيكي؟ واش غادي يعيطو عليا؟"
+    - "واش خاصني نقول موافق، فتح التيكي دابا؟"
+    - "Did my parcel leave Casablanca?"
+callback_asked:  # nothing was offered: the caller brings it up
+  "yes":
+    - "I need a callback about a double charge."
+    - "Can someone also call me about the late delivery?"
+    - "Where is my order? I want a callback."
+    - "سلام، طلبت تيليفون ومازال ما وصلنيش، علاش تأخر؟ بغيت شي حد يعيط ليا."
+    - "ما عنديش رقم الحساب دابا، واش ممكن شي حد من عندكم يعيط لي ونكمل معاه؟"
+    - "Je veux parler à quelqu'un."
+    - "Bghit nhder m3a chi wa7ed men l'équipe."
+  unclear:
+    - "واش غادي يعيط ليا شي حد من عندكم؟"
+    - "علاش تأخر التوصيل، واش فتحتو ليا تيكي؟"
+    - "My delivery is late."
+callback_turns:  # whole conversations: only the last answer to the callback question counts
+  "yes":
+    - ["sara: Would you like a colleague to call you back?", "customer: Yes, but only if you can call today.", "sara: I can't promise today. Do you still want the call?", "customer: صراحة بغيت."]
+    - ["customer: Where is my order? I want a callback.", "sara: What is your phone number?", "customer: [phone]", "sara: Am I speaking with Yasmine?", "customer: Yes, that's me."]
+    - ["customer: Bghit chi wa7ed y3iyet lia, la livraison t3atlat.", "sara: 3tini nemra dyalk.", "customer: [phone]", "sara: Wach m3aya Omar?", "customer: Ah, ana Omar."]
+  "no":
+    - ["sara: Would you like a colleague to call you back?", "customer: Yes please.", "sara: I'm opening the request.", "customer: Actually no, leave it."]
+  unclear:
+    - ["sara: Would you like a colleague to call you back?", "customer: When will it arrive?", "sara: There is no confirmed date yet. Did you get the tracking message?", "customer: Yes."]
+    - ["customer: My parcel is late.", "sara: What is your phone number?", "customer: [phone]", "sara: Am I speaking with Yasmine?", "customer: Yes, that's me."]
+    - ["sara: واش بغيتي شي واحد من الفريق يعيط ليك؟", "customer: شحال الثمن ديال التوصيل؟", "sara: التوصيل فابور من 300 درهم. فهمتي؟", "customer: إيه."]

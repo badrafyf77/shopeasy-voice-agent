@@ -210,7 +210,11 @@ async def test_page_reads_go_through_mcp_with_a_system_token(apps, tokens):
     gateway = harness_gateway(apps, tokens)
     assert (await gateway.demo_customers())[0]["customer_id"] == "C001"
     await gateway.create_ticket("call-1", "C001", "asks_for_human", "wants a person")
-    assert [t["reason_code"] for t in await gateway.list_tickets()] == ["asks_for_human"]
+    [ticket] = await gateway.list_tickets()
+    assert ticket["reason_code"] == "asks_for_human"
+    assert error(await rw(apps, customer, "close_ticket", ticket_id=ticket["ticket_id"])) == "forbidden"
+    assert (await gateway.close_ticket(ticket["ticket_id"]))["status"] == "closed"
+    assert await gateway.list_tickets() == []
     await gateway.notify("RF-1", "C001", "Refund approved", "Your refund is on its way.")
     assert (await gateway.inbox("C001"))[0]["title"] == "Refund approved"
 

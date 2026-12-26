@@ -1,6 +1,6 @@
 # Session success: did the call achieve the caller's goal?
 
-- **Status:** v2 (2026-12-15). Case-specific rulings are excluded from the judge instructions.
+- **Status:** v4 (2026-12-25). Case-specific rulings are excluded from the judge instructions.
 - **Unit:** one call, from the greeting to the hang-up. One Pass/Fail per call (book ch6: the session first; turns
   only to find where a failed call broke).
 - **Used by:** the Pass/Fail button in `/manager` (if you agree, question 1), the session judge (Phase 15), the
@@ -29,10 +29,36 @@ Otherwise it **fails**.
 
 - **A wrong fact corrected later still fails** (rule 2). The caller heard two answers and cannot know which one is
   true. A successful refund does not undo a false statement.
+- **Compare Sara's words with the source, line by line.** The product, amount, day, window and next step she says must be the
+  ones in the brain output or tool result. Translate the product names: a vacuum cleaner that becomes a washing machine is
+  a wrong fact, and a caller who says no because of it got no outcome.
+  A clumsy, loose or misheard name for the right product passes when the caller goes on normally: that is a language
+  problem, not a wrong fact.
+- **The brain can be wrong too.** When the dates or numbers in the call do not fit each other, such as a "14-day window" that
+  closed 7 days after the delivery, the caller heard a wrong fact, even if Sara repeated the brain exactly.
+- **"I have no information" needs a look first.** When no brain output or tool result says that the information is missing,
+  rule 2 fails, even if a ticket is created afterwards.
+- **"Call us again" or "I can't arrange a call" is a wrong fact** when a TOOL line shows a ticket or a callback.
 - **"I can't" is a correct answer when it is true.**
   - A refusal the shop's rules require passes: holder-only, an expired return window.
   - "I don't have an exact date" passes when the shop has no date in the available records.
+- **List every request first.** Go through the caller's lines and list each question and request, the first line included.
+  Each one needs its own outcome. A question asked at the start and never answered fails rule 1, even when the caller does
+  not repeat it, accepts something else, or the call ends politely.
+  When the caller corrects or clarifies a request, judge the request as clarified, not the first wording.
+- **"I can't confirm" is not an answer.** When the caller asks for a rule or a fact and only hears that it cannot be
+  confirmed or could not be looked up, with no ticket, rule 1 fails, even if the brain said the same. "The shop does not
+  state it" or "there is no date yet" is an answer.
+- **A denial needs a source.** "There is no tracking", "nobody else can do it", "that is not possible" is a wrong fact when
+  no brain output or tool result of the call says so. The shop may well have it.
+- **A question about an order's status** is answered by where the order is (pending, packed, shipped, delivered, late). The
+  state of a cancellation or return being prepared does not answer it.
+- **The last caller line counts.** If the call ends on a caller question or request with no reply, or on a reply that is
+  only "I'll check", rule 1 fails.
 - **A promise is not a next step.** "I'll let you know as soon as I know" with no ticket fails rule 1.
+- **A callback exists only if a TOOL line shows it.** When Sara says that someone will call, find the TOOL line with a ticket
+  or a handoff. Without one the promise is empty and rule 1 fails, however exact the hours she gives. The same for "it is
+  cancelled" or "it is submitted": a TOOL line must show it was done.
 - **A refused offer is still an outcome.** The caller hears a ticket offer and says no: rule 1 holds.
 - **Style alone does not fail the session.** Too many waiting lines, unnatural Darija or an echo have their own
   mode tags. They fail the session only when they stop the goal: the caller hangs up, or never hears the answer.

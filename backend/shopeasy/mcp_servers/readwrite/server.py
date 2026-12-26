@@ -149,6 +149,11 @@ def create_server(shop: Shop, tokens: TokenService) -> MCPServer:
         return {"tickets": call(shop.list_tickets, status)}
 
     @mcp.tool()
+    async def close_ticket(ticket_id: str) -> dict:
+        """System only: a person called the customer back (the manager page)."""
+        return call(shop.close_ticket, ticket_id)
+
+    @mcp.tool()
     async def list_notifications(
         customer_id: Annotated[str, Field(description="Customer id, e.g. C001.")],
     ) -> dict:

@@ -5,7 +5,7 @@
     uv run python -m shopeasy.evals.live_run --rescore evals/reports/live-<run>      # free: score again
     uv run python -m shopeasy.evals.live_run --audio [--ids …] [--judges]           # L3: the clips spoken
 
-Gemini Live runs on your key's tier (free tier: no cost). `--judges` calls the judge model (paid,
+Gemini Live runs on your key's tier (free tier: no cost); the brain model reads each yes or no (cents). `--judges` calls the judge model (paid,
 about $0.01 per call). Each finished call is appended to results.jsonl at once, so an interrupted run
 keeps what it paid for.
 """
@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from itertools import cycle
 from pathlib import Path
 
+from shopeasy.brain.brain import build_brain
 from shopeasy.brain.lm import make_lm
 from shopeasy.config import load_limits, load_settings
 from shopeasy.config.settings import REPO_ROOT
@@ -206,6 +207,9 @@ async def run(args, model=None) -> Path:
             set(args.ids.split(",")) if args.ids else {i for n in args.split.split(",") for i in splits[n]}
         )
     chosen = [s for s in scenarios if s.id in wanted][: args.limit or None]
+    reader = (
+        None if model else build_brain(settings, serving=True)
+    )  # PAID: cents; reads the caller's yes and no
     model = model or args.model
     judge_lm = make_lm(settings.judge_model, settings.openai_api_key, serving=False) if args.judges else None
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
@@ -224,7 +228,7 @@ async def run(args, model=None) -> Path:
             for _ in range(2):  # one retry when the Live session failed (a half call is no measurement)
                 record = await run_live_scenario(s, model, settle_s=args.settle, audio_dir=audio, log_dir=out / "traces",
                                                  barge_in=barge.get(s.id, frozenset()) if audio else frozenset(),
-                                                 brain_delay_s=getattr(args, "brain_delay", 0.0),
+                                                 brain_delay_s=getattr(args, "brain_delay", 0.0), reader=reader,
                                                  turn_timeout_s=getattr(args, "turn_timeout", 20.0))  # fmt: skip
                 if not record["error"]:
                     break

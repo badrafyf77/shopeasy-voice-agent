@@ -84,6 +84,16 @@ In two test calls the caller answered "which order?" with "the djellaba one", an
 Now a separate brain step reads the caller's words before any action. Only a clear yes runs it; a no, an error or a
 timeout runs nothing. It got 34 of 34 test verdicts right, at a median of 1.6 s. It is a model's judgment, not a proof.
 
+The name question and callback offers used lists of words until 2026-12-24. "وي" and "tout à fait" were refused, and
+"I'm Karim's brother" was accepted. The brain now reads these replies too, as yes, no or unclear. Word lists may only
+block a callback or decide whether to ask the brain; they never accept one. When the brain is down nobody is verified,
+but a callback Sara asks for is still booked, because a person is then the only help left. On 149 labelled replies
+it made no wrong reading in two runs, at a median of 0.4 s.
+
+Sara's wording rules, such as "say the refund is still pending", also looked for words in the brain's answer until
+2026-12-25. They missed "waiting for a team member's review" and took "no longer eligible" for an open return. The
+brain now names the case itself in a `topics` field. Topics only change how Sara words an answer, never what is done.
+
 ## 0011 · Case file and brief
 
 The brain used to read the same orders again for every question (9–20 s). After identity is confirmed, code now reads

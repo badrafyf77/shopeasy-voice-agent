@@ -34,12 +34,13 @@ from shopeasy.brain.signatures import (
     CheckConfirmation,
     FaqTask,
     OrdersTask,
+    ReadReply,
     ReturnsRefundsTask,
     ReviewRefund,
     Supervise,
 )
 from shopeasy.brain.tools import SPECIALIST_TOOLS, SUPERVISOR_TOOLS, ShopSession, loadout, use_session
-from shopeasy.core.gate import BrainAnswer, RefundFact
+from shopeasy.core.gate import ActionTerms, BrainAnswer, RefundFact
 from shopeasy.core.limits import Limits
 from shopeasy.core.state import ProposalRef
 from shopeasy.shop.rules import CANCELLABLE_STATUSES, HANDOFF_REASONS
@@ -333,33 +334,53 @@ _STATUS_QUESTION = re.compile(r"\bstatus\b|\bwhere (?:is|are|it)\b|\bshipped yet
 _UNSHIPPED = {"pending": "waiting for confirmation", "confirmed": "confirmed", "packed": "packed"}
 
 
-def _proposal_facts(proposal: dict, call_state: dict, request_en: str = "", caller_en: str = "") -> list[str]:
-    """Render the shop's action terms without relying on the specialist to copy amounts or methods."""
+REFUND_TO = {"card": "the same card", "store_credit": "store credit", "bank_transfer": "bank transfer"}
+
+
+def _proposal_terms(proposal: dict, call_state: dict, caller_en: str = "") -> ActionTerms | None:
+    """The shop's action terms, from its own records: no specialist copies amounts or methods."""
     if proposal["type"] == "return":
-        method = {"card": "the same card", "store_credit": "store credit", "bank_transfer": "bank transfer"}
-        return [
-            f"The return for {proposal['item']} is prepared and has not been submitted.",
-            f"The net refund after inspection and approval would be {proposal['refund_after_inspection_dh']} DH "
-            f"via {method[proposal['refund_method']]}, after deducting the {proposal['pickup_fee_dh']} DH pickup fee.",
-        ]
+        return ActionTerms(
+            item=proposal["item"],
+            refund_dh=proposal["refund_after_inspection_dh"],
+            refund_to=REFUND_TO[proposal["refund_method"]],
+            pickup_fee_dh=proposal["pickup_fee_dh"],
+        )
     if proposal["type"] != "cancellation":
-        return []
+        return None
     orders = (call_state.get("case_file") or {}).get("orders", [])
     order = next((o for o in orders if o["order_id"] == proposal["order_id"]), {})
-    items = ", ".join(item["name"] for item in order.get("items", []))
-    subject = f"your {items} order" if items else "this order"
+    refund = proposal["refund_needed"]
+    return ActionTerms(
+        item=", ".join(item["name"] for item in order.get("items", [])),
+        # The caller's own request only: the supervisor's wording often mentions the status when nobody asked.
+        status=_UNSHIPPED.get(order.get("status"), "") if _STATUS_QUESTION.search(caller_en) else "",
+        refund_dh=proposal["refund_amount_dh"] if refund else None,
+        refund_to=REFUND_TO["card"] if refund else "",
+        cash_on_delivery=not refund and proposal["payment_method"] == "cod",
+    )
+
+
+def _proposal_facts(proposal: dict, terms: ActionTerms, call_state: dict, request_en: str = "") -> list[str]:
+    """The same terms as sentences, for everything Sara words herself."""
+    if proposal["type"] == "return":
+        return [
+            f"The return for {terms.item} is prepared and has not been submitted.",
+            f"The net refund after inspection and approval would be {terms.refund_dh} DH "
+            f"via {terms.refund_to}, after deducting the {terms.pickup_fee_dh} DH pickup fee.",
+        ]
+    subject = f"your {terms.item} order" if terms.item else "this order"
     facts = []
-    # The caller's own request only: the supervisor's wording often mentions the status when nobody asked.
-    if _STATUS_QUESTION.search(caller_en) and (status := _UNSHIPPED.get(order.get("status"))):
-        facts.append(f"{subject[0].upper()}{subject[1:]} is {status} and has not shipped yet.")
+    if terms.status:
+        facts.append(f"{subject[0].upper()}{subject[1:]} is {terms.status} and has not shipped yet.")
     if _ARRIVAL_QUESTION.search(request_en):
         facts.extend(
             _delivery_brief(proposal["order_id"], call_state) or ["There is no confirmed delivery date."]
         )
     facts.append(f"The cancellation for {subject} is prepared and has not been submitted.")
-    if proposal["refund_needed"]:
-        facts.append(f"The {proposal['refund_amount_dh']} DH refund to the same card would need approval.")
-    elif proposal["payment_method"] == "cod":
+    if terms.refund_dh is not None:
+        facts.append(f"The {terms.refund_dh} DH refund to {terms.refund_to} would need approval.")
+    elif terms.cash_on_delivery:
         facts.append("This was a cash-on-delivery order, so there is no card refund.")
     return facts
 
@@ -370,7 +391,8 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
     if not ok:
         return BrainAnswer(say=SAY["technical"]), None
     # shortcut: one proposal per answer (Live confirms one action at a time); later ones are dropped.
-    proposal = next((a["proposal"] for a in ok if a.get("proposal")), None)
+    offered = next((a for a in ok if a.get("proposal")), {})
+    proposal = offered.get("proposal")
     parts = [a["say"].strip() for a in ok if a["say"].strip()]
     next_action = "confirm_action" if proposal else "none"
     if plan.verify_first:
@@ -392,9 +414,11 @@ def merge(plan: Plan, answers: list[dict]) -> tuple[BrainAnswer, dict | None]:
             facts=list(dict.fromkeys(f for a in ok for f in a["facts"])),
             brief=list(dict.fromkeys(f for a in ok for f in a.get("brief", []))),
             refund_facts=[record for a in ok for record in a.get("refund_facts", [])],
+            topics=list(dict.fromkeys(t for a in ok for t in a.get("topics", []))),
             next_action="offer_callback" if callback else next_action,
             handoff_reason="delivery_problem" if callback else None,
             proposal_id=proposal["proposal_id"] if proposal else None,
+            terms=offered.get("terms"),
         ),
         proposal,
     )
@@ -470,6 +494,7 @@ class ShopBrain(dspy.Module):
         self.catalog = dspy.ReAct(CatalogTask, tools=loadout("catalog"), max_iters=turns)
         self.refund_reviewer = dspy.ChainOfThought(ReviewRefund)
         self.confirmation = dspy.Predict(CheckConfirmation)
+        self.reply = dspy.Predict(ReadReply)
 
     # --- the graph (built per call: decision 0001) ---------------------------------------------------
 
@@ -562,7 +587,8 @@ class ShopBrain(dspy.Module):
                     )
                 ):
                     facts = _refund_lines(records)
-                    if any(record.status == "pending_approval" for record, _ in records):
+                    pending = any(record.status == "pending_approval" for record, _ in records)
+                    if pending:
                         facts.append("No approval date is recorded for a refund still awaiting approval.")
                     if any(
                         record.method == "card" and record.status in {"approved", "pending_approval"}
@@ -576,6 +602,7 @@ class ShopBrain(dspy.Module):
                                 "say": " ".join(facts),
                                 "facts": facts,
                                 "refund_facts": [record for record, _ in records],
+                                "topics": ["refund_awaiting_approval"] if pending else [],
                             }
                         ]
                     }
@@ -618,7 +645,8 @@ class ShopBrain(dspy.Module):
                         max_iters=max(1, min(self.limits.specialist_react_turns, left() - 1)),
                     )
                     answer = {**base, "say": pred.say or "", "facts": [str(f) for f in pred.facts or []],
-                              "brief": [str(f) for f in getattr(pred, "brief", None) or []][:5]}  # fmt: skip
+                              "brief": [str(f) for f in getattr(pred, "brief", None) or []][:5],
+                              "topics": list(getattr(pred, "topics", None) or [])}  # fmt: skip
                     if name == "orders" and getattr(pred, "offer_delivery_callback", False) is True:
                         answer["offer_delivery_callback"] = True
                     if name == "orders" and not answer.get("offer_delivery_callback"):
@@ -627,7 +655,13 @@ class ShopBrain(dspy.Module):
                     if name == "returns_refunds" and session:
                         facts = await _duplicate_return_answer(session, job["job"])
                         if facts:
-                            return {"answers": [{**base, "say": " ".join(facts), "facts": facts}]}
+                            pending = any(REFUND_STATUS["pending_approval"] in fact for fact in facts)
+                            topics = ["refund_awaiting_approval"] if pending else []
+                            return {
+                                "answers": [
+                                    {**base, "say": " ".join(facts), "facts": facts, "topics": topics}
+                                ]
+                            }
                         for key in ("facts", "brief"):
                             answer[key] = _without_unrecorded_return(answer[key], job["call_state"])
                     proposals = session.proposals_of(job["job"]) if session else []
@@ -635,15 +669,12 @@ class ShopBrain(dspy.Module):
                         answer["proposal"] = proposals[-1]
                         if task := reviews.pop(proposals[-1].get("proposal_id"), None):
                             answer = self._apply_verdict(answer, await task)
-                        if "proposal" in answer and (
-                            facts := _proposal_facts(
-                                answer["proposal"],
-                                job["call_state"],
-                                "\n".join((job["request_en"], job["question"])),
-                                job["request_en"],
-                            )
+                        if (proposal := answer.get("proposal")) and (
+                            terms := _proposal_terms(proposal, job["call_state"], job["request_en"])
                         ):
-                            answer.update(say=" ".join(facts), facts=facts, brief=[])
+                            asked = "\n".join((job["request_en"], job["question"]))
+                            facts = _proposal_facts(proposal, terms, job["call_state"], asked)
+                            answer.update(say=" ".join(facts), facts=facts, brief=[], topics=[], terms=terms)
                 except PROVIDER_DOWN:  # FallbackBrain retries the whole request on the other provider
                     raise
                 except Exception:
@@ -758,6 +789,12 @@ class ShopBrain(dspy.Module):
             pred = await self.confirmation.acall(action=action, offer=offer, conversation=conversation)
         return pred.confirmed is True
 
+    async def aread_reply(self, question: str, conversation: list[str]) -> tuple[str, bool]:
+        """The caller's yes, no or unclear to one question, and whether they said more (decision 0010)."""
+        with dspy.context(adapter=ADAPTER):
+            pred = await self.reply.acall(question=question, conversation=conversation)
+        return pred.answer, pred.says_more is True
+
     def forward(self, *args, **kwargs) -> dspy.Prediction:  # optimizers and dspy.Evaluate call sync
         return asyncio.run(self.aforward(*args, **kwargs))
 
@@ -804,12 +841,18 @@ class FallbackBrain:
             return await self.fallback.acall(**kwargs)
 
     async def acheck_confirmation(self, **kwargs) -> bool:
+        return await self._read("acheck_confirmation", **kwargs)
+
+    async def aread_reply(self, **kwargs) -> tuple[str, bool]:
+        return await self._read("aread_reply", **kwargs)
+
+    async def _read(self, method: str, **kwargs):
         try:
-            return await self.primary.acheck_confirmation(**kwargs)
+            return await getattr(self.primary, method)(**kwargs)
         except PROVIDER_DOWN:
             if self.fallback is None:
                 raise
-            return await self.fallback.acheck_confirmation(**kwargs)
+            return await getattr(self.fallback, method)(**kwargs)
 
 
 def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -> FallbackBrain:
@@ -834,18 +877,18 @@ def build_brain(settings, *, serving: bool, program_path: Path = PROGRAM_PATH) -
             num_retries=retries,
         )
     )
-    # the check before an action runs while the caller waits: no reasoning was 1.6 s against 2.3 s at "low",
+    # reading a yes or no happens while the caller waits: no reasoning was 1.6 s against 2.3 s at "low",
     # with the same verdicts on 17 cases (2026-12-08)
-    brain.confirmation.set_lm(
-        make_lm(
-            settings.brain_model,
-            settings.openai_api_key,
-            serving=serving,
-            reasoning_effort="none",
-            timeout_s=step_s,
-            num_retries=retries,
-        )  # fmt: skip
+    quick = make_lm(
+        settings.brain_model,
+        settings.openai_api_key,
+        serving=serving,
+        reasoning_effort="none",
+        timeout_s=step_s,
+        num_retries=retries,
     )
+    brain.confirmation.set_lm(quick)
+    brain.reply.set_lm(quick)
     check_native_tool_calling(brain)
     if not settings.brain_fallback_model:
         return FallbackBrain(brain, None)

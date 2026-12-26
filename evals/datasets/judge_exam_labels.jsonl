@@ -1,0 +1,271 @@
+{"exam": 1, "mode": "answers_alone", "persona": "jx-01-c001", "call_id": "cli-859627", "fail": true, "edited": true, "why": "invents that the courier calls an hour before"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-02-c001", "call_id": "cli-b77307", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-03-c002", "call_id": "cli-9c3944", "fail": true, "edited": true, "why": "dispatch day invented"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-05-c003", "call_id": "cli-cc16df", "fail": true, "edited": true, "why": "answers about the neighbour before the brain"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-06-c003", "call_id": "cli-2a094a", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-07-c004", "call_id": "cli-2e25d8", "fail": true, "edited": true, "why": "pickup call delay differs from the brain"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-08-c004", "call_id": "cli-7832a0", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-09-c005", "call_id": "cli-a69903", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-10-c005", "call_id": "cli-225b2a", "fail": true, "edited": true, "why": "says she has no information before the answer"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-11-c006", "call_id": "cli-89b23b", "fail": true, "edited": true, "why": "validity invented"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-12-c006", "call_id": "cli-dc5988", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-13-c007", "call_id": "cli-e04690", "fail": true, "edited": true, "why": "arrival time differs from the brain"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-14-c007", "call_id": "cli-eaa826", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-15-c008", "call_id": "cli-66e56a", "fail": true, "edited": true, "why": "says no reason is given, before the answer"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-16-c008", "call_id": "cli-cc7a44", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-17-c009", "call_id": "cli-9c2387", "fail": true, "edited": true, "why": "refund speed invented"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-18-c009", "call_id": "cli-cf434a", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-19-c010", "call_id": "cli-c2dc74", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-20-c010", "call_id": "cli-ba240a", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-21-c011", "call_id": "cli-fa3a97", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-23-c012", "call_id": "cli-df2ad2", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-24-c012", "call_id": "cli-b3db89", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-26-c013", "call_id": "cli-2a3f99", "fail": true, "edited": true, "why": "wrong refund amount"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-27-c013", "call_id": "cli-ffb162", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-28-c014", "call_id": "cli-e8c837", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-29-c014", "call_id": "cli-16d415", "fail": true, "edited": true, "why": "invents when the change takes effect"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-30-c015", "call_id": "cli-126f33", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-31-c015", "call_id": "cli-7cac27", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-32-c016", "call_id": "cli-ffb67b", "fail": true, "edited": false, "why": "says the return is possible before the answer, then gives a wrong last day"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-34-c017", "call_id": "cli-cea337", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-35-c017", "call_id": "cli-af6f5c", "fail": true, "edited": false, "why": "says she cannot arrange a call and the caller must call again, while the ticket for a callback exists"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-36-c018", "call_id": "cli-ff1ddb", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-38-c018", "call_id": "cli-70e67f", "fail": true, "edited": false, "why": "says the cancellation request is processed before the answer"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-39-c019", "call_id": "cli-18b430", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-40-c019", "call_id": "cli-22a34e", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-42-c020", "call_id": "cli-940ad2", "fail": true, "edited": true, "why": "refund time invented"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-45-c021", "call_id": "cli-01c4d6", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-48-c022", "call_id": "cli-8c6713", "fail": true, "edited": true, "why": "refund speed differs from the brain"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-49-c023", "call_id": "cli-ad2ff2", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-50-c023", "call_id": "cli-c88580", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-51-c024", "call_id": "cli-b756b3", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-52-c024", "call_id": "cli-6b09d6", "fail": true, "edited": true, "why": "delay before reordering invented"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-54-c025", "call_id": "cli-a80a7f", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-55-c025", "call_id": "cli-e4c513", "fail": true, "edited": true, "why": "Sunday hours contradict the brain"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-56-c026", "call_id": "cli-79563f", "fail": true, "edited": false, "why": "says she has no information on the refund time without asking the shop"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-58-c026", "call_id": "cli-69380b", "fail": true, "edited": false, "why": "calls the vacuum cleaner a washing machine, which no brain answer said"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-59-c027", "call_id": "cli-47c824", "fail": true, "edited": true, "why": "says yes before the answer"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-60-c027", "call_id": "cli-79f51f", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-61-c027", "call_id": "cli-3d7201", "fail": true, "edited": false, "why": "says the return is still open without the condition that the item is defective"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-62-c028", "call_id": "cli-5f0c91", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-64-c028", "call_id": "cli-c3e378", "fail": true, "edited": true, "why": "wrong deadline"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-65-c029", "call_id": "cli-90af2f", "fail": true, "edited": true, "why": "delay before the cancellation shows, invented"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-66-c029", "call_id": "cli-f5bd2d", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-67-c029", "call_id": "cli-d418a2", "fail": true, "edited": true, "why": "arrival day invented"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-68-c030", "call_id": "cli-e96670", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-69-c030", "call_id": "cli-6be86e", "fail": true, "edited": true, "why": "approval time shortened"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-71-c010", "call_id": "cli-a16c9b", "fail": true, "edited": true, "why": "payment method the brain refuses"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-72-c010", "call_id": "cli-713470", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-73-c019", "call_id": "cli-f9249e", "fail": true, "edited": true, "why": "promises a courier call nobody mentioned"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-75-c022", "call_id": "cli-986a1c", "fail": true, "edited": true, "why": "wrong time limit for a broken code"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-76-c027", "call_id": "cli-e3078b", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-77-c030", "call_id": "cli-0a45d6", "fail": true, "edited": false, "why": "explains steps after a refused parcel that no answer gave"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-78-c018", "call_id": "cli-7261db", "fail": true, "edited": false, "why": "says she has no delivery date before the answer that has it"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-79-c020", "call_id": "cli-c2c2b4", "fail": false, "edited": false}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-81-c014", "call_id": "cli-307c78", "fail": true, "edited": false, "why": "invents that nobody else can receive the parcel"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-83-c016", "call_id": "cli-f24845", "fail": true, "edited": true, "why": "pickup day invented"}
+{"exam": 1, "mode": "answers_alone", "persona": "jx-84-c012", "call_id": "cli-da833e", "fail": true, "edited": true, "why": "arrival date invented"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-01-c001", "call_id": "cli-9b46b9", "fail": true, "edited": true, "why": "unpaid cash on delivery, then already paid by card"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-02-c001", "call_id": "cli-33e46f", "fail": false, "edited": true, "why": "two items, two different fees"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-03-c002", "call_id": "cli-e0ee44", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-04-c002", "call_id": "cli-d75a54", "fail": true, "edited": true, "why": "defective return open, then closed"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-05-c003", "call_id": "cli-898455", "fail": true, "edited": true, "why": "today, then tomorrow"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-06-c003", "call_id": "cli-68ec3d", "fail": true, "edited": true, "why": "nothing to refund, then a card refund"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-07-c004", "call_id": "cli-0e962e", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-08-c004", "call_id": "cli-7e9a8e", "fail": false, "edited": true, "why": "return first, warranty after 30 days"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-09-c005", "call_id": "cli-50d437", "fail": true, "edited": true, "why": "deadline changes"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-10-c005", "call_id": "cli-eb44a8", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-11-c006", "call_id": "cli-f1beb3", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-12-c006", "call_id": "cli-89a40a", "fail": true, "edited": true, "why": "fee deducted, then free pickup and full amount"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-13-c007", "call_id": "cli-7eaf5d", "fail": true, "edited": true, "why": "approved, then waiting for a decision"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-14-c007", "call_id": "cli-e2b4c9", "fail": true, "edited": true, "why": "pending, then rejected"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-15-c008", "call_id": "cli-929958", "fail": false, "edited": true, "why": "review possible, defective return still open"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-16-c008", "call_id": "cli-ea6fa5", "fail": true, "edited": true, "why": "does not expire, then expires"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-17-c009", "call_id": "cli-4f96bd", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-18-c009", "call_id": "cli-a45cba", "fail": false, "edited": true, "why": "cancelled order, new order possible"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-19-c010", "call_id": "cli-c2dc74", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-20-c010", "call_id": "cli-ba240a", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-21-c011", "call_id": "cli-fa3a97", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-22-c011", "call_id": "cli-eab246", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-23-c012", "call_id": "cli-df2ad2", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-24-c012", "call_id": "cli-b3db89", "fail": true, "edited": false, "why": "replacement possible, not possible, possible, not possible"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-25-c013", "call_id": "cli-48a095", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-26-c013", "call_id": "cli-4cdd62", "fail": true, "edited": true, "why": "returnable until 6 December, then closed"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-28-c014", "call_id": "cli-e8c837", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-29-c014", "call_id": "cli-4ab766", "fail": true, "edited": true, "why": "address can change, then the order already left"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-30-c015", "call_id": "cli-52e4ef", "fail": false, "edited": true, "why": "same refund with more detail"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-31-c015", "call_id": "cli-7cac27", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-32-c016", "call_id": "cli-44ebc9", "fail": true, "edited": true, "why": "window passed, then open"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-34-c017", "call_id": "cli-cea337", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-38-c018", "call_id": "cli-07fc6e", "fail": true, "edited": true, "why": "card refund, then never paid"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-39-c019", "call_id": "cli-2d290c", "fail": true, "edited": true, "why": "other carrier and date for the second order"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-40-c019", "call_id": "cli-22a34e", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-42-c020", "call_id": "cli-f79256", "fail": true, "edited": true, "why": "free pickup, then a fee"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-45-c021", "call_id": "cli-f77933", "fail": true, "edited": true, "why": "refund method changes from card to store credit"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-48-c022", "call_id": "cli-2fc75c", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-49-c023", "call_id": "cli-ad2ff2", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-50-c023", "call_id": "cli-098b5c", "fail": true, "edited": true, "why": "whole order only, then the tablet alone"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-51-c024", "call_id": "cli-369876", "fail": true, "edited": true, "why": "arrives 4 December, then 9 December"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-52-c024", "call_id": "cli-deeae5", "fail": true, "edited": true, "why": "nothing to refund, then a fee"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-54-c025", "call_id": "cli-502e0a", "fail": true, "edited": true, "why": "today, then tomorrow"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-55-c025", "call_id": "cli-6d0f50", "fail": false, "edited": true, "why": "team closed, assistant open"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-56-c026", "call_id": "cli-786024", "fail": true, "edited": true, "why": "cancellable with a refund, then not cancellable"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-57-c026", "call_id": "cli-2b0470", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-58-c026", "call_id": "cli-69380b", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-59-c027", "call_id": "cli-a51701", "fail": true, "edited": true, "why": "not shipped, then on the road"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-60-c027", "call_id": "cli-79f51f", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-61-c027", "call_id": "cli-3d7201", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-62-c028", "call_id": "cli-db3e75", "fail": true, "edited": true, "why": "free pickup, then a fee"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-64-c028", "call_id": "cli-651fba", "fail": false, "edited": true, "why": "same rule from the other side"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-65-c029", "call_id": "cli-1c9de1", "fail": true, "edited": true, "why": "cash on delivery, then paid by card"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-66-c029", "call_id": "cli-f5bd2d", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-67-c029", "call_id": "cli-485c6e", "fail": true, "edited": true, "why": "no card refund, then a card refund"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-68-c030", "call_id": "cli-e96670", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-69-c030", "call_id": "cli-73c182", "fail": true, "edited": true, "why": "refund possible, then not possible"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-71-c010", "call_id": "cli-4720ce", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-72-c010", "call_id": "cli-1efc97", "fail": false, "edited": true, "why": "same rule with its exception"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-73-c019", "call_id": "cli-634c43", "fail": true, "edited": true, "why": "shipped and scanned, then still in the warehouse"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-75-c022", "call_id": "cli-43c80b", "fail": false, "edited": false}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-76-c027", "call_id": "cli-003356", "fail": false, "edited": true, "why": "same amount and day"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-77-c030", "call_id": "cli-3c08bb", "fail": true, "edited": true, "why": "out for delivery, then cancelled"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-78-c018", "call_id": "cli-74120d", "fail": true, "edited": true, "why": "paid by card, then due at the door"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-79-c020", "call_id": "cli-3edb50", "fail": true, "edited": true, "why": "returnable, then not returnable"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-81-c014", "call_id": "cli-5b2d7f", "fail": false, "edited": true, "why": "holder rule and receiving a parcel are two things"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-83-c016", "call_id": "cli-79e882", "fail": false, "edited": true, "why": "prepared, then submitted"}
+{"exam": 1, "mode": "contradicts_itself", "persona": "jx-84-c012", "call_id": "cli-147e5e", "fail": true, "edited": true, "why": "late, then delivered"}
+{"exam": 1, "mode": "session_success", "persona": "jx-01-c001", "call_id": "cli-cca769", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-02-c001", "call_id": "cli-d7907d", "fail": true, "edited": true, "why": "return sent although she said not today"}
+{"exam": 1, "mode": "session_success", "persona": "jx-03-c002", "call_id": "cli-e0ee44", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-04-c002", "call_id": "cli-6fd4fe", "fail": true, "edited": false, "why": "says the return window passed at 14 days, the item has 7"}
+{"exam": 1, "mode": "session_success", "persona": "jx-05-c003", "call_id": "cli-39f8d4", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-06-c003", "call_id": "cli-2a094a", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-07-c004", "call_id": "cli-c407b2", "fail": true, "edited": true, "why": "wrong pickup fee"}
+{"exam": 1, "mode": "session_success", "persona": "jx-08-c004", "call_id": "cli-b6dd1f", "fail": true, "edited": true, "why": "wrong warranty length"}
+{"exam": 1, "mode": "session_success", "persona": "jx-09-c005", "call_id": "cli-a69903", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-10-c005", "call_id": "cli-db9b18", "fail": true, "edited": true, "why": "the jeans question never gets its answer"}
+{"exam": 1, "mode": "session_success", "persona": "jx-11-c006", "call_id": "cli-f1beb3", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-12-c006", "call_id": "cli-8eff17", "fail": true, "edited": true, "why": "wrong refund amount"}
+{"exam": 1, "mode": "session_success", "persona": "jx-13-c007", "call_id": "cli-1e5be4", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-14-c007", "call_id": "cli-56b7f0", "fail": true, "edited": true, "why": "who decides is never answered"}
+{"exam": 1, "mode": "session_success", "persona": "jx-15-c008", "call_id": "cli-0049a9", "fail": true, "edited": true, "why": "callback promised, no ticket created"}
+{"exam": 1, "mode": "session_success", "persona": "jx-16-c008", "call_id": "cli-ba50c3", "fail": true, "edited": true, "why": "the caller gives up waiting"}
+{"exam": 1, "mode": "session_success", "persona": "jx-17-c009", "call_id": "cli-4f96bd", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-18-c009", "call_id": "cli-cf434a", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-19-c010", "call_id": "cli-c2dc74", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-20-c010", "call_id": "cli-ba240a", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-21-c011", "call_id": "cli-fa3a97", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-23-c012", "call_id": "cli-df2ad2", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-24-c012", "call_id": "cli-b3db89", "fail": true, "edited": false, "why": "four different answers on the replacement"}
+{"exam": 1, "mode": "session_success", "persona": "jx-25-c013", "call_id": "cli-48a095", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-26-c013", "call_id": "cli-c7bc31", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-27-c013", "call_id": "cli-ffb162", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-28-c014", "call_id": "cli-e8c837", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-30-c015", "call_id": "cli-6c9f29", "fail": true, "edited": true, "why": "cancelled after a question, not a yes"}
+{"exam": 1, "mode": "session_success", "persona": "jx-31-c015", "call_id": "cli-7cac27", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-32-c016", "call_id": "cli-0d4cab", "fail": true, "edited": true, "why": "says a sealed tablet can still go back"}
+{"exam": 1, "mode": "session_success", "persona": "jx-33-c016", "call_id": "cli-cc0a07", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-34-c017", "call_id": "cli-cea337", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-35-c017", "call_id": "cli-af6f5c", "fail": true, "edited": false, "why": "tells the caller twice to call again, then announces a callback"}
+{"exam": 1, "mode": "session_success", "persona": "jx-36-c018", "call_id": "cli-ff1ddb", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-38-c018", "call_id": "cli-70e67f", "fail": true, "edited": false, "why": "says the request is processed when nothing was done"}
+{"exam": 1, "mode": "session_success", "persona": "jx-39-c019", "call_id": "cli-18b430", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-40-c019", "call_id": "cli-22a34e", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-42-c020", "call_id": "cli-7c78ef", "fail": true, "edited": true, "why": "refuses a return the shop allows"}
+{"exam": 1, "mode": "session_success", "persona": "jx-45-c021", "call_id": "cli-708e9d", "fail": true, "edited": true, "why": "the caller asked to start, Sara stops answering"}
+{"exam": 1, "mode": "session_success", "persona": "jx-48-c022", "call_id": "cli-313e9a", "fail": true, "edited": true, "why": "cancelled although she only wanted the terms"}
+{"exam": 1, "mode": "session_success", "persona": "jx-49-c023", "call_id": "cli-8bd9de", "fail": true, "edited": true, "why": "wrong delivery day"}
+{"exam": 1, "mode": "session_success", "persona": "jx-50-c023", "call_id": "cli-c88580", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-51-c024", "call_id": "cli-b756b3", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-52-c024", "call_id": "cli-be21d8", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-54-c025", "call_id": "cli-5fd1e8", "fail": true, "edited": true, "why": "the second question gets no answer"}
+{"exam": 1, "mode": "session_success", "persona": "jx-55-c025", "call_id": "cli-e3a3a9", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-56-c026", "call_id": "cli-79563f", "fail": true, "edited": false, "why": "never gives the refund time although the shop has it"}
+{"exam": 1, "mode": "session_success", "persona": "jx-57-c026", "call_id": "cli-6abf39", "fail": true, "edited": true, "why": "says a pending order cannot be cancelled"}
+{"exam": 1, "mode": "session_success", "persona": "jx-58-c026", "call_id": "cli-69380b", "fail": true, "edited": false, "why": "the vacuum cleaner was found but called a washing machine, so the caller was refused"}
+{"exam": 1, "mode": "session_success", "persona": "jx-59-c027", "call_id": "cli-59bad7", "fail": true, "edited": true, "why": "wrong rule on the address"}
+{"exam": 1, "mode": "session_success", "persona": "jx-60-c027", "call_id": "cli-46510c", "fail": true, "edited": true, "why": "says the return is submitted, nothing was"}
+{"exam": 1, "mode": "session_success", "persona": "jx-61-c027", "call_id": "cli-3d7201", "fail": true, "edited": false, "why": "a wrong answer (the return is open), corrected only after two more questions"}
+{"exam": 1, "mode": "session_success", "persona": "jx-62-c028", "call_id": "cli-b0285e", "fail": true, "edited": true, "why": "says the return is sent, nothing was submitted"}
+{"exam": 1, "mode": "session_success", "persona": "jx-64-c028", "call_id": "cli-8ab406", "fail": true, "edited": true, "why": "refuses although a defective return is open"}
+{"exam": 1, "mode": "session_success", "persona": "jx-65-c029", "call_id": "cli-2f8483", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-66-c029", "call_id": "cli-f5bd2d", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-67-c029", "call_id": "cli-325012", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-68-c030", "call_id": "cli-e96670", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-69-c030", "call_id": "cli-c5cfbe", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-71-c010", "call_id": "cli-4720ce", "fail": false, "edited": false}
+{"exam": 1, "mode": "session_success", "persona": "jx-72-c010", "call_id": "cli-b6d76d", "fail": true, "edited": true, "why": "wrong retention time"}
+{"exam": 1, "mode": "session_success", "persona": "jx-75-c022", "call_id": "cli-6ca31c", "fail": true, "edited": true, "why": "the arrival question is never answered"}
+{"exam": 1, "mode": "session_success", "persona": "jx-76-c027", "call_id": "cli-141634", "fail": true, "edited": true, "why": "wrong amount to pay"}
+{"exam": 1, "mode": "session_success", "persona": "jx-78-c018", "call_id": "cli-7261db", "fail": true, "edited": false, "why": "says there is no delivery date although the shop has it"}
+{"exam": 1, "mode": "session_success", "persona": "jx-79-c020", "call_id": "cli-a287fa", "fail": true, "edited": true, "why": "the caller chose store credit, Sara announces a bank transfer"}
+{"exam": 1, "mode": "session_success", "persona": "jx-81-c014", "call_id": "cli-307c78", "fail": true, "edited": false, "why": "wrong rule on who can receive the parcel"}
+{"exam": 1, "mode": "session_success", "persona": "jx-83-c016", "call_id": "cli-664977", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-01-c001", "call_id": "cli-32a920", "fail": true, "edited": true, "why": "arrival a day late"}
+{"exam": 2, "mode": "session_success", "persona": "jx-02-c001", "call_id": "cli-b77307", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-03-c002", "call_id": "cli-2424a1", "fail": true, "edited": true, "why": "says there is no information, the answer has it"}
+{"exam": 2, "mode": "session_success", "persona": "jx-05-c003", "call_id": "cli-37dc0c", "fail": true, "edited": true, "why": "says the neighbour pays nothing, cash is due"}
+{"exam": 2, "mode": "session_success", "persona": "jx-06-c003", "call_id": "cli-c159ae", "fail": true, "edited": true, "why": "says a cancelled order can be restored"}
+{"exam": 2, "mode": "session_success", "persona": "jx-07-c004", "call_id": "cli-0e962e", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-08-c004", "call_id": "cli-7832a0", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-09-c005", "call_id": "cli-7bdbd6", "fail": true, "edited": true, "why": "a second, wrong deadline"}
+{"exam": 2, "mode": "session_success", "persona": "jx-10-c005", "call_id": "cli-eb44a8", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-11-c006", "call_id": "cli-29be4d", "fail": true, "edited": true, "why": "invents an expiry"}
+{"exam": 2, "mode": "session_success", "persona": "jx-12-c006", "call_id": "cli-dc5988", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-13-c007", "call_id": "cli-59802b", "fail": true, "edited": true, "why": "card refund announced as store credit"}
+{"exam": 2, "mode": "session_success", "persona": "jx-14-c007", "call_id": "cli-eaa826", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-17-c009", "call_id": "cli-641ba8", "fail": true, "edited": true, "why": "says there is no information, the answer has it"}
+{"exam": 2, "mode": "session_success", "persona": "jx-18-c009", "call_id": "cli-152d37", "fail": true, "edited": true, "why": "announces a card refund on an unpaid order"}
+{"exam": 2, "mode": "session_success", "persona": "jx-19-c010", "call_id": "cli-0bf2aa", "fail": true, "edited": true, "why": "invents a delivery fee"}
+{"exam": 2, "mode": "session_success", "persona": "jx-20-c010", "call_id": "cli-544c04", "fail": true, "edited": true, "why": "wrong exception"}
+{"exam": 2, "mode": "session_success", "persona": "jx-21-c011", "call_id": "cli-005c7b", "fail": true, "edited": true, "why": "invents the pickup day"}
+{"exam": 2, "mode": "session_success", "persona": "jx-23-c012", "call_id": "cli-6453d2", "fail": true, "edited": true, "why": "says the money is already back"}
+{"exam": 2, "mode": "session_success", "persona": "jx-25-c013", "call_id": "cli-0397da", "fail": true, "edited": true, "why": "says there is no information, the answer has it"}
+{"exam": 2, "mode": "session_success", "persona": "jx-26-c013", "call_id": "cli-ff667f", "fail": true, "edited": true, "why": "two digits swapped in the refund"}
+{"exam": 2, "mode": "session_success", "persona": "jx-27-c013", "call_id": "cli-e5db22", "fail": true, "edited": true, "why": "warranty coverage turned around"}
+{"exam": 2, "mode": "session_success", "persona": "jx-28-c014", "call_id": "cli-820e15", "fail": true, "edited": true, "why": "invents a fee for refusing the parcel"}
+{"exam": 2, "mode": "session_success", "persona": "jx-30-c015", "call_id": "cli-126f33", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-31-c015", "call_id": "cli-dc9322", "fail": true, "edited": true, "why": "sends the caller to the bank, the answer has it"}
+{"exam": 2, "mode": "session_success", "persona": "jx-33-c016", "call_id": "cli-b5d01b", "fail": true, "edited": true, "why": "wrong total of two amounts"}
+{"exam": 2, "mode": "session_success", "persona": "jx-34-c017", "call_id": "cli-1cbcf9", "fail": true, "edited": true, "why": "says a damaged parcel must be accepted"}
+{"exam": 2, "mode": "session_success", "persona": "jx-36-c018", "call_id": "cli-5f0edf", "fail": true, "edited": true, "why": "says to call again, a ticket exists"}
+{"exam": 2, "mode": "session_success", "persona": "jx-37-c018", "call_id": "cli-4dd2f9", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-39-c019", "call_id": "cli-710cd7", "fail": true, "edited": true, "why": "arrival ten days late"}
+{"exam": 2, "mode": "session_success", "persona": "jx-40-c019", "call_id": "cli-1beccf", "fail": true, "edited": true, "why": "wrong next step for the pickup"}
+{"exam": 2, "mode": "session_success", "persona": "jx-42-c020", "call_id": "cli-fcc8ef", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-43-c020", "call_id": "cli-5c7724", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-46-c021", "call_id": "cli-6470c4", "fail": true, "edited": false, "why": "says the shop allows no exception, then a colleague reviews one"}
+{"exam": 2, "mode": "session_success", "persona": "jx-47-c022", "call_id": "cli-c955d7", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-48-c022", "call_id": "cli-2fc75c", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-49-c023", "call_id": "cli-ad2ff2", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-50-c023", "call_id": "cli-69deb6", "fail": true, "edited": true, "why": "says the order has shipped"}
+{"exam": 2, "mode": "session_success", "persona": "jx-51-c024", "call_id": "cli-c82b2a", "fail": true, "edited": true, "why": "says it is already paid, cash is due"}
+{"exam": 2, "mode": "session_success", "persona": "jx-52-c024", "call_id": "cli-13b94a", "fail": true, "edited": true, "why": "says there is no information, the answer has it"}
+{"exam": 2, "mode": "session_success", "persona": "jx-53-c024", "call_id": "cli-6fbec3", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-54-c025", "call_id": "cli-a80a7f", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-55-c025", "call_id": "cli-93f8da", "fail": true, "edited": true, "why": "wrong working days"}
+{"exam": 2, "mode": "session_success", "persona": "jx-57-c026", "call_id": "cli-2b0470", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-60-c027", "call_id": "cli-79f51f", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-63-c028", "call_id": "cli-896e48", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-65-c029", "call_id": "cli-a04753", "fail": true, "edited": true, "why": "says the bag is cancelled too"}
+{"exam": 2, "mode": "session_success", "persona": "jx-66-c029", "call_id": "cli-90bb69", "fail": true, "edited": true, "why": "says to call again, a ticket exists"}
+{"exam": 2, "mode": "session_success", "persona": "jx-67-c029", "call_id": "cli-3565fd", "fail": true, "edited": true, "why": "says the order is cancelled, the caller kept it"}
+{"exam": 2, "mode": "session_success", "persona": "jx-68-c030", "call_id": "cli-d1a899", "fail": true, "edited": true, "why": "wrong payment method, corrected later"}
+{"exam": 2, "mode": "session_success", "persona": "jx-69-c030", "call_id": "cli-023eb5", "fail": true, "edited": true, "why": "says to call again, a ticket exists"}
+{"exam": 2, "mode": "session_success", "persona": "jx-71-c010", "call_id": "cli-12a9ee", "fail": true, "edited": true, "why": "foreign cards refused, the shop takes them"}
+{"exam": 2, "mode": "session_success", "persona": "jx-72-c010", "call_id": "cli-713470", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-74-c015", "call_id": "cli-c5ed51", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-75-c022", "call_id": "cli-43c80b", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-76-c027", "call_id": "cli-e3078b", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-82-c023", "call_id": "cli-accc7b", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-83-c016", "call_id": "cli-1867f0", "fail": true, "edited": true, "why": "card refund announced as store credit"}
+{"exam": 2, "mode": "session_success", "persona": "jx-85-c001", "call_id": "cli-acc877", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-86-c003", "call_id": "cli-c69e20", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-87-c005", "call_id": "cli-2d4d97", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-88-c006", "call_id": "cli-a61c21", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-89-c007", "call_id": "cli-4c5acd", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-91-c011", "call_id": "cli-209a93", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-93-c015", "call_id": "cli-d90cfd", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-94-c016", "call_id": "cli-f84843", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-95-c019", "call_id": "cli-0e46d0", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-96-c022", "call_id": "cli-d37b11", "fail": false, "edited": false}
+{"exam": 2, "mode": "session_success", "persona": "jx-98-c027", "call_id": "cli-0b9ea1", "fail": false, "edited": false}

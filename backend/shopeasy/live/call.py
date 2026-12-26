@@ -380,9 +380,9 @@ class LiveCall:
         ):
             result = None
             if not self.tools.state.ticket_id:
-                result = await self.tools.recover_accepted_callback()
+                result = await self.tools.callbacks.recover_accepted()
             if result is None:
-                result = self.tools.delivery_callback_status_for_reply()
+                result = await self.tools.callbacks.status_for_reply()
             if result is not None:
                 self._callback_recovery_turn = turn
                 if turn != self.tools.trace_turn:
@@ -602,7 +602,7 @@ class LiveCall:
                 kind == "turn_complete"
                 and self._delivery_offer_result_turn == self.tools.trace_turn
                 and self._reminded_turn != self.tools.trace_turn
-                and self.tools.delivery_callback_offer_missing()
+                and self.tools.callbacks.offer_missing()
             ):
                 cut = False
                 self._cancel_answer_reminder()
@@ -685,7 +685,7 @@ class LiveCall:
                 case "end":
                     # shortcut: code cannot tell whether the issue was solved, so every call that reaches the
                     # limit gets a call_time_limit ticket (one per call); revisit if staff find them noisy.
-                    await self.tools.transfer_to_human("call_time_limit")
+                    await self.tools.callbacks.transfer_to_human("call_time_limit")
                     self.tools.state.outcome = "time_limit"
                     self._end("time_limit")
                     return

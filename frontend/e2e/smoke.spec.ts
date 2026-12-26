@@ -245,9 +245,27 @@ test("ShopEasy ending the call is shown to the caller", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Call ShopEasy" })).toBeVisible();
 });
 
-test("the manager logs in and approves a refund", async ({ page }) => {
+test("a caller is told when all lines are busy, without a retry", async ({ page }) => {
+  await mockDemo(page);
+  let calls = 0;
+  await page.routeWebSocket(`${API.replace("http", "ws")}/live`, (ws) => {
+    calls++;
+    ws.send(JSON.stringify({ type: "call_ended", reason: "busy" }));
+    ws.close();
+  });
+  await page.goto("/call");
+  await page.getByRole("button", { name: "Call ShopEasy" }).click();
+  await expect(page.getByText("All our lines are busy.")).toBeVisible();
+  await page.waitForTimeout(1200); // the first retry would come after 1 s
+  expect(calls).toBe(1);
+});
+
+test("the manager logs in, finishes a refund whose payment failed, and closes a ticket", async ({ page }) => {
   let refunds = [
     { refund_id: "RF-1A2B3C4D", order_id: "SE-100012", customer_id: "C003", amount_dh: 450, method: "card", account: null, reason: "cancelled order", status: "pending_approval", created_on: "2026-12-01" },
+  ];
+  let tickets = [
+    { ticket_id: "TK-1A2B3C4D", call_id: "c1", customer_id: "C003", reason_code: "delivery_problem", summary: "EN: late parcel", status: "open", created_at: "2026-12-01T10:00:00" },
   ];
   const auth: string[] = [];
   await page.route(`${API}/api/manager/**`, async (route) => {
@@ -257,12 +275,20 @@ test("the manager logs in and approves a refund", async ({ page }) => {
     const path = new URL(req.url()).pathname;
     if (path.endsWith("/decision")) {
       expect(req.postDataJSON()).toEqual({ approve: true });
+      if (refunds[0].status === "pending_approval") {
+        refunds = [{ ...refunds[0], status: "approved" }]; // decided, then the payment failed
+        return route.fulfill({ status: 502, json: { detail: "The refund is not finished. Try again." } });
+      }
       refunds = [];
       return route.fulfill({ json: { refund: { refund_id: "RF-1A2B3C4D", status: "paid" } } });
     }
+    if (path === "/api/manager/tickets/TK-1A2B3C4D/close") {
+      tickets = [];
+      return route.fulfill({ json: { ticket_id: "TK-1A2B3C4D", status: "closed" } });
+    }
     const body: Record<string, object> = {
       "/api/manager/refunds": { refunds },
-      "/api/manager/tickets": { tickets: [] },
+      "/api/manager/tickets": { tickets },
       "/api/manager/security-events": { events: [] },
       "/api/manager/evals": { brain: [{ run: "20261206-010302", model: "openai/gpt-6-luna", splits: "test", git: "a839dd1", cost: 0.008, n: 26, score: 0.868, hard_fails: 1, p50_s: 4.28, p95_s: 6.4 }], live: [] },
     };
@@ -278,7 +304,14 @@ test("the manager logs in and approves a refund", async ({ page }) => {
 
   await expect(page.getByText("RF-1A2B3C4D")).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("approved, not paid yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Pay now" }).click();
   await expect(page.getByText("Nothing waiting.")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Tickets" }).click();
+  await page.getByRole("button", { name: "Called back" }).click();
+  await expect(page.getByText("No open tickets.")).toBeVisible();
 
   await page.getByRole("tab", { name: "Eval scores" }).click();
   await expect(page.getByText("0.868")).toBeVisible();

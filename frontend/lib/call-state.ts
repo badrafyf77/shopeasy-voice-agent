@@ -120,6 +120,7 @@ export const FLAG_KINDS = new Set(["gate_flag", "transcript_flag", "injection"])
 export const ENDED_TEXT: Record<string, string> = {
   hung_up: "You ended the call.",
   injection_limit: "ShopEasy ended the call after repeated attempts to misuse it.",
+  busy: "All our lines are busy. Please try again in a few minutes.",
   time_limit: "The call reached its 15-minute limit.",
   connection_lost: "The connection was lost and could not be restored.",
 };

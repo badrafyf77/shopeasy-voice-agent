@@ -23,6 +23,7 @@ class Limits:
     injection_attempts_end_call: int
     identity_failures_handoff: int
     unresolved_attempts_offer_human: int
+    max_active_calls: int
     answer_wait_s: float = 2.0
     confirm_check_timeout_s: float = 10.0
     lookup_turn_budget_s: float = 28.0
@@ -41,6 +42,7 @@ class Limits:
             injection_attempts_end_call=c["counters"]["injection_attempts_end_call"],
             identity_failures_handoff=c["counters"]["identity_failures_handoff"],
             unresolved_attempts_offer_human=c["counters"]["unresolved_attempts_offer_human"],
+            max_active_calls=c["call"]["max_active"],
             answer_wait_s=c["live"]["answer_wait_s"],
             confirm_check_timeout_s=c["live"]["confirm_check_timeout_s"],
             lookup_turn_budget_s=c["ask_brain"].get("turn_budget_s", 28.0),

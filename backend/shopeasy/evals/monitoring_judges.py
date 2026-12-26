@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -17,6 +18,7 @@ from shopeasy.observability.trace import digest, load_trace
 MODES = ("session_success", "answers_alone", "contradicts_itself")
 FILE = "monitoring-calibration.json"
 MIN_AGREEMENT = 0.90
+RUNNERS = ("real", "live-typed")  # typed calls run Sara, the brain and the shop; they have no caller audio
 
 
 def models() -> dict[str, str]:
@@ -30,7 +32,7 @@ def prompt(name: str, parts: dict) -> tuple:
     criterion = measure.mode(name)
     module = judge.make(name, criterion.TASK)
     examples = judge.shots(parts.get("train", []), criterion.K)
-    return module, examples, digest(module.signature.instructions, examples)
+    return module, examples, digest(module.signature.instructions, examples, measure.effort())
 
 
 def frozen_items(name: str) -> dict[str, list[dict]]:
@@ -80,7 +82,7 @@ async def score(name: str, traces: list[dict]) -> tuple[dict, list[str]]:
 
 
 def holdout(log_dir: Path, name: str, parts: dict) -> list[dict]:
-    """A separately adjudicated sample of previously unseen ordinary calls, one per family."""
+    """A separately adjudicated sample of previously unseen calls, one per family."""
     path = log_dir / "holdout" / f"{name}.jsonl"
     if not path.is_file():
         raise ValueError(f"Missing independent calibration file {path}. See docs/evaluation.md.")
@@ -102,14 +104,16 @@ def holdout(log_dir: Path, name: str, parts: dict) -> list[dict]:
             or type(row.get("fail")) is not bool
         ):
             raise ValueError(f"Invalid or overlapping holdout example {cid}")
-        trace = load_trace(log_dir / "calls" / f"{cid}.jsonl")
+        # typed exam calls live beside their labels, so they never appear among the real calls
+        exam = log_dir / "holdout" / "calls" / f"{cid}.jsonl"
+        trace = load_trace(exam if exam.is_file() else log_dir / "calls" / f"{cid}.jsonl")
         if (
             trace["call_id"] != cid
-            or trace["runner"] != "real"
+            or trace["runner"] not in RUNNERS
             or not trace["ended_at"]
             or not (trace["versions"] or {}).get("backend")
         ):
-            raise ValueError(f"Expected a complete versioned real call {cid}")
+            raise ValueError(f"Expected a complete versioned real or typed call {cid}")
         if any(
             s["kind"] == "capture_status" and s["data"].get("status") != "complete" for s in trace["steps"]
         ):
@@ -121,7 +125,7 @@ def holdout(log_dir: Path, name: str, parts: dict) -> list[dict]:
         prior.add(item["text"])
         seen.add(cid)
         families.add(family)
-        items.append(item | {"label": row["fail"], "group": family})
+        items.append(item | {"label": row["fail"], "group": family, "runner": trace["runner"]})
     if len(versions) != 1 or min(sum(i["label"] == label for i in items) for label in (True, False)) < 30:
         raise ValueError(f"{name} needs one configuration and at least 30 passes and 30 failures")
     return items
@@ -148,6 +152,7 @@ async def calibrate(log_dir: Path, names: tuple[str, ...] = MODES) -> dict:
             "model": model, "prompt": fingerprint, "at": datetime.now(UTC).isoformat(),
             "tpr": tpr, "tnr": tnr, "passes": sum(not human for human, _ in pairs),
             "fails": sum(human for human, _ in pairs), "pairs": pairs,
+            "runners": dict(Counter(i["runner"] for i in samples[name])),
         }  # fmt: skip
         results.setdefault(name, {})[model] = entry
         with NamedTemporaryFile("w", dir=log_dir, delete=False) as file:

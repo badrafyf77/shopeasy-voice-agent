@@ -66,6 +66,8 @@ pending. See [Judges](evaluation.md#judges).
 | Darija caller answered in French | known language drift | log the call as an example |
 | "Live session failed" in the browser | the Live model is down or over quota | a failure before the call starts switches to `gemini-3.8-live` automatically; otherwise check the key's quota (free tier) |
 | A `fallback` brain step | brain provider outage | `FallbackBrain` answered with the fallback model; if both fail, Sara apologizes and offers a person after 2 failures |
+| The caller hears that all lines are busy | 4 calls are active | wait, or raise `call.max_active` in `config/limits.yaml` if the brain's provider allows more requests at once |
+| A refund says "approved, not paid yet" | the shop could not be reached after the approval | click **Pay now** on the manager page: it finishes the same decision and never pays twice |
 | Answers are slow | routing, shop lookup, provider retry or reply audio | run `uv run python -m shopeasy.evals.latency data/logs/calls` and check the stages. The timings are server-side. |
 | A `template_leak` flag | the Live model spoke its chat template | log it; frequent = consider the fallback model |
 | `docs_unavailable` from `search_docs` | the help-center articles could not be embedded when the shop server started, usually because Gemini's free quota (1,000 embeddings a day, shared with live searches) was used up | restart `mcp-readonly` after the quota resets (decision 0012) |
@@ -106,8 +108,8 @@ The models in use are listed in [ARCHITECTURE.md](ARCHITECTURE.md#7-models). The
   models and old ones fall behind.
 - **Upgrade routine**: change the id → run the deploy gate → try removing workaround instructions written
   for the old model (specification fixes stay) and run the gate again → read 10 new calls or replays and look for
-  new failure modes → only then ship. A judge's model change also needs its TPR/TNR measured
-  again on test (`measure judge MODE --split test`).
+  new failure modes → only then ship. A change to a judge's model, rubric or reasoning effort needs a new
+  exam on calls it has not seen ([Judges](evaluation.md#judges)).
 - **"Nothing changed on our side?"** If rates move with no commit: run the gate again on the same commit, compare
   the `served` model ids and the trace versions with the last gate's, and check the provider's status page. A
   different served id, or the same id with different numbers, points at the provider: note it in the taxonomy.
