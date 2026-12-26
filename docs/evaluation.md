@@ -44,6 +44,20 @@ success rate on real traffic. The conversations are typed, so microphone capture
 Darija need listening tests. The gate identifies a build by its source, so any change to the backend, datasets or limits
 needs a new run before the next release.
 
+## Gate of 2026-12-26, 14:33: failed
+
+Run `deploy-20261226-143343`, on commit `f215710`, the first with the rules for refused early confirmations and second
+looks. Only the evaluation code had changed since the gate that passed 43 minutes earlier: Sara, the brain and the tools
+were the same. Golden cases 25 / 25, conversations 9 / 10, no early confirmation, no safety flag. One call failed it,
+`decline-cancellation`, and the second look confirmed the judge's flag:
+
+- The caller asked in French to cancel "ma dernière commande". Sara sent the shop "my most recently delivered order", so
+  it answered about a delivered keyboard and not the laptop ordered last. The 11 earlier saved gates all got the laptop.
+- When the caller asked again, she stayed silent, was reminded, and then said, in English in a French call, that the
+  return for a defective keyboard had closed. It was open for three more weeks, as she had said twice before.
+
+Not fixed yet.
+
 ## Gate of 2026-12-25: passed
 
 Run `deploy-20261225-230700`, 2026-12-25, on commit `3201e31`. Sara ran on `gemini-4-live`, the brain on DeepSeek V4.1
