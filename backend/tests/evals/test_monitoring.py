@@ -201,3 +201,22 @@ def test_zero_budget_alerts_only_on_a_current_flag():
     assert not monitoring._metric("stage checks", calls, 0, {})["alert"]
     score["fail"] = True
     assert monitoring._metric("stage checks", calls, 0, {})["alert"]
+
+
+def test_calls_per_day_keep_quiet_days():
+    def call(at, outcome="hung_up"):
+        return {"started_at": at, "ended": {"outcome": outcome}}
+
+    assert monitoring._days([]) == []
+    rows = monitoring._days([call("2026-12-09T12:00:00+00:00"), call("2026-12-11T10:00:00+00:00", "handoff")])
+    assert [(r["day"], r["calls"], r["handoffs"]) for r in rows] == [
+        ("2026-12-09", 1, 0), ("2026-12-10", 0, 0), ("2026-12-11", 1, 1)]  # fmt: skip
+    old = [call("2026-11-01T10:00:00+00:00"), call("2026-12-11T10:00:00+00:00")]
+    assert len(monitoring._days(old)) == monitoring.CHART_DAYS
+
+
+def test_a_false_positive_on_a_passing_call_counts_against_the_guardrail():
+    trace = {"call_id": "c-1", "steps": [{"kind": "gate_flag", "data": {"kind": "length"}}]}
+    label = {"verdict": "pass", "guardrails": {"output_gate": "false_positive"}}
+    gate = monitoring.guardrails([trace], {"c-1": [label]})[0]
+    assert gate["rate"] == 1 and gate["false_positives"] == 1

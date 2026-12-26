@@ -44,8 +44,8 @@ Accepted risks (fake data, local only):
 - **No keyword rules decide what is an attack**: that is an LLM's job. Code does use patterns on the caller's words
   to stop a conditional yes, a cancellation taken back or a refused callback (`core/live_tools.py`,
   `core/callbacks.py`). They can block an action, never allow one: the brain reads the yes (decision 0010).
-- Review: every trigger goes to `data/logs/security.jsonl` (PII-masked) and
-  `GET /api/manager/security-events` (admin token), shown on the `/manager` page.
+- Review: every trigger goes to `data/logs/security.jsonl` (PII-masked). The `/manager` overview (admin token) shows
+  the serious ones, attacks and blocked private data, with a link to the call.
 
 ## 3. Handoffs
 

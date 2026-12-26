@@ -10,12 +10,10 @@ import random
 from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from zoneinfo import ZoneInfo
 
-from shopeasy.evals.monitoring import CODE, JUDGES, completed_calls
+from shopeasy.evals.monitoring import CODE, JUDGES, TZ, completed_calls
 
 log = logging.getLogger(__name__)
-TZ = ZoneInfo("Africa/Casablanca")
 NOTICE = "review-queue.json"
 ACTIONS = "review-actions.jsonl"
 

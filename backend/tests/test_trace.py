@@ -141,3 +141,38 @@ def test_unfinished_lookup_marks_partial_evidence():
     calls = [{"tool": "get_order", "output": "a" * n} for n in (1000, 1001)]
     trace = _unfinished_turn("order", "order", "en", [], calls, time.perf_counter())
     assert [(c["output_chars"], c["truncated"]) for c in trace["shop_calls"]] == [(1000, False), (1001, True)]
+
+
+def test_each_line_starts_where_it_is_heard_in_the_recording(tmp_path):
+    import wave
+
+    import numpy as np
+    from shopeasy.live.recording import RATE, line_starts, loudness
+
+    def stamp(s):
+        return f"2026-12-12T10:00:{s:06.3f}+00:00"
+
+    audio = np.zeros((20 * RATE, 2), "<i2")
+    for side, a, b in ((1, 0, 3), (0, 4, 4.5), (0, 8, 9), (0, 10, 12), (1, 13, 15)):  # 0 = caller, 1 = Sara
+        audio[int(a * RATE) : int(b * RATE), side] = 5000
+    path = tmp_path / "c.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(2), w.setsampwidth(2), w.setframerate(RATE)
+        w.writeframes(audio.tobytes())
+    sound = loudness(path)
+    assert len(sound["sara"]) == 200 and sound["sara"][10] == 5000 and sound["caller"][10] == 0
+    trace = {
+        "started_at": stamp(0),
+        "raw": [
+            {"dir": "out", "at": stamp(0.1), "partial": True}, {"dir": "out", "at": stamp(3), "partial": False},
+            {"dir": "in", "at": stamp(12.8), "partial": True}, {"dir": "out", "at": stamp(13), "partial": True},
+            {"dir": "in", "at": stamp(15), "partial": False}, {"dir": "out", "at": stamp(15), "partial": False},
+        ],
+        "turns": [{"role": "sara", "at": stamp(3)}, {"role": "customer", "at": stamp(15)},
+                  {"role": "sara", "at": stamp(15)}, {"role": "customer", "at": stamp(19)}],
+    }  # fmt: skip
+    # the caller's cough at 4 s is not their line, the 1 s breath at 9 s is; the last line was typed (no sound)
+    assert line_starts(trace, sound) == [0.1, 8.0, 13.0, 19.0]
+    assert line_starts(trace, None) == [0.1, 12.8, 13.0, 19.0]
+    (tmp_path / "bad.wav").write_bytes(b"RIFF....WAVE")
+    assert loudness(tmp_path / "bad.wav") is None and loudness(tmp_path / "none.wav") is None
