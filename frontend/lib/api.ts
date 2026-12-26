@@ -54,6 +54,7 @@ export type CallSummary = {
   safety: boolean;
   verdict: { solved: boolean } | null;
   label: ReviewLabel | null;
+  version: number | null;
 };
 /** How loud each side is over the recording, one value per `step` seconds. */
 export type Sound = { step: number; caller: number[]; sara: number[] };

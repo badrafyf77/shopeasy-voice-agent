@@ -153,6 +153,7 @@ def test_the_review_queue_lists_calls_and_keeps_every_label_edit(client, review)
     assert listed["left"] == 1 and listed["calls"][0] | {"started_at": None, "duration_s": 0} == {
         "call_id": "c-1", "started_at": None, "duration_s": 0, "customer": None, "language": "darija",
         "outcome": "resolved", "preview": "fin wslat lcommande?", "safety": False, "verdict": None, "label": None,
+        "version": None,
     }  # fmt: skip
     url = "/api/manager/calls/c-1/label"
     assert client.post(url, headers=ADMIN, json={"verdict": "fail"}).status_code == 422  # Fail needs a note
@@ -226,6 +227,33 @@ def test_the_call_list_filters_by_problem_length_and_todays_suggestions(client, 
     assert listed("queue=true") == ["c-1"]
     client.post("/api/manager/calls/c-1/label", headers=ADMIN, json={"verdict": "pass"})
     assert listed("queue=true") == []  # reviewed
+
+
+def test_one_version_filter_covers_the_overview_and_the_calls(client, review):
+    from shopeasy.evals import versions
+    from shopeasy.observability.trace import version_id
+
+    log_dir, old = review.log_dir, version_id({"sara": "abc"})
+    assert version_id({"sara": "abc", "backend": "any code"}) == old != version_id({"sara": "new"})
+    versions.register(log_dir, "new")  # the first start numbers the saved calls' versions too
+    versions.register(log_dir, "new")  # a restart with the same Sara is not a new version
+
+    def get(path):
+        return client.get(f"/api/manager/{path}", headers=ADMIN).json()
+
+    assert client.get("/api/manager/versions").status_code == 401
+    assert [(v["number"], v["latest"], v["calls"]) for v in get("versions")["versions"]] == [
+        (2, True, 0), (1, False, 1)]  # fmt: skip
+    for query, n in (("version=latest", 0), (f"version={old}", 1), ("version=", 1), ("", 1)):
+        assert get(f"monitoring?{query}")["calls"] == len(get(f"calls?{query}")["calls"]) == n
+    assert get("calls")["calls"][0]["version"] == 1
+
+    versions.register(log_dir, old)  # back to the older Sara: she keeps her number
+    assert get("monitoring?version=latest")["calls"] == 1
+    assert [(v["number"], v["latest"]) for v in get("versions")["versions"]] == [(1, True)]
+    (log_dir / "calls" / "c-1.jsonl").unlink()  # deleted after the retention days
+    versions.register(log_dir, "third")
+    assert versions.numbers(log_dir) == {old: 1, "new": 2, "third": 3}
 
 
 def test_the_caller_answers_was_it_solved_once(client, review, monkeypatch):

@@ -4,7 +4,7 @@ import { ArrowRight, CircleCheck, CircleMinus, CircleX, ShieldAlert, TriangleAle
 import { useEffect, useState } from "react";
 
 import { BidiText, textDir } from "@/components/bidi-text";
-import { alertText, day, length, problem, when } from "@/components/manager/words";
+import { alertText, day, length, NO_CALLS, problem, when } from "@/components/manager/words";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
@@ -27,7 +27,7 @@ type Monitoring = {
 
 const share = (part: number, whole: number) => `${whole ? Math.round((part / whole) * 100) : 0}%`;
 
-export function OverviewPanel({ refunds, tickets, onTab, onCall }: { refunds: number; tickets: number; onTab: (tab: string) => void; onCall: (id: string) => void }) {
+export function OverviewPanel({ refunds, tickets, version, onTab, onCall }: { refunds: number; tickets: number; version: string; onTab: (tab: string) => void; onCall: (id: string) => void }) {
   const [limit, setLimit] = useState(100);
   const [data, setData] = useState<Monitoring | null>(null);
   const [error, setError] = useState("");
@@ -36,7 +36,7 @@ export function OverviewPanel({ refunds, tickets, onTab, onCall }: { refunds: nu
     let active = true;
     const refresh = async () => {
       try {
-        const snapshot = await api<Monitoring>(`/api/manager/monitoring?limit=${limit}`, { admin: true });
+        const snapshot = await api<Monitoring>(`/api/manager/monitoring?limit=${limit}&version=${version}`, { admin: true });
         if (!active) return;
         setData(snapshot);
         setError("");
@@ -50,7 +50,7 @@ export function OverviewPanel({ refunds, tickets, onTab, onCall }: { refunds: nu
       active = false;
       clearInterval(timer);
     };
-  }, [limit]);
+  }, [limit, version]);
 
   return (
     <div className="space-y-6">
@@ -74,7 +74,7 @@ export function OverviewPanel({ refunds, tickets, onTab, onCall }: { refunds: nu
       </div>
       {error && <p role="alert" className="text-sm text-destructive">Could not load the numbers. {error}</p>}
       {!data && !error && <p role="status" className="text-muted-foreground">Loading…</p>}
-      {data && (data.calls === 0 ? <p className="text-muted-foreground">No calls yet. The numbers appear after the first one.</p> : <Numbers data={data} />)}
+      {data && (data.calls === 0 ? <p className="text-muted-foreground">{version ? NO_CALLS : "No calls yet. The numbers appear after the first one."}</p> : <Numbers data={data} />)}
       {data && <Alerts alerts={data.safety_alerts} onCall={onCall} />}
     </div>
   );
@@ -285,7 +285,7 @@ function Alerts({ alerts, onCall }: { alerts: Monitoring["safety_alerts"]; onCal
     <Card>
       <CardHeader>
         <CardTitle>Safety alerts</CardTitle>
-        <CardDescription>Attacks and private data in calls, newest first.</CardDescription>
+        <CardDescription>Attacks and private data in calls with any version of Sara, newest first.</CardDescription>
       </CardHeader>
       <CardContent>
         {alerts.length === 0 && <p className="text-muted-foreground">No safety alerts.</p>}

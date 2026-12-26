@@ -18,7 +18,7 @@ from shopeasy.config import settings
 from shopeasy.config.settings import REPO_ROOT
 from shopeasy.core.gateway import ShopToolError
 from shopeasy.core.refunds import RefundNotWaiting
-from shopeasy.evals import monitoring, review_queue
+from shopeasy.evals import monitoring, review_queue, versions
 from shopeasy.live.recording import line_starts, loudness, reply_waits
 from shopeasy.observability.trace import load_trace
 
@@ -41,8 +41,19 @@ class Decision(BaseModel):
 
 
 @router.get("/monitoring")
-def call_monitoring(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
-    return monitoring.snapshot(settings.log_dir, limit, settings.call_audio_dir)
+def call_monitoring(limit: Annotated[int, Query(ge=1, le=500)] = 100, version: str = "") -> dict:
+    return monitoring.snapshot(settings.log_dir, limit, settings.call_audio_dir, _version(version))
+
+
+@router.get("/versions")
+def sara_versions() -> dict:
+    return {"versions": versions.listed(settings.log_dir)}
+
+
+def _version(wanted: str) -> str:
+    """The `version` filter: "" for all, "latest", or a fingerprint. "latest" is read on each request, so an
+    open page follows a restart with a new Sara."""
+    return versions.latest(settings.log_dir) if wanted == "latest" else wanted
 
 
 def _picks() -> dict[str, str]:
@@ -146,10 +157,12 @@ def calls(
     failure_tag: str = "",
     length: Literal["", "short", "medium", "long"] = "",
     queue: bool = False,
+    version: str = "",
 ) -> dict:
     """Recorded calls, newest first, with their latest label; `queue` keeps today's suggested calls, best first.
     shortcut: every trace is parsed per request; index them when calls reach the thousands."""
     labels, out = _labels(), []
+    wanted, numbers = _version(version), versions.numbers(settings.log_dir)
     picks = _picks() if queue else {}
     for path in (settings.log_dir / "calls").glob("*.jsonl"):
         if queue and path.stem not in picks:
@@ -163,7 +176,8 @@ def calls(
         bucket = "short" if seconds < 60 else "medium" if seconds < 180 else "long"
         tags = set((label or {}).get("modes") or []) | {m for m, s in t["monitoring"].items() if s["fail"]}
         if (
-            (language and ended.get("language") != language)
+            (wanted and t["version"] != wanted)
+            or (language and ended.get("language") != language)
             or (length and bucket != length)
             or (failure_tag and failure_tag not in tags)
         ):
@@ -174,7 +188,7 @@ def calls(
             "customer": ended.get("customer_id"), "language": ended.get("language"),
             "outcome": ended.get("outcome"), "preview": said[0][:120] if said else "",
             "safety": any(f.get("hard") or f["kind"] == "injection" for f in t["flags"]),
-            "verdict": t["verdict"], "label": label,
+            "verdict": t["verdict"], "label": label, "version": numbers.get(t["version"]),
         })  # fmt: skip
     out.sort(key=lambda call: call["started_at"] or "", reverse=True)
     if queue:

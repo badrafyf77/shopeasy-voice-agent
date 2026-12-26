@@ -808,8 +808,8 @@ def live_tools(call: CallTools) -> list:
     ]
 
 
-def sara_version(call: CallTools) -> str:
-    """Hash of everything Sara is told: her instruction and her tools' descriptions."""
+def sara_version(call: CallTools | None) -> str:
+    """Hash of everything Sara is told: her instruction and her tools' descriptions. Needs no call."""
     return digest(
         INSTRUCTION,
         RESUME_LOOKUP_CUE,

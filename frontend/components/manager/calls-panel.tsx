@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { BidiText, textDir } from "@/components/bidi-text";
 import { CallRecord } from "@/components/manager/call-record";
-import { language, LANGUAGE_CODES, length, outcome, problem, when } from "@/components/manager/words";
+import { language, LANGUAGE_CODES, length, NO_CALLS, outcome, problem, when } from "@/components/manager/words";
 import { Button } from "@/components/ui/button";
 import { api, type CallSummary } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -18,13 +18,13 @@ const REVIEW = {
 };
 
 /** The list of calls on the left, the open call on the right (one at a time on a phone). Keys: N next, P previous. */
-export function CallsPanel({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
+export function CallsPanel({ version, selected, onSelect }: { version: string; selected: string | null; onSelect: (id: string | null) => void }) {
   const [calls, setCalls] = useState<CallSummary[] | null>(null);
   const [left, setLeft] = useState(0);
   const [modes, setModes] = useState<string[]>([]);
   const [filters, setFilters] = useState({ queue: "", language: "", length: "", failure_tag: "" });
   const list = useRef<HTMLUListElement>(null);
-  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
+  const query = new URLSearchParams(Object.entries({ ...filters, version }).filter(([, value]) => value)).toString();
   const change = (key: keyof typeof filters, value: string) => {
     setFilters((previous) => ({ ...previous, [key]: value }));
     onSelect(null);
@@ -116,7 +116,7 @@ export function CallsPanel({ selected, onSelect }: { selected: string | null; on
             <RefreshCw /> Refresh
           </Button>
         </div>
-        {calls.length === 0 && <p className="py-8 text-center text-muted-foreground">No calls match.</p>}
+        {calls.length === 0 && <p className="py-8 text-center text-muted-foreground">{version && !Object.values(filters).some(Boolean) ? NO_CALLS : "No calls match."}</p>}
         <ul ref={list} className="relative -mx-1 max-h-[calc(100vh-24rem)] min-h-60 space-y-0.5 overflow-y-auto px-1" aria-label="Calls">
           {calls.map((c) => (
             <CallRow key={c.call_id} call={c} open={c.call_id === open} onOpen={() => onSelect(c.call_id)} />
@@ -194,7 +194,7 @@ function CallRow({ call, open, onOpen }: { call: CallSummary; open: boolean; onO
         <span dir={textDir(call.preview)} className={cn("mt-0.5 block truncate text-start", !call.preview && "text-muted-foreground italic")}>
           {call.preview ? <BidiText text={call.preview} /> : "The caller said nothing"}
         </span>
-        <span className="text-xs text-muted-foreground">{[call.language && language(call.language), outcome(call.outcome)].filter(Boolean).join(" · ")}</span>
+        <span className="text-xs text-muted-foreground">{[call.language && language(call.language), outcome(call.outcome), call.version && `Version ${call.version}`].filter(Boolean).join(" · ")}</span>
       </button>
     </li>
   );

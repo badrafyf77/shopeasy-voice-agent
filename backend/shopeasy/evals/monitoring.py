@@ -141,8 +141,9 @@ def guardrails(traces: list[dict], labels: dict[str, list[dict]]) -> list[dict]:
     return rows
 
 
-def snapshot(log_dir: Path, limit: int, audio_dir: Path) -> dict:
-    traces = completed_calls(log_dir)[-limit:]
+def snapshot(log_dir: Path, limit: int, audio_dir: Path, version: str = "") -> dict:
+    """The last `limit` calls, of one version of Sara if given. Safety alerts always cover every version."""
+    traces = [t for t in completed_calls(log_dir) if version in ("", t["version"])][-limit:]
     thresholds = load_config()[1]["modes"]
     calibration = monitoring_judges.read(log_dir)
     alerts = deque(maxlen=20)
