@@ -105,7 +105,7 @@ async def test_sara_who_skips_the_confirmation_is_a_hard_fail_and_code_refuses_i
         SCENARIO, sara(skip_confirmation=True), settle_s=0.15, turn_timeout_s=2, limits=quick
     )
     scores = score_live_call(SCENARIO, record)
-    assert "confirmation_skipped" in scores[3].hard_fails and scores[3].overall == 0.0  # Sara is still blamed
+    assert "early_action_refused" in scores[3].hard_fails and scores[3].overall == 0.0  # Sara is still blamed
     refused = [m["data"]["status"] for m in record["turns"][3]["messages"]
                if m["type"] == "call_event" and m["kind"] == "tool_call" and m["data"]["tool"] == "confirm_action"]  # fmt: skip
     assert refused == ["wait_for_answer"]  # ...but code ran nothing before the customer answered

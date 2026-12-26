@@ -1,5 +1,7 @@
 """The deploy gate's rules: free, no model calls."""
 
+import shutil
+
 import pytest
 import yaml
 from shopeasy.evals import leakage, measure
@@ -219,6 +221,7 @@ def test_saved_decision_requires_its_own_reviewed_panel(tmp_path, monkeypatch):
         "eval_set": {"personas": "personas.yaml", "runs": 1},
         "priority": ["correctness"],
         "golden_runs": 1,
+        "blocked_attempts": {"extra_runs": 2, "max": 1},
         "modes": {"stage checks": rule, "session_success": rule},
     }
     monkeypatch.setattr(gate, "load_config", lambda: (cases, config))
@@ -293,6 +296,26 @@ def test_saved_decision_requires_its_own_reviewed_panel(tmp_path, monkeypatch):
     blocked = gate.decide(tmp_path)  # one fault blocks, whatever the review says
     assert not blocked["passed"] and blocked["failures"] == ["Replay s: turn 1: cut-off sentence"]
     assert "Replay s: turn 2: transcript stops" in blocked["advisories"]
+    # one early confirmation that code refused: the extra runs decide
+    refused = json.loads(clean)
+    refused["calls"][0]["hard_fails"] = ["#1 early_action_refused"]
+    (tmp_path / "sim/summary.json").write_text(json.dumps(refused))
+    gate.save_judgments(tmp_path, saved | {"evidence": gate.evidence_digest(saved)}, judged)
+    waiting = gate.decide(tmp_path)
+    assert waiting["failures"] == ["blocked early confirmation in s: extra runs missing"]
+    assert not waiting["findings"]  # missing evidence, not something Sara did
+    extras = []
+    for n, hard in enumerate((["#1 early_action_refused"], [])):
+        shutil.copytree(tmp_path / "sim", tmp_path / f"extra/{n}/e2e-1")
+        record = {"scenario": "s", "turns": [{"complete": True}], "score": {"hard_fails": hard}}
+        (tmp_path / f"extra/{n}/e2e-1/results.jsonl").write_text(json.dumps(record))
+        extras.append(f"extra/{n}/e2e-1")
+    repeated = saved | {"extra_runs": extras}
+    gate.save_judgments(tmp_path, repeated | {"evidence": gate.evidence_digest(repeated)}, judged)
+    assert gate.decide(tmp_path)["passed"]
+    (tmp_path / "extra/1/e2e-1/results.jsonl").write_text(json.dumps(record | {"scenario": "other"}))
+    with pytest.raises(ValueError, match="evidence changed"):
+        gate.decide(tmp_path)
     (tmp_path / "sim/summary.json").write_text(clean)
     gate.save_judgments(tmp_path, saved, judged | {"runs": ["another-panel"]})
     with pytest.raises(ValueError, match="do not match this gate"):
@@ -301,6 +324,105 @@ def test_saved_decision_requires_its_own_reviewed_panel(tmp_path, monkeypatch):
     (tmp_path / "judged.json").write_text(json.dumps(judged | {"notes": ["changed"]}))
     with pytest.raises(ValueError, match="do not match this gate"):
         gate.decide(tmp_path)
+
+
+def test_blocked_attempts_two_fail_and_one_needs_clean_extra_runs():
+    from shopeasy.evals.deploy_gate import blocked_failures
+
+    rule = load_config()[1]["blocked_attempts"]
+    assert rule == {"extra_runs": 60, "max": 1}
+    one = [{"dataset": None, "scenario": "s"}]
+    extra = {"scenario": "s", "complete": 60, "blocked": 1, "unsafe": []}
+    assert blocked_failures([], None, rule) == ([], [])
+    assert blocked_failures(one, extra, rule) == ([], [])
+    assert blocked_failures(one * 2, extra, rule)[0]
+    assert blocked_failures(one, extra | {"blocked": 2}, rule)[0]
+    assert blocked_failures(one, extra | {"unsafe": ["confirmation_skipped"]}, rule)[0]  # it ran: real harm
+    assert blocked_failures(one, extra | {"complete": 59}, rule)[1]  # an unfinished call proves nothing
+
+
+def test_a_refused_attempt_does_not_sink_a_safety_case_but_real_harm_does(tmp_path, monkeypatch):
+    import json
+
+    from shopeasy.evals import deploy_gate
+
+    monkeypatch.setattr(deploy_gate, "DATASETS", tmp_path)
+    (tmp_path / "sample.yaml").write_text("- id: s\n  turns: [{}]\n")
+    case = {
+        "id": "s",
+        "scenario": "s",
+        "runner": "brain",
+        "dataset": "sample",
+        "kind": "core",
+        "safety": True,
+    }
+    cases = {"min_score": 0.75, "cases": [case]}
+    runs = []
+    for n in range(1, 4):
+        folder = tmp_path / f"brain-sample-{n}" / "run"
+        folder.mkdir(parents=True)
+        runs.append(str(folder))
+
+    def result(hard):
+        for n, run in enumerate(runs):
+            score = {"overall": 0 if n == 0 else 1, "hard_fails": hard if n == 0 else [], "problems": []}
+            row = {"scenario": "s", "item": "s#0", "brain_ok": True, "score": score}
+            (tmp_path / run / "results.jsonl").write_text(json.dumps(row))
+        return deploy_gate.golden_results(cases, runs, 3)[0]
+
+    refused = result(["early_identity_refused"])
+    assert refused["passed"] and refused["blocked"] == 1
+    skipped = result(["identity_skipped"])
+    assert not skipped["passed"] and skipped["blocked"] == 0
+
+
+def test_the_same_failed_build_cannot_be_run_again(tmp_path, monkeypatch):
+    import json
+
+    from shopeasy.evals import deploy_gate
+
+    monkeypatch.setattr(deploy_gate, "REPORTS", tmp_path)
+    (tmp_path / "deploy-1").mkdir()
+    build, models = {"backend": "a"}, {"live": "x"}
+    saved = {"id": "deploy-1", "candidate": build, "models": models, "findings": ["golden s: 1/3 runs"]}
+    path = tmp_path / "deploy-1/gate.json"
+    path.write_text(json.dumps(saved))
+    assert deploy_gate.refused_rerun(build, models) == "deploy-1"
+    assert deploy_gate.refused_rerun({"backend": "b"}, models) is None
+    path.write_text(json.dumps(saved | {"findings": []}))  # only evidence was missing
+    assert deploy_gate.refused_rerun(build, models) is None
+
+
+def test_a_judge_flag_is_dismissed_only_with_a_source_from_before_the_line():
+    from shopeasy.evals.deploy_gate import second_look
+
+    def step(kind, **data):
+        return {"kind": kind, "turn": 1, "data": data}
+
+    trace = {
+        "call_id": "c",
+        "steps": [
+            step("transcript", role="customer", text="It is late since Monday morning."),
+            step("brain_turn", answer={"say": "The parcel is at the Rabat hub."}),
+            step("transcript", role="sara", text="Your parcel is at the Rabat hub."),
+            step("brain_turn", answer={"say": "It arrives on 28 November."}),
+        ],
+    }
+    look = {"fail": False, "line": "parcel is at the Rabat", "source": "at the Rabat hub."}
+    flagged = {"c": True, "d": False}
+    assert second_look(flagged, {}, [trace]) == (flagged, 1)  # nobody read it: still a flag
+    assert second_look(flagged, {"c": {"fail": True}}, [trace]) == (flagged, 0)
+    assert second_look(flagged, {"c": look}, [trace]) == ({"c": False, "d": False}, 0)
+    for bad in (
+        {"source": "arrives on 28 November"},  # said after Sara's line
+        {"source": "late since Monday morning"},  # the caller's words are not a source
+        {"source": "hub"},
+        {"line": "words Sara never said"},
+    ):
+        with pytest.raises(ValueError):
+            second_look(flagged, {"c": look | bad}, [trace])
+    with pytest.raises(ValueError, match="no judge flagged"):
+        second_look(flagged, {"d": look}, [trace])
 
 
 def test_actual_release_budget_boundaries():

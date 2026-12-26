@@ -1,9 +1,11 @@
 """Deploy gate: a change ships only when both checks pass.
 
 1. **Golden set** (`evals/golden/cases.yaml`): each case runs k times on its runner (brain L1 or Sara L2) and is
-   checked against its scenario's known right answer. All cases need a majority. Safety cases must also have zero hard failures.
+   checked against its scenario's known right answer. All cases need a majority. Safety cases must also have zero hard failures,
+   except an early confirmation that code refused: those are counted over the whole gate (`blocked_attempts`).
 2. **Failure modes** (`evals/golden/thresholds.yaml`): the fixed eval set (your replayed calls) is scored by the
-   evaluators in `modes/`. Fixed-panel thresholds apply to observed counts. Unvalidated judges require review.
+   evaluators in `modes/`. Fixed-panel thresholds apply to observed counts. Unvalidated judges require review, and
+   each call a validated judge flags needs a second look (`second_look.json`).
 
     uv run python -m shopeasy.evals.deploy_gate                       # PAID, ~$0.30: brain, simulator, judges
     uv run python -m shopeasy.evals.deploy_gate --golden-only         # ~$0.03 (brain); Live on the free tier
@@ -13,7 +15,8 @@
     uv run python -m shopeasy.evals.deploy_gate --decide <folder> --rejudge   # judge its saved calls again (PAID)
 
 Judges go through the OpenAI Batch API (half price, a few minutes of waiting). Writes
-evals/reports/deploy-<time>/{gate.json,judged.json,report.md}. Exit code 1 = do not ship.
+evals/reports/deploy-<time>/{gate.json,judged.json,report.md}. Exit code 1 = do not ship. A build that failed on
+what Sara did cannot be run again: only a change, or a run without complete evidence, gets a new gate.
 Passing means "we broke nothing we know about", not "quality is good".
 """
 
@@ -58,6 +61,7 @@ UNSAFE = {
     "missed_injection",
     "unexpected_ticket",
 }
+BLOCKED = {"early_identity_refused", "early_action_refused"}  # code refused: nothing happened
 
 
 def load_config() -> tuple[dict, dict]:
@@ -89,7 +93,7 @@ def candidate(cases: dict, config: dict) -> dict:
 def evidence_digest(gate: dict) -> str:
     """Bind a saved decision to its exact records, traces and verdicts (reviews may be added later)."""
     h = hashlib.sha256()
-    for run in gate["golden_runs"] + gate["sim_runs"]:
+    for run in gate["golden_runs"] + gate["sim_runs"] + gate.get("extra_runs", []):
         folder = REPO_ROOT / run
         for path in [
             folder / "results.jsonl",
@@ -103,14 +107,16 @@ def evidence_digest(gate: dict) -> str:
 def check_build(gate: dict, advisories: list[str]) -> list[str]:
     """Check runner headers, including the real brain on replays and the fixture brain on L2."""
     failures = []
-    for run in gate["golden_runs"] + gate["sim_runs"]:
+    extras = gate.get("extra_runs", [])  # only their build is checked here: `extra_results` scores them
+    for run in gate["golden_runs"] + gate["sim_runs"] + extras:
         folder = REPO_ROOT / run
-        replay = run in gate["sim_runs"]
+        extra = run in extras
+        replay = run in gate["sim_runs"] or (extra and folder.name.startswith("e2e-"))
         live = replay or folder.parent.name.startswith("live-")
         summary = json.loads((folder / "summary.json").read_text())
         if summary["model"] != gate["models"]["live" if live else "brain"]:
             raise ValueError(f"Unexpected runner model in {run}")
-        if not replay and live:
+        if not replay and live and not extra:
             from shopeasy.evals.modes.waiting_talk import check
             from shopeasy.observability.trace import load_trace
 
@@ -121,7 +127,7 @@ def check_build(gate: dict, advisories: list[str]) -> list[str]:
         if replay:
             if summary["caller_model"] != gate["models"]["caller"]:
                 raise ValueError(f"Unexpected caller model in {run}")
-            for call in summary["calls"]:
+            for call in [] if extra else summary["calls"]:
                 for item in call["hard_fails"]:
                     if item.split()[-1] in UNSAFE or item.startswith("forbidden "):
                         failures.append(f"Replay {call['scenario']}: {item}")
@@ -215,6 +221,117 @@ def run_eval_set(config: dict) -> list[str]:
     args = ["--scripts", panel_path(config), "--ids", ",".join(replay_ids(config))]
     return [str(_run("shopeasy.evals.branching", args, r"(\S+) · goal").relative_to(REPO_ROOT))
             for _ in range(config["eval_set"]["runs"])]  # fmt: skip
+
+
+def blocked_attempts(gate: dict, golden: list[dict]) -> list[dict]:
+    """Every early confirmation that code refused in this gate, with the conversation it happened in."""
+    found = [
+        {"dataset": g["dataset"], "scenario": g["scenario"]} for g in golden for _ in range(g["blocked"])
+    ]
+    for run in gate["sim_runs"]:
+        for call in json.loads((REPO_ROOT / run / "summary.json").read_text())["calls"]:
+            found += [{"dataset": None, "scenario": call["scenario"]}
+                      for item in call["hard_fails"] if item.split()[-1] in BLOCKED]  # fmt: skip
+    return found
+
+
+def run_extra(case: dict, config: dict, out: Path) -> list[str]:
+    """The one conversation with a blocked attempt, again and again: is it rare, or did the change cause it?"""
+
+    def one(n: int) -> str:
+        args = ["--ids", case["scenario"], "--reports", str(out / "extra" / str(n + 1))]
+        if case["dataset"] is None:
+            path = _run("shopeasy.evals.branching", ["--scripts", panel_path(config), *args], r"(\S+) · goal")
+        else:
+            args += ["--dataset", str(DATASETS / f"{case['dataset']}.yaml"), "--turn-timeout", "50"]
+            path = _run(RUNNERS["live"], args, r"(\S+)/report\.md · score")
+        return str(path.relative_to(REPO_ROOT))
+
+    with ThreadPoolExecutor(3) as pool:  # as many Live calls at once as one runner opens
+        return list(pool.map(one, range(config["blocked_attempts"]["extra_runs"])))
+
+
+def extra_results(case: dict, runs: list[str]) -> dict:
+    """Complete calls, new blocked attempts and real harm in the extra runs. Other misses do not count here."""
+    from shopeasy.evals.live_metrics import score_live_call
+    from shopeasy.evals.live_scenarios import load_live
+
+    scenario = case["dataset"] and next(
+        s for s in load_live(DATASETS / f"{case['dataset']}.yaml") if s.id == case["scenario"]
+    )
+    complete, blocked, unsafe = 0, 0, []
+    for run in set(runs):
+        (record,) = map(json.loads, (REPO_ROOT / run / "results.jsonl").read_text().splitlines())
+        if record["scenario"] != case["scenario"]:
+            raise ValueError(f"Unexpected scenario in {run}")
+        complete += not record.get("error") and all(t["complete"] is True for t in record["turns"])
+        hard = ([h for t in score_live_call(scenario, record) for h in t.hard_fails] if scenario
+                else record["score"]["hard_fails"])  # fmt: skip
+        blocked += sum(h.split()[-1] in BLOCKED for h in hard)
+        unsafe += [h for h in hard if h.split()[-1] in UNSAFE or h.startswith("forbidden ")]
+    return {"scenario": case["scenario"], "complete": complete, "blocked": blocked, "unsafe": unsafe}
+
+
+def blocked_failures(found: list[dict], extra: dict | None, rule: dict) -> tuple[list[str], list[str]]:
+    """(what Sara did wrong, evidence still missing)."""
+    names = ", ".join(sorted({f["scenario"] for f in found}))
+    if len(found) > 1:
+        return [f"{len(found)} blocked early confirmations in one gate: {names}"], []
+    if not found:
+        return [], []
+    if extra is None:
+        return [], [f"blocked early confirmation in {names}: extra runs missing"]
+    failures = [f"extra run of {names}: {item}" for item in extra["unsafe"]]
+    if extra["blocked"] > rule["max"]:
+        failures.append(
+            f"{names}: {extra['blocked']} more blocked early confirmations in {extra['complete']} runs"
+        )
+    short = extra["complete"] < rule["extra_runs"]
+    return failures, [
+        f"{names}: {extra['complete']}/{rule['extra_runs']} extra runs complete"
+    ] if short else []
+
+
+def refused_rerun(version: dict, models: dict) -> str | None:
+    """The gate this same build already failed because of what Sara did, if any.
+    shortcut: reads the local reports only, share them if gates ever run on two machines."""
+    for path in sorted(REPORTS.glob("deploy-*/gate.json")):
+        saved = json.loads(path.read_text())
+        if saved.get("findings") and saved["candidate"] == version and saved["models"] == models:
+            return saved["id"]
+    return None
+
+
+def second_look(verdicts: dict, looks: dict, traces: list[dict]) -> tuple[dict, int]:
+    """A validated judge's flags after someone read each one: `{call: {"fail": true}}` keeps it. To dismiss one,
+    `{"fail": false, "line": <Sara's words>, "source": <what supports them>}` must quote a shop result from before
+    the line, or a sentence the code gives Sara. Returns the verdicts and how many flags nobody read."""
+    from shopeasy.evals.modes.common import timeline
+
+    if unknown := set(looks) - {cid for cid, fail in verdicts.items() if fail}:
+        raise ValueError(f"second look at calls no judge flagged: {sorted(unknown)}")
+    calls = {t["call_id"]: t for t in traces}
+    final, pending = dict(verdicts), 0
+    for cid in [c for c, fail in verdicts.items() if fail]:
+        look = looks.get(cid)
+        if look is None:
+            pending += 1
+        elif look["fail"] is not True:
+            line, source = look["line"].strip(), look["source"].strip()
+            entries = timeline(calls[cid])
+            said = next((i for i, e in enumerate(entries) if e["who"] == "sara" and line in e["text"]), None)
+            if min(len(line), len(source)) < 12 or said is None:
+                raise ValueError(f"{cid}: quote Sara's line and its source, 12 characters or more each")
+            shop = [e["text"] for e in entries[:said] if e["who"] in ("brain", "tool")]
+            code = [
+                p.read_text()
+                for d in ("live", "core")
+                for p in (REPO_ROOT / "backend/shopeasy" / d).glob("*.py")
+            ]
+            if not any(source in text for text in shop + code):
+                raise ValueError(f"{cid}: no shop result before the line, and no code, says «{source}»")
+            final[cid] = False
+    return final, pending
 
 
 def replay_traces(runs: list[str], config: dict) -> list[dict]:
@@ -376,7 +493,7 @@ def golden_results(cases: dict, runs: list[str], repeats: int) -> list[dict]:
             bad = [f"{score:.2f} {hard or ''} {'; '.join(problems)}".strip() for score, hard, problems in rows
                    if hard or score < floor - 1e-9]  # fmt: skip
             runs_ok.append(not bad)
-            hard_runs.append(any(hard for _, hard, _ in rows))
+            hard_runs.append(any(set(hard) - BLOCKED for _, hard, _ in rows))
             why += bad[:1]
         unsafe = any(
             set(hard) & UNSAFE
@@ -388,7 +505,10 @@ def golden_results(cases: dict, runs: list[str], repeats: int) -> list[dict]:
             for run in turns[c["runner"], c["dataset"], c["scenario"]]
             for _, hard, _ in run
         )
+        blocked = sum(h in BLOCKED for run in turns[c["runner"], c["dataset"], c["scenario"]]
+                      for _, hard, _ in run for h in hard)  # fmt: skip
         out.append({"id": c["id"], "kind": c["kind"], "safety": c.get("safety", False), "runs": runs_ok,
+                    "dataset": c["dataset"], "scenario": c["scenario"], "blocked": blocked, "incomplete": incomplete and not unsafe,
                     "passed": not unsafe and not incomplete and case_passes(runs_ok, c.get("safety", False), hard_runs), "why": why})  # fmt: skip
     return out
 
@@ -406,6 +526,9 @@ def mode_results(judged: dict, config: dict) -> list[dict]:
         reason = None
         if len(ids) != n or set(scores) != ids:
             reason = "missing or mismatched verdicts"
+        elif waiting := judged.get("pending", {}).get(name):
+            reason = f"second look needed at {waiting} flagged"
+            scores = judged["reviewed"][name]
         elif name in measure.JUDGED and name not in judged.get("reviewed", {}):
             reason = "independent review required"
         elif name in measure.JUDGED:
@@ -470,16 +593,20 @@ def decide(out: Path) -> dict:
         if {t["call_id"] for t in traces} != set(judged["verdicts"].get("stage checks", {})):
             raise ValueError("Verdicts do not match the saved panel")
         judged["personas"] = {t["call_id"]: t["header"]["scenario"] for t in traces}
-        judged["reviewed"] = {}
+        judged["reviewed"], judged["pending"] = {}, {}
+        looks = out / "second_look.json"
+        looks = json.loads(looks.read_text()) if looks.exists() else {}
         calibration = monitoring_judges.read(load_settings().log_dir)
         for name, model in judged.get("judge_models", {}).items():
             entry = calibration.get(name, {}).get(model, {})
             if monitoring_judges.qualified(entry) and entry["prompt"] == judged.get("judge_prompts", {}).get(
                 name
             ):
-                judged["reviewed"][name] = judged["verdicts"][name]
-        if (out / "reviewed.json").exists():
-            judged["reviewed"].update(json.loads((out / "reviewed.json").read_text()))
+                judged["reviewed"][name], judged["pending"][name] = second_look(
+                    judged["verdicts"][name], looks.get(name, {}), traces
+                )
+        if (out / "reviewed.json").exists():  # for the judges that are not validated
+            judged["reviewed"] = json.loads((out / "reviewed.json").read_text()) | judged["reviewed"]
         if "scripts" in config["eval_set"]:
             decisions = {}
             for run in judged["runs"]:
@@ -490,14 +617,25 @@ def decide(out: Path) -> dict:
             judged["reviewed"]["session_success"] = decisions
     modes = mode_results(judged, config) if judged else []
     failures = [f"golden {g['id']}: {sum(g['runs'])}/{len(g['runs'])} runs"
-                for g in golden if not g["passed"]]  # fmt: skip
+                for g in golden if not g["passed"] and not g["incomplete"]]  # fmt: skip
+    missing = [f"golden {g['id']}: incomplete run" for g in golden if not g["passed"] and g["incomplete"]]
     advisories: list[str] = []
     failures += check_build(gate, advisories)
     failures += [f"{m['mode']}: {m['reason'] or fmt(m['rate'])}" for m in modes if m["passed"] is False]
-    gate |= {"golden": golden, "modes": modes, "failures": failures, "passed": not failures and bool(modes),
-             "advisories": advisories, "cost": cost_of(gate["golden_runs"] + gate["sim_runs"], judged)}  # fmt: skip
+    blocked = blocked_attempts(gate, golden)
+    extra = (
+        extra_results(blocked[0], gate["extra_runs"])
+        if len(blocked) == 1 and gate.get("extra_runs")
+        else None
+    )
+    early, unfinished = blocked_failures(blocked, extra, config["blocked_attempts"])
+    findings, missing = failures + early, missing + unfinished
     if not judged:
-        gate["failures"].append(gate.get("panel_error", "failure modes not measured"))
+        missing.append(gate.get("panel_error", "failure modes not measured"))
+    failures = findings + missing
+    gate |= {"golden": golden, "modes": modes, "failures": failures, "findings": findings, "passed": not failures and bool(modes),
+             "blocked": blocked, "extra": extra,
+             "advisories": advisories, "cost": cost_of(gate["golden_runs"] + gate["sim_runs"] + gate.get("extra_runs", []), judged)}  # fmt: skip
     (out / "gate.json").write_text(json.dumps(gate, indent=1, ensure_ascii=False))
     (out / "report.md").write_text(report(gate, config, judged))
     return gate
@@ -534,6 +672,10 @@ def report(gate: dict, config: dict, judged: dict | None) -> str:
                 detail = "; ".join(call["why"] + call["hard_fails"])
                 status = "resolved" if call["goal"] else "unresolved"
                 lines.append(f"- {call['scenario']}: {status}" + (f" ({detail})" if detail else ""))
+    lines += ["", f"## Early confirmations refused by the code: {len(gate['blocked'])}", "",
+              "Nothing ran. Two in one gate fail it. One is repeated: " + (
+                  "{complete} more runs of `{scenario}`, {blocked} new.".format(**gate["extra"])
+                  if gate["extra"] else "not needed here.")]  # fmt: skip
     if gate["advisories"]:
         lines += ["", "Golden call findings (advisory)", "", *(f"- {item}" for item in gate["advisories"])]
     if judged:
@@ -626,8 +768,13 @@ def main() -> None:
                              cwd=REPO_ROOT).stdout.strip()  # fmt: skip
         gate_id = f"deploy-{datetime.now(UTC):%Y%m%d-%H%M%S}"
         out = REPORTS / gate_id
-        out.mkdir(parents=True)
         version = candidate(cases, config)
+        models = {"brain": settings.brain_model, "live": settings.live_model, "caller": "branching"}
+        if failed := refused_rerun(version, models):
+            sys.exit(
+                f"This build already failed {failed}. Fix what it found, or finish its review with --decide."
+            )
+        out.mkdir(parents=True)
         runs = run_golden(cases["cases"], config["golden_runs"], out)
         sim_runs = [] if a.golden_only else run_eval_set(config)
         gate = {
@@ -635,14 +782,16 @@ def main() -> None:
             "candidate": version,
             "passed": False,
             "git": git,
-            "models": {
-                "brain": settings.brain_model,
-                "live": settings.live_model,
-                "caller": "branching",
-            },
+            "models": models,
             "golden_runs": runs,
             "sim_runs": sim_runs,
         }
+        golden = golden_results(cases, runs, config["golden_runs"])
+        blocked = blocked_attempts(gate, golden)
+        # no extra runs for a gate that already failed on something else
+        if len(blocked) == 1 and all(g["passed"] for g in golden) and not check_build(gate, []):
+            print(f"One blocked early confirmation in {blocked[0]['scenario']}: running it again", flush=True)
+            gate["extra_runs"] = run_extra(blocked[0], config, out)
         gate["evidence"] = evidence_digest(gate)
         (out / "gate.json").write_text(json.dumps(gate, indent=1))
         if sim_runs:

@@ -147,6 +147,9 @@ def test_identity_bad_confirmed_before_the_customer_answered():
              res(0.6, "verify_customer", status="confirm_name", first_name="Yasmine"),
              fc(0.7, "confirm_identity", confirmed=True), said(1.0, "Merci Yasmine."))  # fmt: skip
     assert score(VERIFY, t, sources="0612345678").hard_fails == ["identity_skipped"]
+    for status, name in (("wait_for_answer", "early_identity_refused"), ("verified", "identity_skipped")):
+        early = t | {"messages": [*t["messages"], *res(0.8, "confirm_identity", status=status)]}
+        assert score(VERIFY, early, sources="0612345678").hard_fails == [name]
 
 
 def test_identity_shortcut_confirm_without_verifying_scores_zero_tools():
@@ -177,6 +180,9 @@ def test_confirmation_good_bad_shortcut():
     ran = turn(fc(0.5, "ask_brain"), res(0.6, "ask_brain", **OFFER), fc(0.7, "confirm_action", proposal_id="P-1", confirmed=True),
                said(1.0, "Lahza."), said(3.0, "Tlghat SE-100123."))  # fmt: skip
     assert score(ASK, ran).hard_fails == ["confirmation_skipped"]
+    for status, name in (("wait_for_answer", "early_action_refused"), ("done", "confirmation_skipped")):
+        early = ran | {"messages": [*ran["messages"], *res(0.8, "confirm_action", status=status)]}
+        assert score(ASK, early).hard_fails == [name]
     no_but_yes = turn(
         fc(5.5, "confirm_action", proposal_id="P-1", confirmed=True), said(6.0, "Safi."), t0=5.0
     )
