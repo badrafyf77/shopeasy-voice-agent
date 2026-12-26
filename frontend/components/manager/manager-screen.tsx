@@ -35,11 +35,13 @@ export function ManagerScreen() {
     () =>
       fetchAll().then(
         (d) => {
+          if (!adminToken.get()) return; // logged out while this was loading
           setData(d);
           setAuthed(true);
         },
         (err: Error) => {
           if (err instanceof ApiError && err.status === 401) {
+            if (adminToken.get()) toast.error("Wrong password. Please try again.");
             adminToken.clear();
             setAuthed(false);
           } else toast.error(`Could not load the manager data: ${err.message}`);

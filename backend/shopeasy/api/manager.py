@@ -19,7 +19,7 @@ from shopeasy.config.settings import REPO_ROOT
 from shopeasy.core.gateway import ShopToolError
 from shopeasy.core.refunds import RefundNotWaiting
 from shopeasy.evals import monitoring, review_queue
-from shopeasy.live.recording import line_starts, loudness
+from shopeasy.live.recording import line_starts, loudness, reply_waits
 from shopeasy.observability.trace import load_trace
 
 
@@ -42,7 +42,7 @@ class Decision(BaseModel):
 
 @router.get("/monitoring")
 def call_monitoring(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
-    return monitoring.snapshot(settings.log_dir, limit)
+    return monitoring.snapshot(settings.log_dir, limit, settings.call_audio_dir)
 
 
 def _picks() -> dict[str, str]:
@@ -185,11 +185,14 @@ def calls(
 
 @router.get("/calls/{call_id}")
 def call_trace(call_id: CallId) -> dict:
-    """One call: its trace, how loud each side is over the recording, and where each line starts in it."""
+    """One call: its trace, how loud each side is over the recording, where each line starts in it, and how long
+    the caller waited for each answer."""
     trace = load_trace(_trace_path(call_id))
     sound = loudness(settings.call_audio_dir / f"{call_id}.wav")
     for line, start in zip(trace["turns"], line_starts(trace, sound), strict=True):
         line["start"] = start
+    for line, wait in zip(trace["turns"], reply_waits(trace["turns"], sound), strict=True):
+        line["wait"] = wait
     return {"trace": trace, "sound": sound, "labels": _labels().get(call_id, [])}
 
 

@@ -31,23 +31,27 @@ export function CallsPanel({ selected, onSelect }: { selected: string | null; on
   };
 
   const load = useCallback(
-    (signal?: AbortSignal) =>
-      api<{ calls: CallSummary[]; left: number; modes: string[] }>(`/api/manager/calls${query ? `?${query}` : ""}`, { admin: true, signal }).then(
+    (wanted: () => boolean = () => true) =>
+      api<{ calls: CallSummary[]; left: number; modes: string[] }>(`/api/manager/calls${query ? `?${query}` : ""}`, { admin: true }).then(
         (d) => {
+          if (!wanted()) return;
           setCalls(d.calls);
           setLeft(d.left);
           setModes(d.modes);
         },
         (err: Error) => {
-          if (!signal?.aborted) toast.error(`Could not load the calls: ${err.message}`);
+          if (wanted()) toast.error(`Could not load the calls: ${err.message}`);
         },
       ),
     [query],
   );
   useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
+    // a late answer is ignored, not cancelled: some browser extensions throw an error into the page on a cancel
+    let active = true;
+    void load(() => active);
+    return () => {
+      active = false;
+    };
   }, [load]);
 
   const open = selected ?? calls?.[0]?.call_id ?? null;

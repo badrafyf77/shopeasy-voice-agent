@@ -2,7 +2,7 @@
 
 Live may still say something the gate never saw (it speaks from its own knowledge too), so its
 transcript is checked as it streams. Each problem is reported once per turn; length rules are
-checked when the turn ends. Flags go to the agent-brain panel and the security log (they cannot
+checked when the turn ends. Flags go to the call record and the security log (they cannot
 un-say audio).
 """
 

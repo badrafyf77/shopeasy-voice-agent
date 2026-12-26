@@ -1,4 +1,4 @@
-"""Observability: one `emit()` feeds the agent-brain panel (event bus), the per-call JSONL log and,
+"""Observability: one `emit()` feeds the call page (event bus), the per-call JSONL log and,
 for guardrail triggers, the security log. Text is PII-masked before it is written."""
 
 from __future__ import annotations

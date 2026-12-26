@@ -23,19 +23,17 @@ export type WorkStage = "checking" | "order" | "return_or_refund" | "policy" | "
 export type WorkProgress = { requestId: string; stage: WorkStage; language: string; topic?: string };
 
 export type Line = { id: number; role: "caller" | "sara" | "system"; text: string; final: boolean };
-export type CallEvent = { id: number; kind: string; data: Record<string, unknown>; at: number };
 
 export type CallState = {
   lines: Line[];
-  events: CallEvent[]; // newest first
-  step: string | null; // the brain's current step (status messages → agent-brain screen)
+  shopUpdates: number; // grows when the shop may have written to the customer's inbox
   progress: WorkProgress | null;
   endedReason: string | null;
   error: string | null;
   callId: string | null; // for the caller's "was it solved?" after the call
 };
 
-export const initialCall: CallState = { lines: [], events: [], step: null, progress: null, endedReason: null, error: null, callId: null };
+export const initialCall: CallState = { lines: [], shopUpdates: 0, progress: null, endedReason: null, error: null, callId: null };
 
 let nextId = 1;
 
@@ -103,19 +101,14 @@ export function reduce(state: CallState, msg: ServerMessage): CallState {
       return { ...state, callId: msg.call_id };
     case "call_ended":
       return { ...state, progress: null, endedReason: msg.reason ?? "ended", lines: finishAll(state.lines) };
-    case "call_event": {
-      const event = { id: nextId++, kind: msg.kind, data: msg.data ?? {}, at: Date.now() };
-      const step = msg.kind === "brain_step" ? String(msg.data?.step ?? "") : state.step;
-      return { ...state, step, events: [event, ...state.events].slice(0, 200) };
-    }
+    case "call_event":
+      return msg.kind === "handoff" || msg.kind === "tool_call" ? { ...state, shopUpdates: state.shopUpdates + 1 } : state;
     default:
       return state;
   }
 }
 
 const REPEATED_TEXT = "(Not transcribed: the transcript repeated your previous words.)";
-
-export const FLAG_KINDS = new Set(["gate_flag", "transcript_flag", "injection"]);
 
 export const ENDED_TEXT: Record<string, string> = {
   hung_up: "You ended the call.",

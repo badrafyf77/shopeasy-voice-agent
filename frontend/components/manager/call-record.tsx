@@ -47,7 +47,7 @@ export function CallRecord({ callId, modes, onSaved }: { callId: string; modes: 
       </section>
       <Conversation trace={trace} time={player.time} playing={player.playing} onPlay={sound ? player.play : undefined} brokeTurn={brokeTurn} onBroke={marking ? setBrokeTurn : undefined} />
       <Review callId={callId} modes={modes} labels={labels} brokeTurn={brokeTurn} marking={marking} onMark={setMarking} onSaved={onSaved} />
-      <TechnicalDetails trace={trace} />
+      <TechnicalDetails trace={trace} onPlay={sound ? player.play : undefined} />
     </article>
   );
 }
@@ -85,24 +85,25 @@ function usePlayer(callId: string, ready: boolean) {
 
   useEffect(() => {
     if (!ready) return;
-    const controller = new AbortController();
+    let active = true; // a late recording is ignored, not cancelled (see calls-panel)
     const audio = new Audio();
     let url = "";
     audio.ontimeupdate = () => setTime(audio.currentTime);
     audio.onplay = () => setPlaying(true);
     audio.onpause = () => setPlaying(false);
-    fetch(`${BACKEND_URL}/api/manager/calls/${callId}/audio`, { headers: { Authorization: `Bearer ${adminToken.get()}` }, signal: controller.signal })
+    fetch(`${BACKEND_URL}/api/manager/calls/${callId}/audio`, { headers: { Authorization: `Bearer ${adminToken.get()}` } })
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.statusText))))
       .then((blob) => {
+        if (!active) return;
         audio.src = url = URL.createObjectURL(blob);
         el.current = audio;
         setLoaded(true);
       })
       .catch((err: Error) => {
-        if (!controller.signal.aborted) toast.error(`Could not load the recording: ${err.message}`);
+        if (active) toast.error(`Could not load the recording: ${err.message}`);
       });
     return () => {
-      controller.abort();
+      active = false;
       audio.pause();
       if (url) URL.revokeObjectURL(url);
       void graph.current?.context.close();
@@ -258,7 +259,7 @@ function Conversation({ trace, time, playing, onPlay, brokeTurn, onBroke }: { tr
   return (
     <section className="p-4" aria-label="Conversation">
       <h3 className="mb-3 font-medium">Conversation</h3>
-      <ol ref={box} className="relative max-h-[55vh] space-y-3 overflow-y-auto rounded-lg bg-muted/40 p-4" aria-label="Transcript" tabIndex={0}>
+      <ol ref={box} className="relative max-h-[55vh] space-y-3 overflow-y-auto rounded-lg bg-muted/40 p-4 empty:hidden" aria-label="Transcript" tabIndex={0}>
         {trace.turns.map((line, i) => {
           const caller = line.role === "customer";
           const broke = brokeTurn === line.turn;

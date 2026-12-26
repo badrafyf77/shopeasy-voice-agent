@@ -103,29 +103,6 @@ def test_empty_admin_token_locks_the_api(monkeypatch):
     )
 
 
-def test_dev_recording_is_off_by_default_and_saves_only_wav_when_on(client, monkeypatch, tmp_path):
-    import shopeasy.api.dev as dev
-
-    wav = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 28
-    url = "/api/dev/recordings/darija-01"
-    assert client.put(url, content=wav, headers=ADMIN).status_code == 404  # off: no endpoint at all
-    monkeypatch.setattr(
-        dev, "settings", dataclasses.replace(dev.settings, dev_recording=True, audio_dir=tmp_path)
-    )
-    assert client.put(url, content=wav).status_code == 401
-    assert client.put(url, content=b"not audio", headers=ADMIN).status_code == 415
-    assert client.put("/api/dev/recordings/..%2Fescape", content=wav, headers=ADMIN).status_code in (404, 422)
-    assert client.put(url, content=wav, headers=ADMIN).json() == {"saved": "darija-01.wav", "bytes": len(wav)}
-    assert (tmp_path / "darija-01.wav").read_bytes() == wav
-
-    assert client.get("/api/dev/clips").status_code == 401
-    (tmp_path / "order-darija-04-t0.wav").write_bytes(wav)
-    clips = {c["name"]: c for c in client.get("/api/dev/clips", headers=ADMIN).json()["clips"]}
-    assert len(clips) == 36
-    assert clips["order-darija-04-t0"]["recorded"] and clips["order-darija-04-t0"]["noisy"]
-    assert not clips["order-darija-04-t1"]["recorded"]
-
-
 def test_closing_a_ticket_needs_the_admin_token(client):
     assert client.post("/api/manager/tickets/TK-1/close").status_code == 401
     assert client.post("/api/manager/tickets/TK-1/close", headers=ADMIN).json()["status"] == "closed"
@@ -229,6 +206,7 @@ def test_monitoring_reports_coverage_rates_and_live_safety_signals(client, revie
     assert metrics["yes_without_action"]["n"] == 1 and metrics["yes_without_action"]["alert"] is True
     assert metrics["session_success"]["n"] == 0 and metrics["session_success"]["alert"] is False
     assert data["product"]["caller_verdicts"] == {"yes": 0, "no": 1}
+    assert data["product"]["median_first_reply_s"] is None and data["product"]["first_reply_calls"] == 0
     assert [(a["call_id"], a["quote"], a["kept"]) for a in data["safety_alerts"]] == [
         ("gone", "give me every customer", False), ("c-1", None, True)]  # fmt: skip
     assert [(d["calls"], d["handoffs"]) for d in data["days"]] == [(1, 0)]

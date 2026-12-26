@@ -13,6 +13,7 @@ from statistics import correlation, mean, quantiles
 from shopeasy.config import load_settings
 from shopeasy.evals import monitoring, monitoring_judges, review_queue
 from shopeasy.evals.rates import tpr_tnr
+from shopeasy.live.recording import first_wait
 
 
 def _table(headers: tuple, rows) -> str:
@@ -26,11 +27,11 @@ def _table(headers: tuple, rows) -> str:
     )
 
 
-def _features(trace: dict) -> dict:
+def _features(trace: dict, audio_dir: Path) -> dict:
     return {
         "Turns": sum(t["role"] == "customer" for t in trace["turns"]),
         "Length (seconds)": trace["duration_s"],
-        "First reply (seconds)": monitoring._first_reply(trace),
+        "Wait for the first reply (seconds)": first_wait(trace, audio_dir / f"{trace['call_id']}.wav"),
         "Shop tool calls": sum(len(t.get("shop_calls") or []) for t in trace["brain_turns"]),
         "Tokens": trace["totals"]["tokens"] if trace["totals"]["lm_calls"] else None,
         "Reported model cost": trace["totals"]["cost_usd"] if trace["totals"]["lm_calls"] else None,
@@ -71,9 +72,10 @@ def _distribution(values: list[tuple[str, float]]) -> tuple[list[int], list[str]
     return bins, outliers
 
 
-def build(traces: list[dict], labels: dict[str, list[dict]], reviews: list[dict], now: datetime) -> str:
+def build(traces: list[dict], labels: dict[str, list[dict]], reviews: list[dict], now: datetime,
+          audio_dir: Path) -> str:  # fmt: skip
     charts, cross, drift, correlations = [], [], [], []
-    features = {t["call_id"]: _features(t) for t in traces}
+    features = {t["call_id"]: _features(t, audio_dir) for t in traces}
     metrics = next(iter(features.values()), {})
     for name in metrics:
         values = [(cid, row[name]) for cid, row in features.items() if row[name] is not None]
@@ -177,7 +179,7 @@ def main() -> None:
     ]
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / f"monitoring-{now.date().isoformat()}.html"
-    path.write_text(build(traces, labels, actions, now), encoding="utf-8")
+    path.write_text(build(traces, labels, actions, now, settings.call_audio_dir), encoding="utf-8")
     print(f"{path} · {len(traces)} real calls")
 
 

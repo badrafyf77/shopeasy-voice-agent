@@ -166,3 +166,42 @@ def line_starts(trace: dict, sound: dict | None) -> list[float]:
             heard = shown
         starts.append(round(start, 1))
     return starts
+
+
+def reply_waits(turns: list[dict], sound: dict | None) -> list[float | None]:
+    """For each caller line, the silence between their last sound and Sara's voice, both heard in the recording:
+    the transcript's times cannot tell, the caller's text often comes late. None when it was not heard (a typed
+    line, no recording), when Sara said nothing before the next line, or when she spoke before they stopped."""
+    waits: list[float | None] = [None] * len(turns)
+    if not sound:
+        return waits
+    caller, sara = ([v > VOICE for v in sound[side]] for side in ("caller", "sara"))
+    starts = [round(t["start"] / STEP_S) for t in turns]
+    for i, line in enumerate(turns):
+        if line["role"] != "customer":
+            continue
+        end = next((s for t, s in zip(turns[i + 1 :], starts[i + 1 :], strict=True) if t["role"] == "customer"), len(sara))  # fmt: skip
+        n = starts[i]
+        while n < end and any(sara[n : n + 5]):  # they spoke over her: her old sentence is not the answer
+            n += 1
+        reply = next((k for k in range(n, end) if sara[k]), None)
+        if reply is None:
+            continue
+        loud = [k for k in range(starts[i], reply) if caller[k]]
+        if loud and reply - loud[-1] > 1:
+            waits[i] = round((reply - loud[-1] - 1) * STEP_S, 1)
+    return waits
+
+
+_first_waits: dict[Path, float | None] = {}  # a saved recording never changes: each one is read once
+
+
+def first_wait(trace: dict, path: Path) -> float | None:
+    """How long the caller waited for Sara's first answer in a finished call. None when it was not heard."""
+    if path not in _first_waits:
+        sound = loudness(path)
+        if sound is None:
+            return None  # maybe not saved yet: look again next time
+        turns = [t | {"start": s} for t, s in zip(trace["turns"], line_starts(trace, sound), strict=True)]
+        _first_waits[path] = next((w for w in reply_waits(turns, sound) if w is not None), None)
+    return _first_waits[path]

@@ -6,16 +6,9 @@ import { cn } from "@/lib/utils";
 
 export type OrbMode = "idle" | "connecting" | "listening" | "thinking" | "speaking";
 
-const LABEL: Record<OrbMode, string> = {
-  idle: "Ready",
-  connecting: "Connecting…",
-  listening: "Listening",
-  thinking: "Checking…",
-  speaking: "Sara is speaking",
-};
-
-/** The call's voice orb: teal while listening (grows with your voice), saffron while Sara speaks. */
-export function VoiceOrb({ mode, levels }: { mode: OrbMode; levels: () => { mic: number; sara: number } }) {
+/** The call's voice orb: teal while listening (grows with your voice), saffron while Sara speaks. Decoration:
+ * the words beside it say the same. */
+export function VoiceOrb({ mode, levels, small }: { mode: OrbMode; levels: () => { mic: number; sara: number }; small?: boolean }) {
   const orb = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -33,31 +26,30 @@ export function VoiceOrb({ mode, levels }: { mode: OrbMode; levels: () => { mic:
   }, [mode, levels]);
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <div
-        ref={orb}
-        role="img"
-        aria-label={LABEL[mode]}
-        data-mode={mode}
-        className={cn(
-          "relative size-40 rounded-full transition-colors duration-500 [--level:0]",
-          "scale-[calc(1+var(--level)*0.35)]",
-          mode === "speaking"
-            ? "bg-[radial-gradient(circle_at_35%_30%,var(--color-saffron),oklch(0.65_0.16_55))] shadow-[0_0_60px_-10px_var(--color-saffron)]"
-            : "bg-[radial-gradient(circle_at_35%_30%,oklch(0.78_0.1_185),var(--color-primary))] shadow-[0_0_60px_-15px_var(--color-primary)]",
-          mode === "idle" && "opacity-60 grayscale-[0.4]",
-        )}
-      >
-        {(mode === "thinking" || mode === "connecting") && (
-          <span className="absolute inset-[-10px] animate-spin rounded-full border-4 border-transparent border-t-saffron [animation-duration:1.4s]" />
-        )}
-        {mode === "listening" && (
-          <span className="absolute inset-0 animate-ping rounded-full bg-primary/20 [animation-duration:2.4s]" />
-        )}
-      </div>
-      <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
-        {LABEL[mode]}
-      </p>
+    <div
+      ref={orb}
+      aria-hidden
+      data-mode={mode}
+      className={cn(
+        "relative shrink-0 rounded-full transition-colors duration-500 [--level:0]",
+        "scale-[calc(1+var(--level)*0.35)]",
+        small ? "size-11" : "size-36",
+        mode === "speaking"
+          ? "bg-[radial-gradient(circle_at_35%_30%,var(--color-saffron),oklch(0.65_0.16_55))] shadow-[0_0_60px_-10px_var(--color-saffron)]"
+          : "bg-[radial-gradient(circle_at_35%_30%,oklch(0.78_0.1_185),var(--color-primary))] shadow-[0_0_60px_-15px_var(--color-primary)]",
+      )}
+    >
+      {(mode === "thinking" || mode === "connecting") && (
+        <span
+          className={cn(
+            "absolute animate-spin rounded-full border-transparent border-t-saffron [animation-duration:1.4s]",
+            small ? "-inset-1 border-2" : "-inset-2.5 border-4",
+          )}
+        />
+      )}
+      {mode === "listening" && (
+        <span className="absolute inset-0 rounded-full bg-primary/20 [animation-duration:2.4s] motion-safe:animate-ping" />
+      )}
     </div>
   );
 }

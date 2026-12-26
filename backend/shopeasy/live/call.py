@@ -691,7 +691,7 @@ class LiveCall:
                     return
 
     async def _relay_events(self) -> None:
-        """The code layer's events (tool calls, brain steps, flags, tickets) to the browser's brain panel."""
+        """The code layer's events (tool calls, brain steps, flags, tickets) to the browser."""
         observer = self.tools.observer
         if observer is None:
             return await asyncio.Event().wait()

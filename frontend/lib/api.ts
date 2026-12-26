@@ -67,6 +67,7 @@ export type BrainTurn = {
   shop_calls: ShopCall[];
   answer: { say: string; facts: string[]; next_action: string; proposal_id: string | null };
   gate_flags: { kind: string; hard: boolean }[];
+  unfinished?: boolean;
   lm: LmCall[];
   tokens: number;
   cost_usd: number;
@@ -81,8 +82,8 @@ export type Trace = {
   customer: string | null;
   versions: Record<string, string | null> | null;
   ended: { outcome: string | null; language: string | null; customer_id: string | null; ticket_id: string | null } | null;
-  turns: { turn: number; role: "customer" | "sara"; text: string; at: string; repeated: boolean; start: number }[];
-  steps: { turn: number; state: string | null; kind: string; at: string; data: Record<string, unknown> }[];
+  turns: { turn: number; role: "customer" | "sara"; text: string; at: string; repeated: boolean; start: number; wait: number | null }[];
+  steps: { turn: number; after_end: boolean; state: string | null; kind: string; at: string; data: Record<string, unknown> }[];
   brain_turns: BrainTurn[];
   raw: { dir: "in" | "out"; text: string; partial: boolean; at: string }[];
   audio: { file: string; seconds: number } | null;
