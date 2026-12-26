@@ -433,12 +433,22 @@ _CALLBACK_OFFER_WORDING = {
 }
 
 
+# Exact words: free to choose, she promised "I will notify you once there is an update" (gate of 2026-12-26).
+_CALLBACK_REFUSED_WORDING = {
+    "en": "No problem. Is there anything else I can help you with?",
+    "darija": "ماشي مشكل. واش كاين شي حاجة أخرى نقدر نعاونك فيها؟",
+    "fr": "Pas de problème. Avez-vous besoin d’autre chose ?",
+    "msa": "لا مشكلة. هل هناك شيء آخر يمكنني مساعدتك به؟",
+}
+
+
 def callback_offer_instruction(language: str | None) -> str:
     wording = _CALLBACK_OFFER_WORDING.get(language, _CALLBACK_OFFER_WORDING["en"])
+    refused = _CALLBACK_REFUSED_WORDING.get(language, _CALLBACK_REFUSED_WORDING["en"])
     return (
         f' Ask this exact callback question once: "{wording}" Then wait for their answer. '
         "No ticket is open yet: if they ask, say that once, without a tool. "
-        "If they say no, accept it in a few words and ask if they need anything else. Never promise to watch, update "
+        f'If they only say no, your whole reply is exactly: "{refused}" Never promise to watch, update '
         "or follow up on this order. If they ask something else, such as about tracking, call ask_brain with it."
     )
 

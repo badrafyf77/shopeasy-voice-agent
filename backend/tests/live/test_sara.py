@@ -1243,6 +1243,22 @@ async def test_the_french_callback_time_reaches_sara_through_a_lookup(tmp_path):
     assert '"sous 24 heures, les jours ouvrables"' in out["callback_time"]  # no hours the shop did not give
 
 
+@pytest.mark.parametrize(
+    ("language", "reply"),
+    [
+        ("en", "No problem. Is there anything else I can help you with?"),
+        ("fr", "Pas de problème. Avez-vous besoin d’autre chose ?"),
+        ("darija", "ماشي مشكل. واش كاين شي حاجة أخرى نقدر نعاونك فيها؟"),
+        (None, "No problem. Is there anything else I can help you with?"),
+    ],
+)
+def test_a_refused_callback_has_an_exact_reply(language, reply):
+    """Left to choose, Sara promised "I'll notify you if anything changes" (gate of 2026-12-26, then 1 of 60 calls)."""
+    from shopeasy.live.agent import callback_offer_instruction
+
+    assert f'exactly: "{reply}"' in callback_offer_instruction(language)
+
+
 async def test_a_ticket_question_is_answered_once(tmp_path):
     """Sara answered, checked, then answered again in 6 of 8 calls, ending once with "I will stop here"."""
     from shopeasy.live.agent import callback_offer_instruction, live_tools
