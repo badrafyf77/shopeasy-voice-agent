@@ -42,7 +42,7 @@ class Decision(BaseModel):
 
 @router.get("/monitoring")
 def call_monitoring(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
-    return monitoring.snapshot(settings.log_dir, limit)
+    return monitoring.snapshot(settings.log_dir, limit, settings.call_audio_dir)
 
 
 def _picks() -> dict[str, str]:

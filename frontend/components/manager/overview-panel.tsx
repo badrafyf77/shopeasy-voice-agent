@@ -21,6 +21,7 @@ type Monitoring = {
     handoffs: number;
     median_duration_s: number | null;
     median_first_reply_s: number | null;
+    first_reply_calls: number;
     caller_verdicts: { yes: number; no: number };
   };
 };
@@ -98,7 +99,7 @@ function Todo({ count, one, many, none, onOpen }: { count: number; one: string; 
 
 function Numbers({ data }: { data: Monitoring }) {
   const { yes, no } = data.product.caller_verdicts;
-  const { handoffs, median_duration_s: call, median_first_reply_s: reply } = data.product;
+  const { handoffs, median_duration_s: call, median_first_reply_s: reply, first_reply_calls: heard } = data.product;
   const answered = yes + no;
   const first = data.days[0]?.day;
   const last = data.days.at(-1)?.day;
@@ -108,7 +109,7 @@ function Numbers({ data }: { data: Monitoring }) {
         <Tile label="Calls" value={data.calls} note={call == null ? "" : `Usually ${length(call)} long`} />
         <Tile label="Callers who said it was solved" value={answered ? share(yes, answered) : "–"} note={answered ? `${yes} of the ${answered} who answered` : "Nobody answered the question yet"} />
         <Tile label="Sent to a person" value={share(handoffs, data.calls)} note={`${handoffs} of ${data.calls} calls`} />
-        <Tile label="Sara's first answer" value={reply == null ? "–" : `${reply} s`} note="Usual wait after the caller speaks" />
+        <Tile label="Wait for Sara's first answer" value={reply == null ? "–" : `${reply} s`} note={reply == null ? "Needs recorded calls" : `After the caller stops, in ${heard} recorded ${heard === 1 ? "call" : "calls"}`} />
       </dl>
 
       <div className="grid gap-4 lg:grid-cols-2">

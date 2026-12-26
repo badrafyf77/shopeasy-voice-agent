@@ -147,7 +147,7 @@ def test_each_line_starts_where_it_is_heard_in_the_recording(tmp_path):
     import wave
 
     import numpy as np
-    from shopeasy.live.recording import RATE, line_starts, loudness, reply_waits
+    from shopeasy.live.recording import RATE, first_wait, line_starts, loudness, reply_waits
 
     def stamp(s):
         return f"2026-12-12T10:00:{s:06.3f}+00:00"
@@ -178,6 +178,12 @@ def test_each_line_starts_where_it_is_heard_in_the_recording(tmp_path):
     turns = [t | {"start": s} for t, s in zip(trace["turns"], line_starts(trace, sound), strict=True)]
     assert reply_waits(turns, sound) == [None, 1.0, None, None]
     assert reply_waits(turns, None) == [None] * 4
+    later = tmp_path / "later.wav"  # not saved yet: asked again once it is there, then kept
+    assert first_wait(trace, later) is None
+    later.write_bytes(path.read_bytes())
+    assert first_wait(trace, later) == 1.0
+    later.unlink()
+    assert first_wait(trace, later) == 1.0
     # the caller speaks over Sara until 2 s, she stops at 2.5 s and answers at 4 s
     over = {"caller": [0] * 10 + [900] * 10 + [0] * 40, "sara": [900] * 25 + [0] * 15 + [900] * 20}
     said = [{"role": "customer", "start": 1.0}, {"role": "sara", "start": 5.0}]

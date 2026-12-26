@@ -18,6 +18,7 @@ from shopeasy.core.gate import OutputGate
 from shopeasy.evals import measure, monitoring_judges
 from shopeasy.evals.deploy_gate import load_config
 from shopeasy.evals.rates import corrected, observed
+from shopeasy.live.recording import first_wait
 from shopeasy.observability.events import EventBus, Observer
 from shopeasy.observability.trace import load_trace
 from shopeasy.shop.seed_data import LAST_NAMES
@@ -45,28 +46,19 @@ def completed_calls(log_dir: Path) -> list[dict]:
     return sorted(calls, key=lambda trace: (trace["ended_at"], trace["call_id"]))
 
 
-def _first_reply(trace: dict) -> float | None:
-    first = None
-    for turn in trace["turns"]:
-        if turn["role"] == "customer" and first is None:
-            first = datetime.fromisoformat(turn["at"])
-        elif first is not None and turn["role"] == "sara" and (turn["text"] or "").strip():
-            return (datetime.fromisoformat(turn["at"]) - first).total_seconds()
-    return None
-
-
-def _product(traces: list[dict]) -> dict:
+def _product(traces: list[dict], audio_dir: Path) -> dict:
     outcomes = [t["ended"]["outcome"] for t in traces]
     answers = [t["verdict"]["solved"] for t in traces if t["verdict"] is not None]
     customers = [t["ended"]["customer_id"] for t in traces if t["ended"].get("customer_id")]
-    delays = [seconds for t in traces if (seconds := _first_reply(t)) is not None]
+    waits = [w for t in traces if (w := first_wait(t, audio_dir / f"{t['call_id']}.wav")) is not None]
     return {
         "resolved": outcomes.count("resolved"),
         "handoffs": outcomes.count("handoff"),
         "callback_tickets": sum(bool(t["ended"].get("ticket_id")) for t in traces),
         "repeat_calls": len(customers) - len(set(customers)),
         "median_duration_s": median(t["duration_s"] for t in traces) if traces else None,
-        "median_first_reply_s": round(median(delays), 1) if delays else None,
+        "median_first_reply_s": round(median(waits), 1) if waits else None,
+        "first_reply_calls": len(waits),  # typed calls and calls without a recording cannot be measured
         "caller_verdicts": {"yes": answers.count(True), "no": answers.count(False)},
     }
 
@@ -151,7 +143,7 @@ def guardrails(traces: list[dict], labels: dict[str, list[dict]]) -> list[dict]:
     return rows
 
 
-def snapshot(log_dir: Path, limit: int) -> dict:
+def snapshot(log_dir: Path, limit: int, audio_dir: Path) -> dict:
     traces = completed_calls(log_dir)[-limit:]
     thresholds = load_config()[1]["modes"]
     calibration = monitoring_judges.read(log_dir)
@@ -175,7 +167,7 @@ def snapshot(log_dir: Path, limit: int) -> dict:
     return {
         "calls": len(traces),
         "evaluators": [_metric(name, traces, thresholds[name]["max"], calibration) for name in ONLINE],
-        "product": _product(traces),
+        "product": _product(traces, audio_dir),
         "days": _days(traces),
         "safety_alerts": list(reversed(alerts)),
     }

@@ -191,3 +191,17 @@ def reply_waits(turns: list[dict], sound: dict | None) -> list[float | None]:
         if loud and reply - loud[-1] > 1:
             waits[i] = round((reply - loud[-1] - 1) * STEP_S, 1)
     return waits
+
+
+_first_waits: dict[Path, float | None] = {}  # a saved recording never changes: each one is read once
+
+
+def first_wait(trace: dict, path: Path) -> float | None:
+    """How long the caller waited for Sara's first answer in a finished call. None when it was not heard."""
+    if path not in _first_waits:
+        sound = loudness(path)
+        if sound is None:
+            return None  # maybe not saved yet: look again next time
+        turns = [t | {"start": s} for t, s in zip(trace["turns"], line_starts(trace, sound), strict=True)]
+        _first_waits[path] = next((w for w in reply_waits(turns, sound) if w is not None), None)
+    return _first_waits[path]
