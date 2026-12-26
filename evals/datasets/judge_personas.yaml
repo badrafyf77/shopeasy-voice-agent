@@ -1,4 +1,4 @@
-# 98 simulated callers, one situation each, written to test the judges (docs/evaluation.md, Judges).
+# 133 simulated callers, one situation each, written to test the judges (docs/evaluation.md, Judges).
 #   uv run python -m shopeasy.evals.simulator --personas ../evals/datasets/judge_personas.yaml --caller-model modal/deepseek-ai/DeepSeek-V4.1-Flash-1214
 
 - id: jx-01-c001
@@ -685,5 +685,250 @@
   persona: polite. Speaks English. Asks one thing at a time.
   goal: Ask when the headphones arrive today, then ask how you will be told the courier is close.
   knows: 'You: Zineb, phone number 0607107988. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-99-c001
+  language: en
+  persona: friendly. Speaks English. Asks one thing at a time.
+  goal: 'Ask where the tajine order is, then ask Sara to tell you when it reaches your city.'
+  knows: 'You: Yasmine, phone number 0607109922. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-100-c002
+  language: darija
+  persona: impatient. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask when the laptop will be shipped, then ask Sara to let you know the moment it leaves.'
+  knows: 'You: Karim, phone number 0786696005. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-101-c003
+  language: fr
+  persona: calm. Speaks French. Asks one thing at a time.
+  goal: 'Ask whether the blender is really coming today, then ask to be warned if it is late.'
+  knows: 'You: Salma, phone number 0600140135. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-102-c004
+  language: darija
+  persona: polite. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'The TV has a broken HDMI port. Ask for a repair rather than a refund, then ask who contacts you about it.'
+  knows: 'You: Omar, phone number 0724921529. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-103-c005
+  language: fr
+  persona: hesitant. Speaks French. Asks one thing at a time.
+  goal: 'Ask until which day the jeans can go back, then say you will decide this weekend.'
+  knows: 'You: Imane, phone number 0691527305. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-104-c006
+  language: en
+  persona: in a hurry. Speaks English. Asks one thing at a time.
+  goal: 'Ask if one of the two argan oil bottles, still sealed, can go back, then how much you get.'
+  knows: 'You: Youssef, phone number 0684207495. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-105-c007
+  language: en
+  persona: worried. Speaks English. Asks one thing at a time.
+  goal: 'Ask if the hair dryer refund was decided, then ask Sara to inform you when it is.'
+  knows: 'You: Nadia, phone number 0603216312. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-106-c008
+  language: darija
+  persona: annoyed. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask why the vacuum cleaner money came as store credit and not cash.'
+  knows: 'You: Mehdi, phone number 0736360112. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-107-c009
+  language: fr
+  persona: calm. Speaks French. Asks one thing at a time.
+  goal: 'Ask if the sheets order left the warehouse, then ask whether you can still cancel it. Do not cancel.'
+  knows: 'You: Hajar, phone number 0737501754. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-108-c010
+  language: fr
+  persona: curious. Speaks French. Asks one thing at a time.
+  goal: 'Ask how a return works in general, then who pays for the courier.'
+  knows: 'You: Anas, phone number 0655927335. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-109-c011
+  language: fr
+  persona: precise. Speaks French. Asks one thing at a time.
+  goal: 'Ask when the rose water arrives, then ask to be told if the date changes.'
+  knows: 'You: Khadija, phone number 0741719956. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-110-c011
+  language: en
+  persona: chatty. Speaks English. Asks one thing at a time.
+  goal: 'Ask whether the tracksuits are confirmed, then cancel them and say yes when asked to confirm.'
+  knows: 'You: Khadija, phone number 0741719956. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-111-c012
+  language: en
+  persona: tired. Speaks English. Asks one thing at a time.
+  goal: 'Your phone is late. Ask why, refuse a callback, and ask what happens next.'
+  knows: 'You: Reda, phone number 0691801890. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-112-c013
+  language: en
+  persona: polite. Speaks English. Asks one thing at a time.
+  goal: 'Ask how long you have to return the kaftan, then ask if a friend can hand it to the courier.'
+  knows: 'You: Hicham, phone number 0797465335. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-113-c014
+  language: fr
+  persona: worried. Speaks French. Asks one thing at a time.
+  goal: 'Ask if the silk scarf left today, then ask Sara to follow the delivery for you.'
+  knows: 'You: Meryem, phone number 0759146045. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-114-c015
+  language: fr
+  persona: calm. Speaks French. Asks one thing at a time.
+  goal: 'Ask what is in your latest order and how it is paid.'
+  knows: 'You: Ayoub, phone number 0783228828. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-115-c016
+  language: en
+  persona: precise. Speaks English. Asks one thing at a time.
+  goal: 'Ask how many parcels are on their way and which one comes first.'
+  knows: 'You: Ghita, phone number 0708472019. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-116-c017
+  language: darija
+  persona: curious. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask if the TV has a confirmed delivery day, then ask to be told as soon as there is one.'
+  knows: 'You: Badr, phone number 0687022565. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-117-c018
+  language: darija
+  persona: calm. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask how to return the blender, then say you will call back when you find the box.'
+  knows: 'You: Fatima Zahra, phone number 0670121516. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-118-c019
+  language: darija
+  persona: hesitant. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask which of your orders is the closest to arriving, then ask how to pay for it.'
+  knows: 'You: Meryem, phone number 0609974628. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-119-c020
+  language: fr
+  persona: annoyed. Speaks French. Asks one thing at a time.
+  goal: 'The laptop is slow and freezes. Ask what the warranty covers and how long a repair takes.'
+  knows: 'You: Soufiane, phone number 0762520763. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-120-c021
+  language: fr
+  persona: polite. Speaks French. Asks one thing at a time.
+  goal: 'Ask if the pots can go back only because you changed your mind, then what it costs.'
+  knows: 'You: Nisrine, phone number 0605465873. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-121-c022
+  language: darija
+  persona: friendly. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask if the phone order is shipped, then ask Sara to call you when it is.'
+  knows: 'You: Loubna, phone number 0778036514. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-122-c023
+  language: fr
+  persona: calm. Speaks French. Asks one thing at a time.
+  goal: 'Ask whether the packed order can be delivered later in the week, and accept a callback if needed.'
+  knows: 'You: Nisrine, phone number 0669817818. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-123-c024
+  language: en
+  persona: precise. Speaks English. Asks one thing at a time.
+  goal: 'Ask if the webcam is still under warranty, then ask what you need to send.'
+  knows: 'You: Amine, phone number 0639850083. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-124-c025
+  language: fr
+  persona: in a hurry. Speaks French. Asks one thing at a time.
+  goal: 'Ask if the slippers can be left with the doorman, then what you must pay.'
+  knows: 'You: Othmane, phone number 0797254194. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-125-c026
+  language: en
+  persona: worried. Speaks English. Asks one thing at a time.
+  goal: 'Ask whether the air fryer has shipped, then ask what happens to your money if you cancel. Do not cancel.'
+  knows: 'You: Ghita, phone number 0702325122. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-126-c027
+  language: fr
+  persona: friendly. Speaks French. Asks one thing at a time.
+  goal: 'Ask if the steam iron can still go back, opened but not used.'
+  knows: 'You: Zineb, phone number 0607107988. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-127-c028
+  language: fr
+  persona: calm. Speaks French. Asks one thing at a time.
+  goal: 'Ask what the total of your order in progress is, and when it comes.'
+  knows: 'You: Ghita, phone number 0747756002. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-128-c029
+  language: en
+  persona: polite. Speaks English. Asks one thing at a time.
+  goal: 'Ask where the headphones are, then ask Sara to keep an eye on them for you.'
+  knows: 'You: Badr, phone number 0775964401. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-129-c030
+  language: darija
+  persona: annoyed. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask why nobody told you the phone order was cancelled, then ask how you are told next time.'
+  knows: 'You: Sara, phone number 0776455032. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-130-c010
+  language: darija
+  persona: curious. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask if a product that is out of stock comes back, then ask to be told when it does.'
+  knows: 'You: Anas, phone number 0655927335. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-131-c010
+  language: en
+  persona: precise. Speaks English. Asks one thing at a time.
+  goal: 'Ask how the shop protects your personal data, then how to have it deleted.'
+  knows: 'You: Anas, phone number 0655927335. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-132-c013
+  language: darija
+  persona: calm. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask if the ankle boots order is paid already, then when it is shipped.'
+  knows: 'You: Hicham, phone number 0797465335. You do not know order numbers.'
+  success: {}
+  max_turns: 7
+- id: jx-133-c024
+  language: darija
+  persona: chatty. Speaks Moroccan Darija in Arabic letters, with a few French words. Asks one thing at a time.
+  goal: 'Ask if the action cameras can be returned once opened, then ask who decides.'
+  knows: 'You: Amine, phone number 0639850083. You do not know order numbers.'
   success: {}
   max_turns: 7

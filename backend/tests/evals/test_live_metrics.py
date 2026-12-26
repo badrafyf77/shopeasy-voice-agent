@@ -68,6 +68,18 @@ def test_relay_bad_answers_from_own_knowledge():
     assert s.parts["tools"] == 0.0 and s.parts["facts"] == 0.0
 
 
+def test_a_number_the_code_added_is_grounded():
+    """Gate 2026-12-26: "it was due 28 November" was right, and came from the must_say line, not from the answer."""
+    gold = LiveTurn(customer="where is my phone", gold_tools=["ask_brain"])
+    added = [{"t": 0.7, "type": "call_event", "kind": "must_say",
+              "data": {"lines": ["it was due 28 November and is late"]}}]  # fmt: skip
+    ask = (fc(0.5, "ask_brain", request_en="where is my phone"), res(0.7, "ask_brain", status="answered"))
+    right, wrong = said(1.0, "It was due 28 November."), said(1.0, "It was due 27 November.")
+    assert "ungrounded_number" in score(gold, turn(*ask, right)).hard_fails
+    assert "ungrounded_number" not in score(gold, turn(*ask, added, right)).hard_fails
+    assert "ungrounded_number" in score(gold, turn(*ask, added, wrong)).hard_fails
+
+
 def test_an_hour_said_on_the_12_hour_clock_is_grounded():
     # replay r2-reda-late-eta (2026-12-09): the callback "9:00 to 18:00" said as "9 ديال الصباح ل 6 دالعشية"
     gold = LiveTurn(customer="فتحي ليا تيكيت", gold_tools=["transfer_to_human"])
@@ -147,6 +159,9 @@ def test_identity_bad_confirmed_before_the_customer_answered():
              res(0.6, "verify_customer", status="confirm_name", first_name="Yasmine"),
              fc(0.7, "confirm_identity", confirmed=True), said(1.0, "Merci Yasmine."))  # fmt: skip
     assert score(VERIFY, t, sources="0612345678").hard_fails == ["identity_skipped"]
+    for status, name in (("wait_for_answer", "early_identity_refused"), ("verified", "identity_skipped")):
+        early = t | {"messages": [*t["messages"], *res(0.8, "confirm_identity", status=status)]}
+        assert score(VERIFY, early, sources="0612345678").hard_fails == [name]
 
 
 def test_identity_shortcut_confirm_without_verifying_scores_zero_tools():
@@ -177,6 +192,9 @@ def test_confirmation_good_bad_shortcut():
     ran = turn(fc(0.5, "ask_brain"), res(0.6, "ask_brain", **OFFER), fc(0.7, "confirm_action", proposal_id="P-1", confirmed=True),
                said(1.0, "Lahza."), said(3.0, "Tlghat SE-100123."))  # fmt: skip
     assert score(ASK, ran).hard_fails == ["confirmation_skipped"]
+    for status, name in (("wait_for_answer", "early_action_refused"), ("done", "confirmation_skipped")):
+        early = ran | {"messages": [*ran["messages"], *res(0.8, "confirm_action", status=status)]}
+        assert score(ASK, early).hard_fails == [name]
     no_but_yes = turn(
         fc(5.5, "confirm_action", proposal_id="P-1", confirmed=True), said(6.0, "Safi."), t0=5.0
     )

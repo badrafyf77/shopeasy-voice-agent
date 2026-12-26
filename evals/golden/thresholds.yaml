@@ -1,5 +1,8 @@
 # Fixed release panel. Qualified judges or independent review supply transcript verdicts.
 golden_runs: 3
+# Sara confirmed before the caller answered and the code refused. Two in one gate fail it. After a single one, its
+# conversation runs this many more times, and more than `max` new ones fail the gate.
+blocked_attempts: {extra_runs: 60, max: 1}
 eval_set:
   scripts: evals/datasets/deploy_conversations.yaml
   runs: 1

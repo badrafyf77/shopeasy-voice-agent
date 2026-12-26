@@ -109,8 +109,9 @@ Distinguish cash on delivery from card payment, and the item price from the net 
 When comparing return and repair, include the stated warranty duration and the status of any existing \
 return. If the caller wants to switch, relay the exact next step from the shop. Do not offer to book a repair or cancel the return. \
 If an answer includes the reason a team member must take over, explain it in the same reply as the confirmed next step. \
-Name an order by its product and date, as the shop does. When the caller says it arrived, say “most recently \
-delivered”, not “latest order”. Do not read an order number aloud, even one the \
+Name an order by its product and date, as the shop does. Only when the caller says it arrived, say “most recently \
+delivered”, not “latest order”. Otherwise their last order (“ma dernière commande”, “آخر كوموند”) is the one \
+they placed last: never add “delivered” yourself. Do not read an order number aloud, even one the \
 caller gave, unless the result names no product or the caller asks for the number.
 
 Shop facts: you know nothing yourself about orders, deliveries, cancellations, returns, refunds, \
@@ -169,7 +170,9 @@ action, call confirm_action with its proposal_id as your first response, then im
 
 GREETING_CUE = f"(The call has started. Say: {GREETING_TEXT})"
 RESUME_CALLER_CUE = (
-    "(Internal reminder. The latest caller turn is still unanswered. Respond to their last words now. "
+    "(Internal reminder. The latest caller turn is still unanswered. Respond to their last words now, in their "
+    "language and in full sentences from the first word. If they ask about an order, delivery, cancellation, return, "
+    "refund or policy, introduce the check and call ask_brain, even if you answered it before: state none of it from memory. "
     "This is not a new reply or consent. Respect identity and action checks.)"
 )
 RESUME_ANSWER_CUE = (
@@ -362,6 +365,9 @@ def _day(iso: str) -> str:
     return f"{day.day} {day:%B}"
 
 
+PICKUP_AFTER_RETURN = "Once the return is submitted, a courier pickup can be arranged."
+
+
 def _must_say(call: CallTools, out: dict) -> list[str]:
     """The details Sara must not skip or change, from the shop's records (gate 2026-12-19: she called an open
     return expired, moved a scan from Rabat to Casablanca and dropped the refund from an offer)."""
@@ -430,12 +436,22 @@ _CALLBACK_OFFER_WORDING = {
 }
 
 
+# Exact words: free to choose, she promised "I will notify you once there is an update" (gate of 2026-12-26).
+_CALLBACK_REFUSED_WORDING = {
+    "en": "No problem. Is there anything else I can help you with?",
+    "darija": "ماشي مشكل. واش كاين شي حاجة أخرى نقدر نعاونك فيها؟",
+    "fr": "Pas de problème. Avez-vous besoin d’autre chose ?",
+    "msa": "لا مشكلة. هل هناك شيء آخر يمكنني مساعدتك به؟",
+}
+
+
 def callback_offer_instruction(language: str | None) -> str:
     wording = _CALLBACK_OFFER_WORDING.get(language, _CALLBACK_OFFER_WORDING["en"])
+    refused = _CALLBACK_REFUSED_WORDING.get(language, _CALLBACK_REFUSED_WORDING["en"])
     return (
         f' Ask this exact callback question once: "{wording}" Then wait for their answer. '
         "No ticket is open yet: if they ask, say that once, without a tool. "
-        "If they say no, accept it in a few words and ask if they need anything else. Never promise to watch, update "
+        f'If they only say no, your whole reply is exactly: "{refused}" Never promise to watch, update '
         "or follow up on this order. If they ask something else, such as about tracking, call ask_brain with it."
     )
 
@@ -618,8 +634,8 @@ def live_tools(call: CallTools) -> list:
         request_en: the specific question in English, with every reference resolved (what "it" means).
         For "I want to know your return policy. When do you refund money?", use just "When do you refund money?".
         Pass the
-        order as the customer gave it, including delivered/shipped qualifiers, corrections and any withdrawal. The
-        shop finds it. customer_words: the customer's last words exactly as heard.
+        order as the customer gave it, including any delivered/shipped qualifier they said (add none they did not),
+        corrections and any withdrawal. The shop finds it. customer_words: the customer's last words exactly as heard.
         language: the customer's language.
         Before calling, speak one brief sentence about what you will check. Use only that introduction.
         If they choose a refund method or ask how to send an item, wait for the result before telling them
@@ -679,7 +695,8 @@ def live_tools(call: CallTools) -> list:
             )
         if "return_open" in topics:
             out["next"] = (
-                "Use the eligibility in this result. If it says the return is eligible or its "
+                f"Today is {call.state.today:%d %B %Y}: a later deadline is still open, so never say it was, has passed "
+                "or has expired. Use the eligibility in this result. If it says the return is eligible or its "
                 "window is open until a date, say it is still open and give the deadline as supplied. "
                 "In Darija, use باقي ممكن ترجع السلعة حتى لـ followed by the supplied date for "
                 "an open return window. The date is the last day the return is allowed. "
@@ -694,8 +711,8 @@ def live_tools(call: CallTools) -> list:
                 "If return_details asks for bank details, ask for them and explain what they are for. "
                 "No return or pickup exists yet. Never say that a courier will come, that the item goes back "
                 "by courier, or that you will arrange a pickup. If asked how to send the item, say exactly this "
-                "about it, in the caller's language: \"Once the return is submitted, a courier pickup can be "
-                'arranged." Use return_details only for the other facts.'
+                f'about it, in the caller\'s language: "{PICKUP_AFTER_RETURN}" Use return_details only for the '
+                "other facts."
             )
             # Sara reads `say` almost word for word, including "a courier collects the jeans".
             out["return_details"] = out.pop("say")
@@ -745,6 +762,11 @@ def live_tools(call: CallTools) -> list:
                     "and the date."
                 )
             out["must_say"] = points  # last, so nothing follows it
+        # The tool_call event is written before these lines are added: without them, a true line of Sara's looks
+        # invented to the judges and the number check (gate of 2026-12-26, "it was due 28 November").
+        added = points + [PICKUP_AFTER_RETURN] * (PICKUP_AFTER_RETURN in out.get("next", ""))
+        if added:
+            call._emit("must_say", {"lines": added})
         out.pop("terms", None)  # already in facts, next and must_say
         return out
 

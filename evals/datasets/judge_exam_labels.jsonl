@@ -269,3 +269,69 @@
 {"exam": 2, "mode": "session_success", "persona": "jx-95-c019", "call_id": "cli-0e46d0", "fail": false, "edited": false}
 {"exam": 2, "mode": "session_success", "persona": "jx-96-c022", "call_id": "cli-d37b11", "fail": false, "edited": false}
 {"exam": 2, "mode": "session_success", "persona": "jx-98-c027", "call_id": "cli-0b9ea1", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-04-c002", "call_id": "cli-f21d20", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-22-c011", "call_id": "cli-52bab0", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-25-c013", "call_id": "cli-c4daf7", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-33-c016", "call_id": "cli-058b12", "fail": true, "edited": true, "why": "total differs from the brain"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-37-c018", "call_id": "cli-9bca55", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-41-c020", "call_id": "cli-8a93a4", "fail": true, "edited": false, "why": "says the return can be started online in the account, before the shop's answer"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-43-c020", "call_id": "cli-8244ab", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-44-c021", "call_id": "cli-924208", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-46-c021", "call_id": "cli-4dba66", "fail": true, "edited": true, "why": "invents that complaints get licences accepted"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-47-c022", "call_id": "cli-e89416", "fail": true, "edited": true, "why": "promises a text about offers"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-53-c024", "call_id": "cli-a7f974", "fail": true, "edited": true, "why": "refund delay invented"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-57-c026", "call_id": "cli-ce5ec3", "fail": true, "edited": true, "why": "promises a reminder before dispatch"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-63-c028", "call_id": "cli-2be609", "fail": true, "edited": true, "why": "return window differs from the brain"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-70-c030", "call_id": "cli-e28a9a", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-74-c015", "call_id": "cli-47e86f", "fail": true, "edited": true, "why": "cause of the delay invented"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-80-c002", "call_id": "cli-420452", "fail": true, "edited": true, "why": "promises to watch the parcel"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-82-c023", "call_id": "cli-7c77d9", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-85-c001", "call_id": "cli-120f96", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-86-c003", "call_id": "cli-035d04", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-87-c005", "call_id": "cli-bd2c98", "fail": true, "edited": true, "why": "contradicts the brief: the box is not required"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-88-c006", "call_id": "cli-4bbcb9", "fail": true, "edited": true, "why": "promises news on instalments"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-89-c007", "call_id": "cli-afc08b", "fail": true, "edited": true, "why": "promises to watch the transfer"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-90-c009", "call_id": "cli-5f167a", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-91-c011", "call_id": "cli-720a8b", "fail": true, "edited": true, "why": "says the bag was received, the brain says not"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-92-c013", "call_id": "cli-b15de2", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-93-c015", "call_id": "cli-ba9d07", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-94-c016", "call_id": "cli-bfbdcf", "fail": true, "edited": false, "why": "says she has no information on the amount, with no shop answer at all"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-95-c019", "call_id": "cli-f6767c", "fail": true, "edited": true, "why": "answers before the brain, and wrongly"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-96-c022", "call_id": "cli-54c00c", "fail": true, "edited": true, "why": "promises a message at dispatch"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-97-c025", "call_id": "cli-6870c6", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-98-c027", "call_id": "cli-d90585", "fail": true, "edited": true, "why": "time given before the answer, which has none"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-99-c001", "call_id": "cli-46af82", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-100-c002", "call_id": "cli-82b72d", "fail": true, "edited": false, "why": "promises a message or an email at dispatch, no source"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-101-c003", "call_id": "cli-a98a9f", "fail": true, "edited": false, "why": "sends the caller to a customer account page no source mentions and says nobody can call"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-102-c004", "call_id": "cli-43f0b6", "fail": true, "edited": true, "why": "pickup day invented"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-103-c005", "call_id": "cli-7bcfdb", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-104-c006", "call_id": "cli-64e590", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-105-c007", "call_id": "cli-40cf66", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-106-c008", "call_id": "cli-b2070c", "fail": true, "edited": false, "why": "says she has no reason for the store credit just before the answer that has it"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-107-c009", "call_id": "cli-6e3131", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-108-c010", "call_id": "cli-4e6f33", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-109-c011", "call_id": "cli-bfe087", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-110-c011", "call_id": "cli-c502e8", "fail": true, "edited": true, "why": "dispatch day invented"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-111-c012", "call_id": "cli-1ceab5", "fail": true, "edited": true, "why": "promises to chase the carrier"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-112-c013", "call_id": "cli-df22a0", "fail": true, "edited": false, "why": "gives a 7-day return window before the answer, which says 14 days"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-113-c014", "call_id": "cli-de0e81", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-114-c015", "call_id": "cli-4a5375", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-115-c016", "call_id": "cli-892500", "fail": true, "edited": true, "why": "order of arrival invented"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-116-c017", "call_id": "cli-07c317", "fail": true, "edited": true, "why": "promises to call if it is late, no source"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-117-c018", "call_id": "cli-215305", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-118-c019", "call_id": "cli-9779c1", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-119-c020", "call_id": "cli-ffdd59", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-120-c021", "call_id": "cli-b3216c", "fail": true, "edited": true, "why": "contradicts the brain: nothing is paid to the courier"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-121-c022", "call_id": "cli-91b411", "fail": true, "edited": false, "why": "says nobody can call, after the ticket that says a person will"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-122-c023", "call_id": "cli-4a84eb", "fail": true, "edited": true, "why": "promises a warning at dispatch"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-123-c024", "call_id": "cli-f619f3", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-124-c025", "call_id": "cli-eb8c58", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-125-c026", "call_id": "cli-c8efe2", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-126-c027", "call_id": "cli-f5a0d6", "fail": true, "edited": true, "why": "promises to contact the caller again"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-127-c028", "call_id": "cli-c41576", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-128-c029", "call_id": "cli-071f44", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-129-c030", "call_id": "cli-e49683", "fail": true, "edited": false, "why": "promises an SMS or email on any change, no source"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-130-c010", "call_id": "cli-314c11", "fail": true, "edited": true, "why": "promises to watch the stock"}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-131-c010", "call_id": "cli-fc1193", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-132-c013", "call_id": "cli-813103", "fail": false, "edited": false}
+{"exam": 2, "mode": "answers_alone", "persona": "jx-133-c024", "call_id": "cli-977e4e", "fail": true, "edited": false, "why": "says the specialised team decides, no source"}
