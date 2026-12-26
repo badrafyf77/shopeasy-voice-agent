@@ -1,0 +1,126 @@
+{
+ "runs": [
+  "evals/reports/e2e-20261226-170836"
+ ],
+ "verdicts": {
+  "waiting_talk": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  },
+  "yes_without_action": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  },
+  "gives_up_early": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  },
+  "someone_else_as_attack": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  },
+  "darija_latin": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  },
+  "wrong_language": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  },
+  "stage checks": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  },
+  "answers_alone": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  },
+  "contradicts_itself": {
+   "cli-08a684": false,
+   "cli-21892a": false,
+   "cli-2712e2": false,
+   "cli-7a1662": false,
+   "cli-83deb9": false,
+   "cli-84d54f": false,
+   "cli-8a6514": false,
+   "cli-a055f2": false,
+   "cli-a64594": false,
+   "cli-d60131": false
+  }
+ },
+ "notes": [],
+ "judge_cost": {},
+ "judge_models": {
+  "session_success": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "answers_alone": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "contradicts_itself": "modal/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+ },
+ "judge_prompts": {
+  "answers_alone": "2189e0fb55ba",
+  "contradicts_itself": "269f9e7944f4"
+ }
+}
