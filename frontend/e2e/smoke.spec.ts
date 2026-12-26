@@ -420,23 +420,32 @@ test("the manager listens to each side of a call, reads it as a chat, and review
     call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, customer: "C012", language: "darija", outcome: "handoff",
     preview: `fin wslat ${call_id}?`, safety: call_id === "call-b", verdict: { solved: false }, label: labels[call_id].at(-1) ?? null,
   }); // prettier-ignore
+  const brainTurn = {
+    turn: 1, request_en: "Where is order SE-100136?", route: [{ name: "ask_orders", args: { question: "where" } }], specialists: ["orders"],
+    shop_calls: [{ specialist: "orders", tool: "track_delivery", args: { order_id: "SE-100136" }, ms: 12, error: null, output: "{\"late\": true}", retrieved: [] }],
+    answer: { say: "Order SE-100136 is late.", facts: [], next_action: "none", proposal_id: null }, gate_flags: [],
+    lm: [{ model: "openai/gpt-6-luna", served: "gpt-6-luna-2026-11-20", ms: 2400, tokens: 900, cost: 0.0021, error: null }],
+    tokens: 900, cost_usd: 0.0021, ms: 3000,
+  }; // prettier-ignore
+  const step = (second: number, turn: number, kind: string, data: object) => ({ turn, kind, data, state: null, after_end: false, at: `2026-12-08T15:00:0${second}+00:00` });
   const trace = (call_id: string) => ({
     call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, runner: "real", caller_type: "person", customer: null,
     versions: { sara: "a1b2c3d4e5f6", brain: "0f9e8d7c6b5a", live_model: "gemini-4-live" },
     ended: { outcome: "handoff", language: "darija", customer_id: "C012", ticket_id: "TK-1" },
     turns: [
-      { turn: 0, role: "sara", text: "Salam, bonjour, معكم سارة من ShopEasy، الطلب ديال ZenBook 14 laptop ب 8,990 درهم.", at: "2026-12-08T15:00:01+00:00", repeated: false, start: 0 },
-      { turn: 1, role: "customer", text: "fin wslat SE-100136?", at: "2026-12-08T15:00:05+00:00", repeated: false, start: 2 },
-      { turn: 1, role: "sara", text: "Ghadi twsel 3 décembre.", at: "2026-12-08T15:00:09+00:00", repeated: false, start: 5 },
+      { turn: 0, role: "sara", text: "Salam, bonjour, معكم سارة من ShopEasy، الطلب ديال ZenBook 14 laptop ب 8,990 درهم.", at: "2026-12-08T15:00:01+00:00", repeated: false, start: 0, wait: null },
+      { turn: 1, role: "customer", text: "fin wslat SE-100136?", at: "2026-12-08T15:00:05+00:00", repeated: false, start: 2, wait: 1.3 },
+      { turn: 1, role: "sara", text: "Ghadi twsel 3 décembre.", at: "2026-12-08T15:00:09+00:00", repeated: false, start: 5, wait: null },
+      { turn: 2, role: "customer", text: "Merci.", at: "2026-12-08T15:00:07+00:00", repeated: false, start: 6.5, wait: null },
     ],
-    steps: [{ turn: 1, state: "Delegate", kind: "tool_call", at: "2026-12-08T15:00:06+00:00", data: { tool: "ask_brain", ms: 3100 } }],
-    brain_turns: [{
-      turn: 1, request_en: "Where is order SE-100136?", route: [{ name: "ask_orders", args: { question: "where" } }], specialists: ["orders"],
-      shop_calls: [{ specialist: "orders", tool: "track_delivery", args: { order_id: "SE-100136" }, ms: 12, error: null, output: "{\"late\": true}", retrieved: [] }],
-      answer: { say: "Order SE-100136 is late.", facts: [], next_action: "none", proposal_id: null }, gate_flags: [],
-      lm: [{ model: "openai/gpt-6-luna", served: "gpt-6-luna-2026-11-20", ms: 2400, tokens: 900, cost: 0.0021, error: null }],
-      tokens: 900, cost_usd: 0.0021, ms: 3050,
-    }],
+    // as the log has them: a step is written when it ends, so the lookup comes after what was said meanwhile, under the next message
+    steps: [
+      step(1, 0, "transcript", { role: "sara" }), step(3, 1, "transcript", { role: "customer" }), step(3, 1, "brain_step", { step: "supervisor" }),
+      step(4, 1, "tool_call", { tool: "verify_customer", ms: 20, status: "not_found", attempts_left: 2 }),
+      step(6, 1, "transcript", { role: "sara" }), step(7, 2, "transcript", { role: "customer" }), step(7, 2, "brain_turn", brainTurn), step(7, 1, "tool_call", { tool: "ask_brain", ms: 3100, status: "answered" }),
+      step(8, 1, "transcript_flag", { kind: "too_long", hard: false }), step(9, 2, "transcript_flag", { kind: "pii:MA_PHONE", hard: true }),
+    ],
+    brain_turns: [brainTurn],
     raw: [{ dir: "out", text: "Ghadi", partial: true, at: "2026-12-08T15:00:08.100+00:00" }],
     audio: null, verdict: { solved: false }, monitoring: { waiting_talk: { fail: true, model: null, at: "" } },
     flags: [{ kind: "transcript_flag", reason: "speech_without_text", hard: false, turn: 1 }],
@@ -493,16 +502,30 @@ test("the manager listens to each side of a call, reads it as a chat, and review
   await page.getByLabel("Position in the recording").fill("2.5");
   await expect(transcript.locator("p[aria-current=true]")).toHaveText("fin wslat SE-100136?");
 
-  await expect(page.getByText(/Turn 1 · brain 3.0 s/)).toBeHidden(); // technical details stay folded
+  const blocks = page.getByRole("list", { name: "Steps of the call" }).locator("> li");
+  await expect(blocks).toHaveCount(0); // technical details stay folded
   await page.getByText("Technical details").click();
-  await page.getByText(/Turn 1 · brain 3.0 s/).click();
-  await expect(page.getByText("Order SE-100136 is late.")).toBeVisible();
+  await expect(blocks).toHaveCount(3);
+  const first = blocks.nth(1);
+  await expect(first).toContainText("Sara spoke after 1.3 s");
+  // in the order they began, each with its time, whatever order the log wrote them in
+  await expect(first.locator("> ol > li")).toContainText([/0:03.*No customer has this phone number.*instant.*2 tries left/, /0:04.*Looked up orders.*3\.0 s/, /0:05.*Sara said/]);
+  await expect(first).toContainText("Answer ready at 0:07, after 3.0 s, mostly the AI thinking.");
+  await expect(first).toContainText("Small remarks: long answer");
+  await expect(blocks.last().locator("> ol > li")).toContainText([/0:09.*Private data appeared in Sara's words/]);
+  await expect(record.locator("dl")).toContainText(/Lookups1.*Warnings2/);
+  await page.getByText("Checked the delivery").click();
+  await expect(page.getByText('{"late": true}')).toBeVisible();
+  await expect(page.getByText("gpt-6-luna-2026-11-20 · 2400 ms")).toBeHidden(); // the raw data is one step further
+  await page.getByText("For developers").click();
+  await page.getByText("AI calls per lookup").click();
+  await expect(page.getByText("gpt-6-luna-2026-11-20 · 2400 ms")).toBeVisible();
 
   await page.keyboard.press("f"); // Bad needs a note: the note box gets the focus
   await expect(page.getByLabel("Review note")).toBeFocused();
   await page.getByRole("button", { name: "Save as bad" }).click(); // still no note: nothing is saved
   expect(labels["call-a"]).toEqual([]);
-  await transcript.getByRole("button", { name: "It went wrong here" }).last().click();
+  await transcript.getByRole("button", { name: "It went wrong here" }).nth(2).click();
   await page.getByLabel("Review note").fill("said the passed ETA");
   await page.getByText("Choose the problems").click();
   await page.getByRole("button", { name: "Sara answered without checking the shop" }).click();

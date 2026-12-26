@@ -47,7 +47,7 @@ export function CallRecord({ callId, modes, onSaved }: { callId: string; modes: 
       </section>
       <Conversation trace={trace} time={player.time} playing={player.playing} onPlay={sound ? player.play : undefined} brokeTurn={brokeTurn} onBroke={marking ? setBrokeTurn : undefined} />
       <Review callId={callId} modes={modes} labels={labels} brokeTurn={brokeTurn} marking={marking} onMark={setMarking} onSaved={onSaved} />
-      <TechnicalDetails trace={trace} />
+      <TechnicalDetails trace={trace} onPlay={sound ? player.play : undefined} />
     </article>
   );
 }

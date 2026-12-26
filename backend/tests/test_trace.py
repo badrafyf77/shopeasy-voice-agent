@@ -147,7 +147,7 @@ def test_each_line_starts_where_it_is_heard_in_the_recording(tmp_path):
     import wave
 
     import numpy as np
-    from shopeasy.live.recording import RATE, line_starts, loudness
+    from shopeasy.live.recording import RATE, line_starts, loudness, reply_waits
 
     def stamp(s):
         return f"2026-12-12T10:00:{s:06.3f}+00:00"
@@ -174,5 +174,15 @@ def test_each_line_starts_where_it_is_heard_in_the_recording(tmp_path):
     # the caller's cough at 4 s is not their line, the 1 s breath at 9 s is; the last line was typed (no sound)
     assert line_starts(trace, sound) == [0.1, 8.0, 13.0, 19.0]
     assert line_starts(trace, None) == [0.1, 12.8, 13.0, 19.0]
+    # they stopped at 12 s and Sara spoke at 13 s, although their text came at 15 s; nobody answered the last line
+    turns = [t | {"start": s} for t, s in zip(trace["turns"], line_starts(trace, sound), strict=True)]
+    assert reply_waits(turns, sound) == [None, 1.0, None, None]
+    assert reply_waits(turns, None) == [None] * 4
+    # the caller speaks over Sara until 2 s, she stops at 2.5 s and answers at 4 s
+    over = {"caller": [0] * 10 + [900] * 10 + [0] * 40, "sara": [900] * 25 + [0] * 15 + [900] * 20}
+    said = [{"role": "customer", "start": 1.0}, {"role": "sara", "start": 5.0}]
+    assert reply_waits(said, over) == [2.0, None]
+    # Sara starts while they still speak: there is no wait to show
+    assert reply_waits(said, over | {"caller": [0] * 10 + [900] * 50}) == [None, None]
     (tmp_path / "bad.wav").write_bytes(b"RIFF....WAVE")
     assert loudness(tmp_path / "bad.wav") is None and loudness(tmp_path / "none.wav") is None
