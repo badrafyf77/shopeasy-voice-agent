@@ -80,6 +80,22 @@ You need [uv](https://docs.astral.sh/uv/), Docker, a Google API key and DeepSeek
 | Call Sara | http://127.0.0.1:8080/call |
 | Manager desk (admin token) | http://127.0.0.1:8080/manager |
 
+After the first build, start and stop it with the commands below. Your calls and the shop are kept. Add `--build` to the
+first one after a code change:
+
+```bash
+docker compose up -d
+```
+
+```bash
+docker compose down
+```
+
+An existing Docker shop is never updated. When the demo data changes, `docker compose down -v` makes the next start create a
+new one. It also deletes the calls, recordings and refund decisions made in Docker.
+
+If the build cannot find `auth.docker.io`, or Sara reports a technical problem in every call, check your network's DNS first.
+
 Calls use your API keys and are recorded to a local volume. Set `SHOPEASY_RECORD_CALLS=false` to turn recording off.
 
 ## Development without Docker
