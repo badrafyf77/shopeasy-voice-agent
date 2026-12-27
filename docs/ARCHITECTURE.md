@@ -117,7 +117,7 @@ asks the brain if the fact is absent or stale or the caller means another order.
 **One call in the backend** (`live/call.py`): each WebSocket gets its own `CallState`, `CallTools`, Sara agent and runner. Code sends Sara a short cue when the call starts (she greets) and at 13 min (she warns). At 15 min code creates a `call_time_limit` ticket and ends the call. After the injection limit, code ends the call once Sara has said goodbye. When the brain hands off, `ask_brain` creates the ticket itself, so Live only relays the callback. The transcript monitor reads Sara's output transcription; code-layer events go to the browser as `call_event` messages.
 
 **Targets (p50 / p95):** end of speech → Live speaks < 0.8 / 1.5 s · tool call → filler < 1.0 / 2.0 s · answer starts: FAQ/catalog < 2.5 / 4 s, orders/refunds < 3.5 / 6 s · longest silence < 3 s.
-Measured values are in [evaluation.md](evaluation.md#latency): shop answers are still slower than the target, mostly because of the brain's sequential LLM calls.
+Measured values are in [evaluation.md](evaluation.md#latency): Sara alone has a median of 1.1 s, and Sara + brain 2.6 s from the start of the lookup to the answer.
 
 ## 4. Guardrails
 

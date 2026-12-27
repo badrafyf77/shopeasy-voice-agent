@@ -192,4 +192,5 @@ contradictions and unsupported facts. See [evaluation](docs/evaluation.md) for t
 ## Limits
 
 This is a local demo with fictional customers and payments. It has no real login for callers and no cloud deployment.
-Shop answers take about 5 seconds, above the 3.5-second target. Use only made-up customer data.
+Sara alone answers in about 1.1 seconds (median). When she needs the brain, the answer starts about 2.6 seconds after the
+lookup begins, within the 3.5-second target ([how it is measured](docs/evaluation.md#latency)). Use only made-up customer data.

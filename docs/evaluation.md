@@ -255,13 +255,26 @@ the call code found it: high start sensitivity, with no list of expected languag
 - **What it costs:** a very short "Ah." is missed, 1 of 10 short answers, and so is a "bonjour" said over the greeting. The caller
   has to say it again. With high sensitivity that "Ah." was heard, but written as "hello", and Sara asked for the number again.
 
+## Manager overview for version 19
+
+On 26 December 2026, the automatic reviewer judged **14 of 15 calls successful (93%)** among calls with no
+flag for answering without checking the shop. Four of the 15 calls went to a person (27%). In the one unsuccessful
+call, Sara promised a call from the courier about a pickup, but the trace showed no callback ticket.
+
 ## Latency
 
 - **Ten typed conversations of the gate of 2026-12-23:** a median of 1.2 s from the phone number to the name question, and
   4.9 s from the confirmed name to the shop answer. The two gates before measured 4.4 s and 8.8 s: it depends on the
   model provider.
-- **18 calls saved on 2026-12-26**, 17 of them simulated: the lookup alone took a median of 2.0 s and at most 4.6 s, over 36
-  lookups.
+- **18 calls saved on 2026-12-26**, 17 of them simulated. Two waits, because one number hides which part is slow:
+
+  | Wait | Turns | Median | p95 |
+  |---|---:|---:|---:|
+  | **Sara alone**: caller's finished words → first audio, no lookup in the turn | 33 | 1.1 s | 5.6 s |
+  | **Sara + brain**: start of the lookup → first audio of the answer | 36 | 2.6 s | 4.9 s |
+
+  In the second row the lookup itself takes a median of 2.0 s. Counted from the caller's finished words, that answer
+  starts after a median of 6.0 s; Sara's short introduction, after 0.7 s, covers part of that wait.
 - **The manager page** shows the wait the caller hears, from their last sound to Sara's first one, on the recordings.
 
 ```bash
