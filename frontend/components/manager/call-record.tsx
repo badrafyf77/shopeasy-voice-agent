@@ -1,12 +1,12 @@
 "use client";
 
-import { CircleCheck, CircleX, Flag, Pause, Play } from "lucide-react";
+import { CircleCheck, CircleMinus, CircleX, Flag, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { BidiText, textDir } from "@/components/bidi-text";
 import { TechnicalDetails } from "@/components/manager/technical-details";
-import { clock, language, length, outcome, problem, VERDICTS, when } from "@/components/manager/words";
+import { clock, JUDGES, language, length, outcome, problem, VERDICTS, when } from "@/components/manager/words";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { adminToken, api, ApiError, type ReviewLabel, type Sound, type Trace, type Verdict } from "@/lib/api";
@@ -42,6 +42,7 @@ export function CallRecord({ callId, modes, onSaved }: { callId: string; modes: 
   return (
     <article className="divide-y rounded-xl bg-card text-sm ring-1 ring-foreground/10" aria-label="Call record" data-call={callId}>
       <Summary trace={trace} />
+      <Judges scores={trace.monitoring ?? {}} />
       <section className="p-4" aria-label="Recording">
         {sound ? <Tracks sound={sound} player={player} /> : <p className="text-muted-foreground">No recording for this call.</p>}
       </section>
@@ -53,7 +54,7 @@ export function CallRecord({ callId, modes, onSaved }: { callId: string; modes: 
 }
 
 function Summary({ trace }: { trace: Trace }) {
-  const found = Object.entries(trace.monitoring ?? {}).filter(([, score]) => score.fail);
+  const found = Object.entries(trace.monitoring ?? {}).filter(([mode, score]) => score.fail && !(mode in JUDGES));
   return (
     <header className="space-y-2.5 p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -71,6 +72,39 @@ function Summary({ trace }: { trace: Trace }) {
       )}
       {found.length > 0 && <p className="text-muted-foreground">Found automatically: {found.map(([mode]) => problem(mode)).join(" · ")}</p>}
     </header>
+  );
+}
+
+/** What each AI judge decided about the call, with its reason when it found a problem. */
+function Judges({ scores }: { scores: NonNullable<Trace["monitoring"]> }) {
+  return (
+    <section className="space-y-2.5 p-4" aria-label="Automatic review">
+      <h3 className="font-medium">Automatic review</h3>
+      <ul className="space-y-2">
+        {Object.entries(JUDGES).map(([mode, good]) => {
+          const score = scores[mode];
+          const { Icon, ink } = !score
+            ? { Icon: CircleMinus, ink: "text-muted-foreground" }
+            : score.fail
+              ? { Icon: CircleX, ink: "text-destructive" }
+              : { Icon: CircleCheck, ink: "text-emerald-600 dark:text-emerald-500" };
+          return (
+            <li key={mode} className="flex gap-1.5">
+              <Icon className={cn("mt-0.5 size-4 shrink-0", ink)} aria-hidden />
+              <div className="min-w-0">
+                <p className={cn(!score && "text-muted-foreground")}>{!score ? `Not checked yet: ${good}` : score.fail ? problem(mode) : good}</p>
+                {score?.fail && score.why.length > 0 && (
+                  <details className="text-muted-foreground">
+                    <summary className="cursor-pointer">Why</summary>
+                    <p className="mt-1 leading-relaxed break-words">{score.why.join(" ")}</p>
+                  </details>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -443,7 +443,7 @@ test("the manager listens to each side of a call, reads it as a chat, and review
   const labels: Record<string, Record<string, unknown>[]> = { "call-a": [], "call-b": [] };
   const summary = (call_id: string) => ({
     call_id, started_at: "2026-12-08T15:00:00+00:00", duration_s: 42.1, customer: "C012", language: "darija", outcome: "handoff",
-    preview: `fin wslat ${call_id}?`, safety: call_id === "call-b", verdict: { solved: false }, label: labels[call_id].at(-1) ?? null,
+    preview: `fin wslat ${call_id}?`, safety: call_id === "call-b", verdict: { solved: false }, label: labels[call_id].at(-1) ?? null, judge_fail: call_id === "call-a" ? true : null,
   }); // prettier-ignore
   const brainTurn = {
     turn: 1, request_en: "Where is order SE-100136?", route: [{ name: "ask_orders", args: { question: "where" } }], specialists: ["orders"],
@@ -472,7 +472,10 @@ test("the manager listens to each side of a call, reads it as a chat, and review
     ],
     brain_turns: [brainTurn],
     raw: [{ dir: "out", text: "Ghadi", partial: true, at: "2026-12-08T15:00:08.100+00:00" }],
-    audio: null, verdict: { solved: false }, monitoring: { waiting_talk: { fail: true, model: null, at: "" } },
+    audio: null, verdict: { solved: false }, monitoring: {
+      waiting_talk: { fail: true, model: null, at: "", why: [] }, answers_alone: { fail: false, model: "judge", at: "", why: [] },
+      session_success: { fail: true, model: "judge", at: "", why: ["The caller got no delivery date."] },
+    },
     flags: [{ kind: "transcript_flag", reason: "speech_without_text", hard: false, turn: 1 }],
     totals: { lm_calls: 1, tokens: 900, cost_usd: 0.0021, brain_ms: [3050], served_models: ["gpt-6-luna-2026-11-20"] },
   }); // prettier-ignore
@@ -505,7 +508,13 @@ test("the manager listens to each side of a call, reads it as a chat, and review
   await expect(page.getByTestId("left")).toHaveText("2 calls · 2 not reviewed");
   await expect(record).toHaveAttribute("data-call", "call-a"); // the newest call opens by itself
   await expect(record.getByText("The caller said the problem was not solved.")).toBeVisible();
-  await expect(record.getByText("Found automatically: Sara talked too much while checking")).toBeVisible();
+  await expect(record.getByText("Found automatically: Sara talked too much while checking", { exact: true })).toBeVisible();
+  const judges = record.getByRole("region", { name: "Automatic review" }).getByRole("listitem");
+  await expect(judges).toContainText(["The caller didn't get what they needed", "Sara's answers came from the shop", "Not checked yet: Sara didn't contradict herself"]);
+  await judges.first().getByText("Why").click();
+  await expect(judges.first().getByText("The caller got no delivery date.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /fin wslat call-a/ })).toContainText("Went badly");
+  await expect(page.getByRole("button", { name: /fin wslat call-b/ })).not.toContainText(/Went (well|badly)/); // not judged yet
 
   // A mixed line is RTL even when it starts in French, and Latin phrases and numbers stay together.
   const transcript = page.getByLabel("Transcript");

@@ -55,6 +55,7 @@ export type CallSummary = {
   verdict: { solved: boolean } | null;
   label: ReviewLabel | null;
   version: number | null;
+  judge_fail: boolean | null;
 };
 /** How loud each side is over the recording, one value per `step` seconds. */
 export type Sound = { step: number; caller: number[]; sara: number[] };
@@ -89,7 +90,7 @@ export type Trace = {
   raw: { dir: "in" | "out"; text: string; partial: boolean; at: string }[];
   audio: { file: string; seconds: number } | null;
   verdict: { solved: boolean } | null;
-  monitoring?: Record<string, { fail: boolean; model: string | null; at: string }>;
+  monitoring?: Record<string, { fail: boolean; model: string | null; at: string; why: string[] }>;
   flags: Record<string, unknown>[];
   totals: { lm_calls: number; tokens: number; cost_usd: number; brain_ms: number[]; served_models: string[] };
 };

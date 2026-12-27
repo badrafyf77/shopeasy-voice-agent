@@ -171,7 +171,10 @@ def load_trace(path: Path) -> dict:
             after_end = True
         if kind == "monitor_score":
             for name, result in data["scores"].items():
-                monitoring[name] = {**result, "at": e["at"]}
+                why = [
+                    n.removeprefix(f"{name}: ") for n in data.get("evidence", []) if n.startswith(f"{name}: ")
+                ]
+                monitoring[name] = {**result, "at": e["at"], "why": why}
             continue
         if kind == "transcript":
             if data.get("role") == "customer":

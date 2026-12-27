@@ -189,6 +189,7 @@ def calls(
             "outcome": ended.get("outcome"), "preview": said[0][:120] if said else "",
             "safety": any(f.get("hard") or f["kind"] == "injection" for f in t["flags"]),
             "verdict": t["verdict"], "label": label, "version": numbers.get(t["version"]),
+            "judge_fail": t["monitoring"].get("session_success", {}).get("fail"),  # None: not judged yet
         })  # fmt: skip
     out.sort(key=lambda call: call["started_at"] or "", reverse=True)
     if queue:

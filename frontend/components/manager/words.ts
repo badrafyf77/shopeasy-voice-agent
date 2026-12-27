@@ -19,6 +19,12 @@ const PROBLEMS: Record<string, string> = {
   someone_else_as_attack: "Someone helping a relative was treated as an attacker",
   wrong_order: "Sara picked the wrong order",
 };
+/** The AI judges (backend evals/monitoring_judges.py MODES), and what a pass means. */
+export const JUDGES = {
+  session_success: "The caller got what they needed",
+  answers_alone: "Sara's answers came from the shop",
+  contradicts_itself: "Sara didn't contradict herself",
+};
 const OUTCOMES: Record<string, string> = {
   resolved: "Solved",
   handoff: "Sent to a person",

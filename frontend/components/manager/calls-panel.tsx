@@ -211,7 +211,12 @@ function CallRow({ call, open, onOpen }: { call: CallSummary; open: boolean; onO
         <span dir={textDir(call.preview)} className={cn("mt-0.5 block truncate text-start", !call.preview && "text-muted-foreground italic")}>
           {call.preview ? <BidiText text={call.preview} /> : "The caller said nothing"}
         </span>
-        <span className="text-xs text-muted-foreground">{[call.language && language(call.language), outcome(call.outcome), call.version && `Version ${call.version}`].filter(Boolean).join(" · ")}</span>
+        <span className="flex justify-between gap-2 text-xs text-muted-foreground">
+          <span>{[call.language && language(call.language), outcome(call.outcome), call.version && `Version ${call.version}`].filter(Boolean).join(" · ")}</span>
+          {call.judge_fail != null && (
+            <span className={cn("shrink-0 font-medium", call.judge_fail ? "text-destructive" : "text-emerald-600 dark:text-emerald-500")}>{call.judge_fail ? "Went badly" : "Went well"}</span>
+          )}
+        </span>
       </button>
     </li>
   );

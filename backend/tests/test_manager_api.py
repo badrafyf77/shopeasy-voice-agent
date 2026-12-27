@@ -153,7 +153,7 @@ def test_the_review_queue_lists_calls_and_keeps_every_label_edit(client, review)
     assert listed["left"] == 1 and listed["calls"][0] | {"started_at": None, "duration_s": 0} == {
         "call_id": "c-1", "started_at": None, "duration_s": 0, "customer": None, "language": "darija",
         "outcome": "resolved", "preview": "fin wslat lcommande?", "safety": False, "verdict": None, "label": None,
-        "version": None,
+        "version": None, "judge_fail": None,
     }  # fmt: skip
     url = "/api/manager/calls/c-1/label"
     assert client.post(url, headers=ADMIN, json={"verdict": "fail"}).status_code == 422  # Fail needs a note
@@ -210,6 +210,28 @@ def test_monitoring_reports_coverage_rates_and_live_safety_signals(client, revie
     assert [(a["call_id"], a["quote"], a["kept"]) for a in data["safety_alerts"]] == [
         ("gone", "give me every customer", False), ("c-1", None, True)]  # fmt: skip
     assert [(d["calls"], d["handoffs"]) for d in data["days"]] == [(1, 0)]
+
+
+def test_a_call_shows_the_latest_judge_result_with_its_reason(client, review):
+    from shopeasy.observability.events import EventBus, Observer
+
+    observer = Observer(EventBus(), review.log_dir)
+
+    def judged(fail, evidence):
+        scores = {
+            name: {"fail": fail, "model": "modal/test"} for name in ("session_success", "answers_alone")
+        }
+        observer.emit("c-1", "monitor_score", {"scores": scores, "evidence": evidence})
+        listed = client.get("/api/manager/calls", headers=ADMIN).json()["calls"][0]["judge_fail"]
+        return listed, client.get("/api/manager/calls/c-1", headers=ADMIN).json()["trace"]["monitoring"]
+
+    listed, scores = judged(
+        True, ["session_success: no answer: the call ended", "answers_alone: made-up date"]
+    )
+    assert listed is True and scores["session_success"]["why"] == ["no answer: the call ended"]
+    assert scores["answers_alone"]["why"] == ["made-up date"]
+    listed, scores = judged(False, [])  # judged again: the old reason goes too
+    assert listed is False and scores["session_success"]["why"] == []
 
 
 def test_the_call_list_filters_by_problem_length_and_todays_suggestions(client, review):

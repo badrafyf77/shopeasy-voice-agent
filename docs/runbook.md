@@ -32,7 +32,7 @@ How to debug a bad call, review real calls every week, and ship a change.
 |---|---|
 | Overview | "Is Sara doing well?" (the after-call judge against the goal of 8 good calls in 10), calls per day, calls sent to a person, how fast she replies, common problems, safety alerts. Click a count of bad calls to open exactly those calls |
 | Refunds, Callbacks | decisions waiting for a person |
-| Calls | every call with its recording, text and review (good, bad or skip). **To review today** lists the suggested calls. "Technical details" shows each step with its time |
+| Calls | every call with its recording, text, automatic review (what each AI judge decided, and why when it found a problem) and your review (good, bad or skip). **To review today** lists the suggested calls. "Technical details" shows each step with its time |
 
 - **Version menu.** It filters the overview and the calls, and starts on the latest Sara. Refunds, callbacks and safety alerts
   always show every version. A new version starts when Sara's or the brain's instructions, the models or `limits.yaml`
